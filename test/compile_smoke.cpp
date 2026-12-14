@@ -7,9 +7,11 @@
 // This test uses only simulated backends. It asserts the core compiles, links,
 // and that the grounded session/GPS/dedup/export paths behave as documented.
 
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <string>
 #include <vector>
@@ -242,6 +244,411 @@ WifiApObservation makeAp(const char* mac) {
   ap.frequencyMhz = 2437;
   ap.rssiDbm = -55;
   return ap;
+}
+
+// --- EAPOL / PMKID capture helpers ---------------------------------------
+
+constexpr std::uint16_t kM1Info = 0x008A;  // pairwise, ACK, RSN v2
+constexpr std::uint16_t kM2Info = 0x010A;  // pairwise, MIC
+constexpr std::uint16_t kM3Info = 0x01CA;  // pairwise, install, ACK, MIC
+constexpr std::uint16_t kM4Info = 0x030A;  // pairwise, MIC, secure
+
+std::vector<std::uint8_t> makeEapolKey(
+    std::uint16_t keyInfo, std::uint64_t replay,
+    const std::array<std::uint8_t, kEapolNonceBytes>& nonce, bool withPmkid,
+    const std::array<std::uint8_t, kEapolPmkidBytes>& pmkid) {
+  std::vector<std::uint8_t> keyData;
+  if (withPmkid) {
+    keyData = {0xDD, 0x14, 0x00, 0x0F, 0xAC, 0x04};
+    keyData.insert(keyData.end(), pmkid.begin(), pmkid.end());
+  }
+
+  std::vector<std::uint8_t> body(kEapolKeyDescriptorBytes, 0);
+  body[0] = kEapolKeyDescriptorRsn;
+  body[1] = static_cast<std::uint8_t>(keyInfo >> 8);
+  body[2] = static_cast<std::uint8_t>(keyInfo & 0xFF);
+  for (int i = 0; i < 8; ++i) {
+    body[5 + i] =
+        static_cast<std::uint8_t>((replay >> (8 * (7 - i))) & 0xFF);
+  }
+  for (std::size_t i = 0; i < nonce.size(); ++i) {
+    body[13 + i] = nonce[i];
+  }
+  if ((keyInfo & 0x0100U) != 0) {
+    body[77] = 0xA5;  // arbitrary non-zero MIC for classification tests
+  }
+  body[93] = static_cast<std::uint8_t>(keyData.size() >> 8);
+  body[94] = static_cast<std::uint8_t>(keyData.size() & 0xFF);
+  body.insert(body.end(), keyData.begin(), keyData.end());
+
+  std::vector<std::uint8_t> frame;
+  frame.push_back(kEapolVersion2);
+  frame.push_back(kEapolTypeKey);
+  frame.push_back(static_cast<std::uint8_t>(body.size() >> 8));
+  frame.push_back(static_cast<std::uint8_t>(body.size() & 0xFF));
+  frame.insert(frame.end(), body.begin(), body.end());
+  return frame;
+}
+
+// Wraps an EAPOL payload in an 802.11 data header plus LLC/SNAP.
+WifiFrame makeEapolDataFrame(const std::vector<std::uint8_t>& eapol,
+                             const char* bssid, const char* station,
+                             bool apToStation) {
+  WifiFrame frame;
+  frame.kind = WifiFrameKind::Data;
+  frame.channel = 6;
+
+  std::vector<std::uint8_t> data(24, 0);
+  std::uint16_t fc = static_cast<std::uint16_t>(2U << 2);  // data, subtype 0
+  fc |= apToStation ? 0x0200U : 0x0100U;  // FromDS or ToDS
+  data[0] = static_cast<std::uint8_t>(fc & 0xFF);
+  data[1] = static_cast<std::uint8_t>(fc >> 8);
+
+  const auto ap = *MacAddress::parse(bssid);
+  const auto sta = *MacAddress::parse(station);
+  for (std::size_t i = 0; i < 6; ++i) {
+    // FromDS (AP->STA): addr1=DA(STA), addr2=BSSID, addr3=SA(AP).
+    // ToDS   (STA->AP): addr1=BSSID, addr2=SA(STA), addr3=DA(AP).
+    data[4 + i] = apToStation ? sta.bytes[i] : ap.bytes[i];
+    data[10 + i] = apToStation ? ap.bytes[i] : sta.bytes[i];
+    data[16 + i] = ap.bytes[i];
+  }
+
+  const std::uint8_t llc[8] = {0xAA, 0xAA, 0x03, 0x00,
+                               0x00, 0x00, 0x88, 0x8E};
+  data.insert(data.end(), std::begin(llc), std::end(llc));
+  data.insert(data.end(), eapol.begin(), eapol.end());
+
+  frame.data = std::move(data);
+  return frame;
+}
+
+std::array<std::uint8_t, kEapolNonceBytes> filledNonce(std::uint8_t value) {
+  std::array<std::uint8_t, kEapolNonceBytes> nonce{};
+  nonce.fill(value);
+  return nonce;
+}
+
+std::array<std::uint8_t, kEapolPmkidBytes> filledPmkid() {
+  std::array<std::uint8_t, kEapolPmkidBytes> pmkid{};
+  for (std::size_t i = 0; i < pmkid.size(); ++i) {
+    pmkid[i] = static_cast<std::uint8_t>(i);
+  }
+  return pmkid;
+}
+
+void testEapolParsing() {
+  const auto apNonce = filledNonce(0x11);
+  const auto pmkid = filledPmkid();
+  const auto frame =
+      makeEapolKey(kM1Info, 7, apNonce, true, pmkid);
+
+  auto parsed = parseEapolKey(frame.data(), frame.size());
+  assert(parsed.hasValue());
+  assert(parsed.value().message == EapolMessage::M1);
+  assert(parsed.value().pairwise);
+  assert(parsed.value().ack);
+  assert(!parsed.value().micSet);
+  assert(parsed.value().replayCounter == 7);
+  assert(parsed.value().pmkid.has_value());
+  assert(*parsed.value().pmkid == pmkid);
+  assert(toString(parsed.value().message) == "M1");
+
+  assert(classifyEapolMessage(kM1Info) == EapolMessage::M1);
+  assert(classifyEapolMessage(kM2Info) == EapolMessage::M2);
+  assert(classifyEapolMessage(kM3Info) == EapolMessage::M3);
+  assert(classifyEapolMessage(kM4Info) == EapolMessage::M4);
+  assert(classifyEapolMessage(0x0082) == EapolMessage::Group1);
+  assert(classifyEapolMessage(0x0102) == EapolMessage::Group2);
+
+  // Malformed inputs.
+  assert(!parseEapolKey(frame.data(), 10).hasValue());
+  auto wrongType = frame;
+  wrongType[1] = 4;
+  assert(!parseEapolKey(wrongType.data(), wrongType.size()).hasValue());
+  auto truncated = frame;
+  truncated[2] = 0;
+  truncated[3] = 10;
+  assert(!parseEapolKey(truncated.data(), truncated.size()).hasValue());
+
+  // Encryption flag suppresses PMKID interpretation.
+  auto encrypted = frame;
+  encrypted[5] |= 0x10;  // key info high byte: Encrypted Key Data
+  auto encryptedParsed = parseEapolKey(encrypted.data(), encrypted.size());
+  assert(encryptedParsed.hasValue());
+  assert(!encryptedParsed.value().pmkid.has_value());
+
+  // hc22000 PMKID line.
+  EapolHandshakeRecord record;
+  record.bssid = *MacAddress::parse("00:11:22:33:44:55");
+  record.station = *MacAddress::parse("66:77:88:99:AA:BB");
+  record.pmkid = pmkid;
+  const std::string line = formatPmkidLine(record, "TestNet");
+  assert(line.rfind("WPA*01*", 0) == 0);
+  assert(line.find(eapolHex(pmkid.data(), pmkid.size())) !=
+         std::string::npos);
+  assert(line.find("001122334455") != std::string::npos);
+  assert(line.find("66778899AABB") != std::string::npos);
+  assert(line.find("546573744E6574") != std::string::npos);  // "TestNet"
+  const std::string anonymous = formatPmkidLine(record);
+  assert(anonymous.rfind("WPA*01*", 0) == 0);
+  assert(anonymous.size() >= 4);
+  assert(anonymous.compare(anonymous.size() - 4, 4, "****") == 0);
+
+  EapolHandshakeRecord noPmkid;
+  assert(formatPmkidLine(noPmkid).empty());
+}
+
+void testEapolCapture() {
+  EapolCapture capture;
+  int handshakeNotifications = 0;
+  int pmkidNotifications = 0;
+  capture.setHandshakeSink(
+      [&](const EapolHandshakeRecord&) { ++handshakeNotifications; });
+  capture.setPmkidSink(
+      [&](const EapolHandshakeRecord&) { ++pmkidNotifications; });
+
+  const char* ap = "00:11:22:33:44:55";
+  const char* sta = "66:77:88:99:AA:BB";
+  const auto apNonce = filledNonce(0x11);
+  const auto staNonce = filledNonce(0x22);
+  const auto pmkid = filledPmkid();
+
+  const auto m1 = makeEapolKey(kM1Info, 100, apNonce, true, pmkid);
+  WifiFrame f1 = makeEapolDataFrame(m1, ap, sta, true);
+  assert(capture.onFrame(f1).isOk());
+  assert(capture.stats().frames == 1);
+  assert(capture.stats().eapol == 1);
+  assert(capture.stats().pmkids == 1);
+  assert(pmkidNotifications == 1);
+  assert(capture.handshakes().size() == 1);
+  assert(capture.handshakes()[0].pmkid.has_value());
+
+  // Retransmitted M1 (same replay counter) must not double count.
+  assert(capture.onFrame(f1).isOk());
+  assert(pmkidNotifications == 1);
+  assert(capture.stats().pmkids == 1);
+
+  // M2 from the station.
+  const auto m2 = makeEapolKey(kM2Info, 100, staNonce, false, pmkid);
+  WifiFrame f2 = makeEapolDataFrame(m2, ap, sta, false);
+  assert(capture.onFrame(f2).isOk());
+  assert(capture.stats().handshakes == 1);
+  assert(handshakeNotifications == 1);
+  assert(capture.handshakes()[0].hasPair());
+  assert(!capture.handshakes()[0].complete());
+  assert(capture.handshakes()[0].apNonce.has_value());
+  assert(*capture.handshakes()[0].apNonce == apNonce);
+  assert(capture.handshakes()[0].stationNonce.has_value());
+  assert(*capture.handshakes()[0].stationNonce == staNonce);
+
+  // M3 and M4 complete the record.
+  const auto m3 = makeEapolKey(kM3Info, 101, apNonce, false, pmkid);
+  const auto m4 = makeEapolKey(kM4Info, 101, staNonce, false, pmkid);
+  assert(capture.onFrame(makeEapolDataFrame(m3, ap, sta, true)).isOk());
+  assert(capture.onFrame(makeEapolDataFrame(m4, ap, sta, false)).isOk());
+  assert(capture.handshakes()[0].complete());
+  assert(capture.stats().completed == 1);
+  assert(capture.stats().handshakes == 1);
+
+  // A new M1 with a new replay counter starts a fresh handshake.
+  const auto m1b = makeEapolKey(kM1Info, 500, apNonce, true, pmkid);
+  assert(capture.onFrame(makeEapolDataFrame(m1b, ap, sta, true)).isOk());
+  assert(capture.handshakes()[0].messageCount() == 1);
+  assert(!capture.handshakes()[0].complete());
+  assert(capture.stats().handshakes == 1);  // no pair yet for the new one
+  assert(capture.stats().pmkids == 2);
+
+  const auto m2b = makeEapolKey(kM2Info, 500, staNonce, false, pmkid);
+  assert(capture.onFrame(makeEapolDataFrame(m2b, ap, sta, false)).isOk());
+  assert(capture.stats().handshakes == 2);
+
+  // Non-EAPOL payload: dropped, not malformed.
+  WifiFrame ipFrame = makeEapolDataFrame(m1, ap, sta, true);
+  ipFrame.data[24 + 6] = 0x08;  // LLC/SNAP EtherType high byte -> IPv4
+  const auto droppedBefore = capture.stats().dropped;
+  assert(!capture.onFrame(ipFrame).isOk());
+  assert(capture.stats().dropped == droppedBefore + 1);
+
+  // Truncated/wrong EAPOL: malformed.
+  WifiFrame shortFrame = makeEapolDataFrame(m1, ap, sta, true);
+  shortFrame.data.resize(24 + 8 + 10);
+  assert(!capture.onFrame(shortFrame).isOk());
+  assert(capture.stats().malformed >= 1);
+
+  // WDS frames are rejected.
+  WifiFrame wds = makeEapolDataFrame(m1, ap, sta, true);
+  wds.data[1] |= 0x01;  // set ToDS while FromDS is set
+  assert(!capture.onFrame(wds).isOk());
+
+  // Direct payload path.
+  EapolCapture payloadCapture;
+  assert(payloadCapture
+             .onPayload(m1.data(), m1.size(), *MacAddress::parse(ap),
+                        *MacAddress::parse(sta))
+             .isOk());
+  assert(payloadCapture.stats().eapol == 1);
+  assert(!payloadCapture
+              .onPayload(m1.data(), m1.size(), MacAddress{},
+                         *MacAddress::parse(sta))
+              .isOk());
+
+  // IBSS/ad-hoc frame: no DS bits, BSSID in addr3, station in addr2.
+  WifiFrame ibss = makeEapolDataFrame(m1, ap, sta, true);
+  ibss.data[1] &= static_cast<std::uint8_t>(~0x03U);
+  const auto apMac = *MacAddress::parse(ap);
+  const auto staMac = *MacAddress::parse(sta);
+  for (std::size_t i = 0; i < 6; ++i) {
+    ibss.data[4 + i] = apMac.bytes[i];   // addr1: DA
+    ibss.data[10 + i] = staMac.bytes[i]; // addr2: SA
+    ibss.data[16 + i] = apMac.bytes[i];  // addr3: BSSID
+  }
+  EapolCapture ibssCapture;
+  assert(ibssCapture.onFrame(ibss).isOk());
+  assert(ibssCapture.handshakes().size() == 1);
+  assert(ibssCapture.handshakes()[0].bssid == apMac);
+  assert(ibssCapture.handshakes()[0].station == staMac);
+}
+
+// --- Reconnection test harness -------------------------------------------
+
+ReconnectTestConfig makeReconnectConfig() {
+  ReconnectTestConfig config;
+  config.request.ssid = "TestNet";
+  config.request.passphrase = "correct horse battery staple";
+  config.cycles = 2;
+  config.maxAttemptsPerCycle = 3;
+  config.connectTimeout = Milliseconds{5000};
+  config.retryDelay = Milliseconds{1000};
+  config.holdTime = Milliseconds{2000};
+  config.forceDrop = true;
+  return config;
+}
+
+void testReconnectCycles() {
+  ManualClock clock;
+  SimulatedWifiStationLink link;
+  NullLogSink log;
+  ReconnectTester tester(&link, &clock, &log);
+
+  auto config = makeReconnectConfig();
+  link.setConnectPlan({false, true});
+  assert(tester.start(config).isOk());
+  assert(tester.phase() == ReconnectPhase::WaitingRetry);
+  assert(tester.status().stats.attempts == 1);
+  assert(tester.status().stats.connectFailures == 1);
+
+  clock.advance(Milliseconds{999});
+  tester.tick();
+  assert(tester.status().stats.attempts == 1);
+
+  clock.advance(Milliseconds{1});
+  tester.tick();
+  assert(tester.phase() == ReconnectPhase::Connected);
+  assert(tester.status().stats.attempts == 2);
+  assert(tester.status().stats.connects == 1);
+  assert(tester.status().linkState == WifiLinkState::Connected);
+
+  // Hold time expires; the harness forces a drop and schedules cycle two.
+  clock.advance(Milliseconds{2000});
+  tester.tick();
+  assert(tester.phase() == ReconnectPhase::WaitingRetry);
+  assert(tester.status().stats.cyclesCompleted == 1);
+  assert(tester.status().stats.disconnects == 1);
+
+  clock.advance(Milliseconds{1000});
+  tester.tick();
+  assert(tester.phase() == ReconnectPhase::Connected);
+
+  clock.advance(Milliseconds{2000});
+  tester.tick();
+  assert(!tester.running());
+  assert(tester.phase() == ReconnectPhase::Passed);
+  assert(tester.status().stats.cyclesCompleted == 2);
+  assert(tester.status().stats.connects == 2);
+  assert(link.connectCalls() == 3);
+  assert(tester.status().stats.totalConnected >= Milliseconds{4000});
+}
+
+void testReconnectTimeout() {
+  ManualClock clock;
+  SimulatedWifiStationLink link;
+  ReconnectTester tester(&link, &clock);
+
+  auto config = makeReconnectConfig();
+  config.cycles = 1;
+  config.maxAttemptsPerCycle = 2;
+  config.connectTimeout = Milliseconds{1000};
+  config.retryDelay = Milliseconds{500};
+
+  link.setAutoRespond(false);
+  assert(tester.start(config).isOk());
+  assert(tester.phase() == ReconnectPhase::Connecting);
+
+  clock.advance(Milliseconds{1000});
+  tester.tick();
+  assert(tester.phase() == ReconnectPhase::WaitingRetry);
+  assert(tester.status().stats.timeouts == 1);
+  assert(tester.status().lastError.has_value());
+
+  clock.advance(Milliseconds{500});
+  tester.tick();
+  assert(tester.phase() == ReconnectPhase::Connecting);
+
+  clock.advance(Milliseconds{1000});
+  tester.tick();
+  assert(!tester.running());
+  assert(tester.phase() == ReconnectPhase::Failed);
+  assert(tester.status().stats.timeouts == 2);
+  assert(tester.status().stats.cyclesFailed == 1);
+}
+
+void testReconnectExternalDropAndValidation() {
+  {
+    ManualClock clock;
+    SimulatedWifiStationLink link;
+    ReconnectTester tester(&link, &clock);
+
+    auto config = makeReconnectConfig();
+    config.cycles = 1;
+    config.forceDrop = false;
+    assert(tester.start(config).isOk());
+    assert(tester.phase() == ReconnectPhase::Connected);
+
+    link.simulateDrop();  // backend-initiated disconnect
+    assert(!tester.running());
+    assert(tester.phase() == ReconnectPhase::Passed);
+    assert(tester.status().stats.cyclesCompleted == 1);
+    assert(tester.status().stats.disconnects == 1);
+    assert(link.hasEventCallback());  // detach is deferred out of the callback
+    tester.tick();                    // services the deferred detach
+    assert(!link.hasEventCallback());
+  }
+
+  {
+    ManualClock clock;
+    SimulatedWifiStationLink link;
+    ReconnectTester tester(&link, &clock);
+    ReconnectTestConfig config;
+
+    assert(!tester.start(config).isOk());  // empty SSID
+    config = makeReconnectConfig();
+    config.cycles = 0;
+    assert(!tester.start(config).isOk());
+    config.cycles = 1;
+    config.maxAttemptsPerCycle = 0;
+    assert(!tester.start(config).isOk());
+    config.maxAttemptsPerCycle = 1;
+    config.connectTimeout = Milliseconds{0};
+    assert(!tester.start(config).isOk());
+    config.connectTimeout = Milliseconds{1000};
+    config.request.channel = 0;
+    assert(!tester.start(config).isOk());
+    config.request.channel = 6;
+    assert(tester.start(config).isOk());
+    assert(tester.stop().isOk());
+    assert(!tester.running());
+  }
 }
 
 }  // namespace
@@ -1200,6 +1607,12 @@ int main() {
     assert(bridgeWifi.stop().isOk());
     assert(bridgeBle.stop().isOk());
   }
+
+  testEapolParsing();
+  testEapolCapture();
+  testReconnectCycles();
+  testReconnectTimeout();
+  testReconnectExternalDropAndValidation();
 
   // Lock denies further arming; reset clears the acknowledgement.
   assert(guard.lock().isOk());

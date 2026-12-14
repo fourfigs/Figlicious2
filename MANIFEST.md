@@ -7,11 +7,11 @@ header-only C++17.
 
 | Area | Files | Lines |
 | --- | --- | --- |
-| Core headers | 28 headers + umbrella | 8,522 |
+| Core headers | 30 headers + umbrella | 9,817 |
 | Runner | `tools/runner.cpp` | 1,146 |
-| Smoke test | `test/compile_smoke.cpp` | 1,212 |
+| Smoke test | `test/compile_smoke.cpp` | 1,625 |
 | CTest script | `test/runner_test.cmake` | 143 |
-| Total | | 11,023 |
+| Total | | 12,731 |
 
 Evidence markers used throughout: **grounded** = string/offset present in the
 supplied HaleHound-CYD v3.9.4 slices; **[INFERRED]** = structural choice;
@@ -28,7 +28,8 @@ are named where they implement a distinct workflow (for example `stopAll`,
 ```
 src/core/                     headless core library (header-only, platform-free)
   common/                     time, errors, logging, alerts, config, guard
-  wifi/                       Wi-Fi radio boundary, types, subsystem
+  wifi/                       Wi-Fi radio boundary, types, subsystem, EAPOL
+                              capture, reconnect harness
   ble/                        BLE radio boundary, types, subsystem, descriptor DB,
                               card scanner
   gps/                        GPS monitor and fix correlator
@@ -292,7 +293,44 @@ Validators: `isValidWifiChannel`, `isValidObservedChannel`, `isValidSsid`,
 Internal workflows: `readyForMode`, `requireGuard`, `stopAll`, `fault`, `fail`,
 `installCallbacks`, `clearCallbacks`, `publishAlert`, `publishOffensive`.
 
-### 4.13 `ble/ble_types.hpp` — BLE data model
+### 4.13 `wifi/wifi_eapol.hpp` — passive EAPOL capture and PMKID extraction
+
+[INFERRED] from the public IEEE 802.11/802.1X layouts. The slices contain only
+`"[EAPOL] PCAP saved: %s"` (0x3dc35); no parser, extractor, or hash format.
+
+| Type | Members |
+| --- | --- |
+| `EapolMessage` | `Unknown, M1, M2, M3, M4, Group1, Group2` |
+| `EapolKeyFrame` | version, descriptorType, keyInfo, keyLength, replayCounter, nonce, mic, optional pmkid, message, flags, keyData |
+| `EapolHandshakeRecord` | bssid, station, received[4], frames[4], optional AP/station nonce, optional pmkid, first/last seen; `messageCount`, `hasPair`, `complete` |
+| `EapolCaptureStats` | frames, eapol, handshakes, completed, pmkids, dropped, malformed |
+| `EapolCapture` | `onFrame`, `onPayload`, `setHandshakeSink`, `setPmkidSink`, `handshakes`, `stats`, `reset` |
+| Helpers | `parseEapolKey`, `classifyEapolMessage`, `findPmkidKde`, `locateEapolInDataFrame`, `formatPmkidLine` |
+
+Bounds: 64 tracked peers, 1024-byte key data, RSN key descriptor only.
+Passive: no transmit path.
+
+### 4.14 `wifi/wifi_reconnect.hpp` — station link and reconnect harness
+
+[INFERRED] contract and state machine. No station-connect or reconnect-test
+logs exist in the slices.
+
+| Type | Members |
+| --- | --- |
+| `WifiLinkState` | `Idle, Connecting, Connected, Disconnected, Failed, Fault` |
+| `WifiConnectRequest` | `ssid`, `passphrase` (never logged), optional `bssid`, optional `channel` |
+| `WifiLinkInfo` | `bssid`, `station`, `ssid`, `channel`, `rssiDbm`, `connectedAt` |
+| `WifiLinkEvent` | `kind`, `link`, `status`, `at` |
+| `IWifiStationLink` | `connect`, `disconnect`, `state`, `link`, `setEventCallback` |
+| `ReconnectTestConfig` | `request`, `cycles`, `maxAttemptsPerCycle`, `connectTimeout`, `retryDelay`, `holdTime`, `forceDrop` |
+| `ReconnectStats` | attempts, connects, connectFailures, timeouts, disconnects, cycles started/completed/failed, totalConnected |
+| `ReconnectTester` | `start`, `stop`, `onEvent`, `tick`, `running`, `phase`, `status` |
+| `SimulatedWifiStationLink` | Plan-driven host backend; `simulateDrop` |
+
+Bounds: 1000 cycles, 100 attempts per cycle, 64-byte passphrase, delays at
+most 24 hours.
+
+### 4.15 `ble/ble_types.hpp` — BLE data model
 
 Bounds: name 248 bytes, adv data 1650, service UUIDs 32, UUID string 64,
 stable identity 128, company IDs 64, jammer channels 64, hops 65535, jammer
@@ -310,7 +348,7 @@ channel ≤ 125.
 Validators: `isUsableBleAddress`, `isValidBleName`, `isValidBleAdvData`,
 `validateBleObservation`, `validateBleScanRequest`.
 
-### 4.14 `ble/ble_radio.hpp` — BLE hardware boundary
+### 4.16 `ble/ble_radio.hpp` — BLE hardware boundary
 
 | Type | Members |
 | --- | --- |
@@ -322,7 +360,7 @@ Validators: `isUsableBleAddress`, `isValidBleName`, `isValidBleAdvData`,
 | `BleRadioStatus` | `initialized`, `hostUp`, `maxTxPowerSet`, `freeHeap` |
 | `IBleRadio` | `init`, `start`, `stop`, `startScan`, `stopScan`, beacon/spoofer/predator/jammer start/stop, `setDeviceCallback`, `setTxCallback`, `status` |
 
-### 4.15 `ble/ble_subsystem.hpp` — orchestration and validation
+### 4.17 `ble/ble_subsystem.hpp` — orchestration and validation
 
 | Type | Members |
 | --- | --- |
@@ -333,7 +371,7 @@ Validators: `isUsableBleAddress`, `isValidBleName`, `isValidBleAdvData`,
 
 Every offensive start takes `(config, const GuardToken&)` and is guard-gated.
 
-### 4.16 `ble/ble_custom_db.hpp` — descriptor boundary
+### 4.18 `ble/ble_custom_db.hpp` — descriptor boundary
 
 | Type | Members |
 | --- | --- |
@@ -343,7 +381,7 @@ Every offensive start takes `(config, const GuardToken&)` and is guard-gated.
 | `IBleCustomDb` | `loadEmbedded`, `load(path)`, `lookupCompany(id, name)`, `lookupUuid(uuid, name)`, `info`, `clear` |
 | `EmptyBleCustomDb` | Reference implementation that reports unsupported. |
 
-### 4.17 `ble/card_scanner.hpp` — RFID/NFC inventory
+### 4.19 `ble/card_scanner.hpp` — RFID/NFC inventory
 
 Bounds: UID 64 bytes, raw 256, key 64, 256 crackable keys.
 
@@ -361,7 +399,7 @@ Bounds: UID 64 bytes, raw 256, key 64, 256 crackable keys.
 `cardReaderFamilyName` maps families to labels. Reader protocols are
 **[UNKNOWN]**.
 
-### 4.18 `gps/gps.hpp` — fixes, no-fix, correlation
+### 4.20 `gps/gps.hpp` — fixes, no-fix, correlation
 
 | Type | Members |
 | --- | --- |
@@ -381,7 +419,7 @@ Bounds: UID 64 bytes, raw 256, key 64, 256 crackable keys.
 
 Coordinate validation requires finite values, latitude ±90, longitude ±180.
 
-### 4.19 `signet/signet.hpp` — passive workflow state machine
+### 4.21 `signet/signet.hpp` — passive workflow state machine
 
 Bounds: text 256 bytes, payload 4096 bytes.
 
@@ -400,7 +438,7 @@ Bounds: text 256 bytes, payload 4096 bytes.
 are explicit. The whole state machine is **[INFERRED]** structural safety; no
 Signet symbol exists in the slices.
 
-### 4.20 `drone/drone_types.hpp` — detection data model
+### 4.22 `drone/drone_types.hpp` — detection data model
 
 Bounds: text 256, raw 2048, Wi-Fi channel ≤ 14, BLE channel ≤ 39, NRF24 ≤ 125,
 1024 sightings, 256 targets, burst 65535, 64-channel lists.
@@ -419,7 +457,7 @@ Helpers: `defaultDroneWifiChannels`, `defaultDroneBleChannels`,
 `isValidDroneWifiChannel`, `isValidDroneBleChannel`, `isValidDroneWifiTxChannel`,
 `isValidNrf24Channel`, and validators for sighting/frame/RID/config.
 
-### 4.21 `drone/rf_hooks.hpp` — RF backend and PA safety
+### 4.23 `drone/rf_hooks.hpp` — RF backend and PA safety
 
 | Type | Members |
 | --- | --- |
@@ -430,7 +468,7 @@ Helpers: `defaultDroneWifiChannels`, `defaultDroneBleChannels`,
 | `SimulatedRfBackend` | State-only reference implementation. |
 | `RfPaRestoreGuard` | RAII `restore()` to force PA pins low on scope exit. |
 
-### 4.22 `drone/drone_detect.hpp` — detection engine
+### 4.24 `drone/drone_detect.hpp` — detection engine
 
 `DroneDetector`: `setConfig`, `config`, `setSightingSink`,
 `setSightingUpdateSink`, `start`, `stop`, `running`, `lastError`,
@@ -441,7 +479,7 @@ Internal: `baseSighting`, `matchesSsid`, `matchesVendorIe`, `record`, `keyFor`,
 `toLower`, `hexToBytes`, `logLine`. Detection keys: Remote ID, BSSID/SSID,
 BLE identity/address, NRF24 channel. Overflow drops new sightings.
 
-### 4.23 `drone/drone_deauth.hpp` — gated drone deauth
+### 4.25 `drone/drone_deauth.hpp` — gated drone deauth
 
 | Type | Members |
 | --- | --- |
@@ -456,7 +494,7 @@ BLE identity/address, NRF24 channel. Overflow drops new sightings.
 Config validation runs before the guard/backend. Requires
 `OffensiveCapability::DroneDeauth`.
 
-### 4.24 `drone/drone_jelly.hpp` — gated drone jammer
+### 4.26 `drone/drone_jelly.hpp` — gated drone jammer
 
 | Type | Members |
 | --- | --- |
@@ -468,7 +506,7 @@ Config validation runs before the guard/backend. Requires
 
 Requires `OffensiveCapability::DroneJelly`.
 
-### 4.25 `drone/drone_rid.hpp` — gated RID spoof
+### 4.27 `drone/drone_rid.hpp` — gated RID spoof
 
 | Type | Members |
 | --- | --- |
@@ -481,7 +519,7 @@ Requires `OffensiveCapability::DroneJelly`.
 Requires `OffensiveCapability::DroneRidSpoof`. Fault alerts use
 `AlertKind::DroneFault`.
 
-### 4.26 `drone/drone_hunter.hpp` — mutually exclusive drone modes
+### 4.28 `drone/drone_hunter.hpp` — mutually exclusive drone modes
 
 | Type | Members |
 | --- | --- |
@@ -492,7 +530,7 @@ Requires `OffensiveCapability::DroneRidSpoof`. Fault alerts use
 Only one mode can run at a time; `requireIdle` rejects overlaps. RF init failure
 degrades detection instead of aborting it. `abort()`/`stop()` restore PA low.
 
-### 4.27 `export.hpp` — CSV, PCAP, manifest
+### 4.29 `export.hpp` — CSV, PCAP, manifest
 
 | Type | Members |
 | --- | --- |
@@ -515,7 +553,7 @@ degrades detection instead of aborting it. `abort()`/`stop()` restore PA low.
 Manifest schema and rollover trigger are **[INFERRED]**; no manifest/CSV
 schema beyond the WiGLE-style header exists in the slices.
 
-### 4.28 `wardriver.hpp` — session engine
+### 4.30 `wardriver.hpp` — session engine
 
 | Type | Members |
 | --- | --- |
@@ -536,7 +574,7 @@ Key helpers: `ForwardingScope`, `bleKeyFor`, `droneKeyFor`, `dropWifiRecord`,
 `dropBleRecord`, `dropDroneRecord`, `wifiCsvRows`, `recordArtifact`,
 `defaultSessionId`, `fail`, `publishAlert`, `logLine`.
 
-### 4.29 `figlicious.hpp`
+### 4.31 `figlicious.hpp`
 
 Umbrella header including every module above.
 
@@ -551,6 +589,8 @@ Umbrella header including every module above.
 | Wi-Fi station/probe/frame capture | `onWifiStation/onWifiProbe/onPcapFrame` | Implemented. |
 | Wi-Fi scanner / station scanner / guardian | `WifiSubsystem::start*` | Implemented; radio calls delegated. |
 | Wi-Fi beacon spam / deauth | `WifiSubsystem::startBeaconSpam/startDeauther` | Guard-gated; backend-driven. |
+| EAPOL/PMKID capture | `EapolCapture`, `parseEapolKey` | [INFERRED] passive parser; slices log only the PCAP save. |
+| Station reconnect testing | `ReconnectTester`, `IWifiStationLink` | [INFERRED] harness; backend-driven. |
 | BLE scan / tracker scan | `BleSubsystem::startScan/startTrackerScan` | Implemented. |
 | BLE beacon/spoofer/predator/jammer | `BleSubsystem::start*` | Guard-gated; backend-driven. |
 | BLE descriptor lookup | `IBleCustomDb`, `ble-lookup` | Host text harness; binary schema [UNKNOWN]. |
@@ -580,6 +620,10 @@ Uses fake Wi-Fi/BLE/GPS/export backends and asserts:
 - GPS valid/invalid/no-fix correlation and policies.
 - Wi-Fi/BLE validation and subsystem transitions (including guard-gated
   offensive paths).
+- EAPOL-Key parsing/classification, PMKID KDE extraction, handshake
+  correlation and replay reset, hc22000 PMKID formatting.
+- Reconnect retry/backoff, forced-drop cycles, connect timeout, external
+  drop, and config validation.
 - Drone detection by SSID, vendor IE, BLE Remote ID, NRF24; bounds/overflow.
 - Drone Deauth/Jelly/RID guard and validation behavior.
 - Signet state transitions and guarded start.
@@ -610,6 +654,8 @@ Runs the real runner and checks:
 | Item | Why it is unknown |
 | --- | --- |
 | GPS pins, baud, NMEA/UBX parsing, receiver timing | Slice logs existence only. |
+| EAPOL/PMKID handling and hc22000 output | Slices log only an EAPOL PCAP save; layouts come from public standards. |
+| Station connect/reconnect policy | No connect or reconnect workflow exists in the slices. |
 | ESP32 Wi-Fi/BLE driver callbacks, scan dwell, region behavior | Firmware-specific. |
 | NRF24/CC1101 pin mapping, chip detection, P-variant, PA timing | Values absent from slices. |
 | `/ble_custom.db` binary layout and embedded DB | Host text descriptor only. |
