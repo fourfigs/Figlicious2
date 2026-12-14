@@ -1,0 +1,67 @@
+11cb4 [INIT] WiFi RF-cal warm-up complete (pristine-heap)
+120b7 Drone Detect
+120ce Drone Jelly
+120da Drone Deauth
+12439 Drone
+130a8 DroneRID
+36893 [BLEJAM] Core 0: NRF24 begin() FAILED
+368b9 [BLEJAM] Core 0: SPI + NRF24 initialized, CW carrier active, isPVariant=%d
+39c5c [BLEJAM] NRF24 INIT OK - isPVariant: %d, chipConnected: %d
+39cd5 [BLEJAM] NRF24 initialized - BLE Jammer ready
+3d0e7 [DRONE-DEAUTH] cleanup complete
+3d172 No drone targets
+3d1c2 drone SSID prefix match.
+3d1db [DRONE-DEAUTH] calloc failed 
+3d212 DroneDeauth
+3d21e [DRONE-DEAUTH] setup complete 
+3d2f1 [DRONE-DETECT] droneRadioTask started on Core 0
+3d321 [DRONE-DETECT] NRF24 BLE-presence monitor up on Core 0
+3d358 [DRONE-DETECT] NRF24 begin() failed 
+3d39a [DRONE-DETECT] btStart() failed
+3d3ba [DRONE-DETECT] esp_bluedroid_init() failed
+3d3e5 [DRONE-DETECT] esp_bluedroid_enable() failed
+3d412 [DRONE-DETECT] esp_ble_gap_set_scan_params failed
+3d444 [DRONE-DETECT] phase 
+3d461 [DRONE-DETECT] BLE init failed 
+3d494 [DRONE-DETECT] phase 
+3d4b2 [DRONE-DETECT] droneRadioTask exiting
+3d4d8 [DRONE-DETECT] cleanup() complete
+3d4fa DRONE
+3d5fc No drones detected
+3d62e BLE 0xFFFA (NRF24 sniffer).
+3d67c %d/%d drones
+3d6a6 DRONE DETECT: heap alloc failed
+3d6c6 DroneRadio
+3d6d1 [DRONE-DETECT] setup() complete 
+3d722 [DRONE-DETECT] icon-bar tap  x=%u y=%u  (back %d..%d  up %d..%d  down %d..%d  refresh %d..%d)
+3d781 [DRONE-DETECT] UP tap  currentIndex=%d listStartIndex=%d orderedCount=%d
+3d7cb [DRONE-DETECT] DOWN tap  currentIndex=%d listStartIndex=%d orderedCount=%d
+3d817 [DD-STAT] phase=%c ch=%u nrf24Ch=%u  WiFi: mgmt=%lu beac=%lu vendIE=%lu  BLE: evt=%lu drain=%lu  NRF24: frames=%lu  sightings=%d
+3d90a [DRONE-JAM] stop complete
+3d924 DroneJam
+3d92d [DRONE-JAM] start requested
+3d967 [DRONE-JAM] Core 0 task started
+3d987 [DRONE-JAM] nrf24Radio.begin() FAILED
+3d9ad [DRONE-JAM] GFSK NOISE active, isPVariant=%d
+3d9db [DRONE-JAM] CW carrier active, isPVariant=%d
+3da09 [DRONE-JAM] task exit 
+3da22  preset=%s %s, channels=%u dwell=%uus hops=%lu packets=%lu
+3da5e [DRONE-JAM] cleanup() complete
+3da8c DRONE JELLY
+3daa0 [DRONE-JAM] setup() complete 
+51e1b Channel hopping...
+55342 NrfScan
+55ae6 [SCANNER] NRF24 initialized successfully
+56652 Drone Jelly - 2.4GHz drone
+56764 Drone: FOCUS / BAND / BARRAGE.
+56c15   channel before hopping. Trades
+583d2 RFID Scanner
+59591 [RID-SPOOF] heap fragmented - drone cap degraded to %u of %u (module still opens)
+5d85b [SUBGHZ] Auto-scan ENABLED
+5d876 [SUBGHZ] Auto-scan DISABLED
+620de /wardriving/halehound_overflow.csv
+88765 E (%u) %s: Failed to create wifi interface handle
+88812 E (%u) %s: No memory to create a wifi interface handle
+8889f E (%u) %s: Unknown wifi interface id if=%d
+8dd70 E (%u) %s: slowclk_cycles value too large, possible overflow
+29b224 RXDC_RFRX_WIFI, 

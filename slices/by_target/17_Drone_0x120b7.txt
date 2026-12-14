@@ -1,0 +1,67 @@
+=== [17/22] TARGET: Drone ===
+Matched String: Drone Detect @ 0x120b7 (total matches: 10)
+0x000120b7      44726f         excw
+            0x000120ba      6e65204465..   { or a6, a5, a6; excw; excw }
+            0x000120c2      740052         excw
+            0x000120c5      4944           s32i.n a4, a4, 16
+            0x000120c7      205370         excw
+            0x000120ca      6f6f660044..   { excw; excw }
+            0x000120d2      65204a         call8 0x0005c2d8
+            0x000120d5      656c6c         call8 0x0007e79c
+            0x000120d8      7900           s32i.n a7, a0, 0
+            0x000120da      44726f         excw
+            0x000120dd      6e65204465..   { or a6, a5, a6; excw; excw }
+            0x000120e5      6800           l32i.n a6, a0, 0
+            0x000120e7      427269         dhwb a2, 0x1a4
+        ┌─< 0x000120ea      676874         bbci a8, 6, 0x00012162
+        │   0x000120ed      6e65737300..   { maxu a6, a5, a6; excw; excw }
+        │   0x000120f5      65656e         call8 0x0008074c
+        │   0x000120f8      205469         excw
+        │   0x000120fb      6d65           excw
+        │   0x000120fd      6f75740053..   { extui a7, a6, 5, 8; excw }
+        │   0x00012105      20436f         excw
+        │   0x00012108      6c6f           movi.n a15, -26
+        │   0x0001210a      727300         dii a3, 0
+        │   0x0001210d      496e           s32i.n a4, a14, 24
+        │   0x0001210f      766572         excw
+        │   0x00012112      742044         excw
+        │   0x00012115      6973           s32i.n a6, a3, 28
+        │   0x00012117      706c61         excw
+        │   0x0001211a      7900           s32i.n a7, a0, 0
+        │   0x0001211c      436f6c         excw
+        │   0x0001211f      6f72204d6f..   { or a7, a2, a6; excw }
+        │   0x00012127      526f74         s32i a5, a15, 0x1d0
+        │   0x0001212a      617469         l32r a6, 0xfffec6fc
+        │   0x0001212d      6f6e004465..   { excw; excw }
+        │   0x00012135      652049         call8 0x0005b33c
+        │   0x00012138      6e666f0053..   { excw; excw; excw }
+        │   0x00012140      50494e         excw
+        │   0x00012143      004343         min a4, a3, a0
+        │   0x00012146      313130         l32r a3, 0xfffde20c
+        │   0x00012149      31204d         l32r a3, 0xfffe55cc
+        │   0x0001214c      6f64756c65..   { extui a6, a6, 20, 8; excw }
+        │   0x00012154      726961         s32i a7, a9, 0x184
+        │   0x00012157      6c20           movi.n a0, -30
+        │   0x00012159      4d6f           excw
+        │   0x0001215b      6e69746f72..   { extui a6, a6, 9, 8; excw; excw }
+            0x00012163      646174         excw
+            0x00012166      652046         call8 0x0005836c
+            0x00012169      6972           s32i.n a6, a2, 28
+            0x0001216b      6d77           excw
+            0x0001216d      617265         l32r a6, 0xfffeb738
+            0x00012170      00546f         excw
+            0x00012173      756368         call12 0x0007a7a8
+            0x00012176      204361         excw
+            0x00012179      6c69           movi.n a9, -26
+            0x0001217b      627261         dhi a2, 0x184
+            0x0001217e      746500         excw
+            0x00012181      526164         s32i a5, a1, 0x190
+            0x00012184      696f           s32i.n a6, a15, 24
+            0x00012186      205465         extui a5, a2, 20, 7
+            0x00012189      737400         excw
+            0x0001218c      454150         call0 0x000625a4
+            0x0001218f      4f4c204361..   { or a4, a12, a4; excw }
+            0x00012197      726500         s32i a7, a5, 0
+            0x0001219a      4b61           addi.n a6, a1, 4
+            0x0001219c      726d61         s32i a7, a13, 0x184
+

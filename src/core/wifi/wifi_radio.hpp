@@ -1,0 +1,126 @@
+// Hardware-facing Wi-Fi radio contract. Implementations live outside the
+// headless core (ESP-IDF/Arduino glue or host simulator).
+//
+// Evidence: scanning ("WiFi Scanner" 0x123f3, "Station Scanner" 0x12400),
+// beacon spam ("Beacon Spammer" 0x123c8, "NUKE MODE"), deauth ("WiFi
+// Deauther" 0x123d7, "CH: %d, Burst: %d"), and APSTA setup are all visible.
+// Confirmed lifecycle strings include:
+//   [STATION] Initializing Station Scanner...        0x64041
+//   [STATION] esp_wifi_init failed (0x%x), retry %d  0x6406b
+//   [STATION] FATAL: WiFi init failed after 3 attempts  0x6409c
+//   [BEACON] Initializing Beacon Spammer...          0x63b3e
+//   [BEACON] Ready on channel                        0x63b96
+//   [BEACON] esp_wifi_init failed (0x%x), retry %d   0x63b66
+//   [BEACON] FATAL: WiFi init failed after 3 attempts 0x63bb1
+//   [BEACON] DUAL-CORE Started - CH: %d, Core 0 TX task launched  0x62b9d
+//   [DEAUTH] ====== scanNetworks BEGIN ======        0x63c06
+//   [DEAUTH] WiFi.scanNetworks found %d networks     0x63c30
+//   [DEAUTH] Scan complete: %d networks              0x63c5e
+// Pin numbers and ESP-IDF return codes are deliberately absent.
+#pragma once
+
+#include <chrono>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "core/common/config.hpp"
+#include "core/common/result.hpp"
+#include "core/common/types.hpp"
+#include "core/wifi/wifi_types.hpp"
+
+namespace figlicious::core {
+
+using WifiFrameCallback = std::function<void(const WifiFrame&)>;
+using WifiTxCallback = std::function<void(const WifiTxEvent&)>;
+
+struct WifiScanRequest {
+  std::vector<std::uint8_t> channels{};
+  Milliseconds perChannelDwell{0};  // 0 == backend default
+  bool passive{false};
+  bool includeHidden{true};
+};
+
+struct WifiStationScanConfig {
+  std::vector<std::uint8_t> channels{};
+  Milliseconds perChannelDwell{0};
+  // Evidence: "[STATION] Scanning started (MGMT+DATA)" (0x63715) and
+  // "[STATION] Initializing Station Scanner..." (0x64041).
+  bool managementAndData{true};
+};
+
+struct BeaconSpamEntry {
+  std::string ssid{};
+  std::optional<MacAddress> bssid{};
+};
+
+struct BeaconSpamConfig {
+  std::vector<BeaconSpamEntry> entries{};
+  std::vector<std::uint8_t> channels{};
+  Milliseconds interval{0};
+  // Evidence: "[BEACON] NUKE MODE ACTIVATED - dual-core" (0x637a8).
+  bool nukeMode{false};
+  // Evidence: "[BEACON] FATAL: WiFi init failed after 3 attempts" (0x63bb1).
+  std::uint32_t maxInitAttempts{3};
+};
+
+struct WifiDeauthTarget {
+  MacAddress bssid{};
+  std::optional<MacAddress> station{};
+  std::uint8_t channel{0};
+};
+
+struct WifiDeauthConfig {
+  std::vector<WifiDeauthTarget> targets{};
+  std::uint32_t burst{0};
+  Milliseconds interval{0};
+  // [UNKNOWN] reason code is not exposed by the slices.
+  std::optional<std::uint16_t> reasonCode{};
+  // Evidence: "[DEAUTH] Target preset: %s on ch%d" (0x63632).
+  std::string presetName{};
+  // Evidence: the firmware scans networks before deauth
+  // ("[DEAUTH] ====== scanNetworks BEGIN ======" 0x63c06). This core accepts
+  // caller-supplied targets and does not perform that scan itself. The retry
+  // count is confirmed by the "after 3 attempts" FATAL strings.
+  std::uint32_t maxInitAttempts{3};
+};
+
+struct WifiRadioStatus {
+  bool initialized{false};
+  bool monitorMode{false};
+  std::optional<std::uint8_t> channel{};
+  std::optional<std::uint32_t> freeHeap{};
+};
+
+class IWifiRadio {
+ public:
+  virtual ~IWifiRadio() = default;
+
+  virtual Status init(const RadioInitPolicy& policy) = 0;
+  virtual Status start() = 0;
+  virtual Status stop() = 0;
+  virtual Status setChannel(std::uint8_t channel) = 0;
+
+  virtual Status startScan(const WifiScanRequest& request) = 0;
+  virtual Status stopScan() = 0;
+  virtual Status startStationScan(const WifiStationScanConfig& config) = 0;
+  virtual Status stopStationScan() = 0;
+
+  // Callers must obtain and validate an OffensiveGuard token first.
+  virtual Status startBeaconSpam(const BeaconSpamConfig& config) = 0;
+  virtual Status stopBeaconSpam() = 0;
+  virtual Status startDeauth(const WifiDeauthConfig& config) = 0;
+  virtual Status stopDeauth() = 0;
+
+  // Optional headless hooks. A backend may push raw frames and TX accounting
+  // events here; the core validates them before forwarding. Default no-ops so
+  // a backend that only models start/stop remains valid.
+  virtual void setFrameCallback(WifiFrameCallback) {}
+  virtual void setTxCallback(WifiTxCallback) {}
+
+  virtual WifiRadioStatus status() const = 0;
+};
+
+}  // namespace figlicious::core

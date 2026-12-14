@@ -1,0 +1,67 @@
+=== [21/22] TARGET: (+ /ble_custom.db) ===
+Matched String: (+ /ble_custom.db) @ 0x1327b (total matches: 1)
+0x0001327b      20282b         oeq.s b2, f8, f2
+            0x0001327e      202f62         excw
+            0x00013281      6c65           movi.n a5, -26
+            0x00013283      5f63757374..   { extui a6, a5, 19, 8; excw }
+            0x0001328b      646229         excw
+            0x0001328e      002f62         excw
+            0x00013291      6c65           movi.n a5, -26
+            0x00013293      5f63757374..   { extui a6, a5, 19, 8; excw }
+            0x0001329b      646200         excw
+            0x0001329e      5b42           addi.n a4, a2, 5
+            0x000132a0      4c45           movi.n a5, 68
+            0x000132a2      4e554d5d20..   { excw; excw; excw }
+            0x000132aa      202575         extui a2, a2, 21, 8
+            0x000132ad      20636f         excw
+            0x000132b0      6d70           excw
+            0x000132b2      616e69         l32r a6, 0xfffed86c
+            0x000132b5      65732c         call8 0x0003f9ec
+            0x000132b8      202575         extui a2, a2, 21, 8
+            0x000132bb      205555         extui a5, a2, 21, 6
+            0x000132be      4944           s32i.n a4, a4, 16
+            0x000132c0      732573         excw
+            0x000132c3      0a00           add.n a0, a0, a0
+            0x000132c5      000000         ill
+            0x000132c8      682d           l32i.n a6, a13, 8
+            0x000132ca      020048         l8ui a0, a0, 72
+            0x000132cd      4842           l32i.n a4, a2, 16
+            0x000132cf      4e01000000..   { excw; excw; excw }
+            0x000132d7      002d03         excw
+            0x000132da      000020         or a0, a0, a0
+            0x000132dd      000000         ill
+            0x000132e0      d45d00         excw
+            0x000132e3      00589d         excw
+            0x000132e6      000000         ill
+            0x000132e9      000000         ill
+            0x000132ec      000000         ill
+            0x000132ef      000000         ill
+            0x000132f2      01000c         l32r a0, 0xfffd62f4
+            0x000132f5      000000         ill
+            0x000132f8      020020         l8ui a0, a0, 32
+            0x000132fb      000000         ill
+            0x000132fe      03002c         lsi f0, a0, 176
+            0x00013301      000000         ill
+            0x00013304      040036         mul.ad.lh a0, m2
+            0x00013307      000000         ill
+            0x0001330a      050044         call0 0x0005730c
+            0x0001330d      000000         ill
+        ┌─< 0x00013310      060049         j 0x00025714
+        │   0x00013313      000000         ill
+       ┌──< 0x00013316      070053         bnone a0, a0, 0x0001336d
+       ││   0x00013319      000000         ill
+       ││   0x0001331c      0800           l32i.n a0, a0, 0
+       ││   0x0001331e      5a00           add.n a0, a0, a5
+       ││   0x00013320      000009         l32e a0, a0, -64
+       ││   0x00013323      006300         rsil a0, 3
+       ││   0x00013326      00000a         add.s f0, f0, f0
+       ││   0x00013329      007c00         waiti 12
+       ││   0x0001332c      00000b         excw
+       ││   0x0001332f      00ad00         any8 b0, b8:b9:b10:b11:b12:b13:b14:b15
+       ││   0x00013332      00000c         excw
+       ││   0x00013335      00ba00         all8 b0, b8:b9:b10:b11:b12:b13:b14:b15
+       ││   0x00013338      00000d         excw
+       ││   0x0001333b      00c900         excw
+       ││   0x0001333e      00000e         excw
+       ││   0x00013341      00e000         excw
+

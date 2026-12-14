@@ -1,0 +1,258 @@
+  11e2e NRF24 pins: CE=%d CSN=%d
+  11e47 Flash the correct binary:
+  11e61 HaleHound-E32R28T.bin
+  11e77 (if you have a QDtech E32R28T)
+  11e96 HaleHound-CYD-HAT.bin
+  11eac (if you have the NM-RF-Hat)
+  11ec8 Or: no NRF24 wired yet
+  11edf Touch screen to continue
+  11ef8 [INIT] Rotation set to %d
+  11f13 [INIT] Settings loaded
+  11f2a [INIT] CC1101 PA module - TX_EN/RX_EN pins initialized (RX mode)
+  11f6b [INIT] No touch calibration found - running first-time calibration
+  11fae [INFO] Free Heap: %d
+  11fc4 [INFO] CPU Freq: %d MHz
+  11fdd [INFO] Flash Size: %d MB
+  11ff7 [INIT] Setup complete - entering main loop
+  12039 :SS`
+  12051 Y2"R
+  12077 {:a30 SEC
+  12081 1 MIN
+  12087 2 MIN
+  1208d 5 MIN
+  12093 10 MIN
+  1209a NEVER
+  120a0 Hunt
+  120a5 Back to Main Menu
+  120b7 Drone Detect
+  120c4 RID Spoof
+  120ce Drone Jelly
+  120da Drone Deauth
+  120e7 Brightness
+  120f2 Screen Timeout
+  12101 Swap Colors
+  1210d Invert Display
+  1211c Color Mode
+  12127 Rotation
+  12130 Device Info
+  1213c Set PIN
+  12144 CC1101 Module
+  12152 Serial Monitor
+  12161 Update Firmware
+  12171 Touch Calibrate
+  12181 Radio Test
+  1218c EAPOL Capture
+  1219a Karma Attack
+  121a7 Wardriving
+  121b2 IoT Recon
+  121bc Loot
+  121c1 Flock You
+  121cb WiFi Guardian
+  121d9 SubGHz Sentinel
+  121e9 2.4GHz Watchdog
+  121f9 Full Spectrum
+  12207 PN-532
+  1220e Chameleon Ultra
+  1221e ST25R3916
+  12228 Card Scanner
+  12235 Card Reader
+  12241 Card Clone
+  1224c Key Brute Force
+  1225c Card Emulate
+  12269 NTAG Tools
+  12274 Back
+  12279 Replay Attack
+  12287 SubGHz Jammer
+  12295 Spectrum Analyzer
+  122a7 Saved Profile
+  122b5 Tesla Charge
+  122c2 .Sub Read
+  122cc SubGHz Tuning
+  122da NRF Sniffer
+  122e6 MouseJack
+  122f0 WLAN Jammer
+  122fc Proto Kill
+  12307 NRF Tuning
+  12312 Tracker Scan
+  1231f AirTag Detect
+  1232d Phantom Flood
+  1233b AirTag Replay
+  12349 AirTag Scream
+  12357 BLE Jammer
+  12362 BLE Spoofer
+  1236e BLE Beacon
+  12379 BLE Predator
+  12386 WhisperPair
+  12392 Airoha RACE
+  1239e Lunatic Fringe
+  123ad SkeletonKey
+  123b9 Packet Monitor
+  123c8 Beacon Spammer
+  123d7 WiFi Deauther
+  123e5 Probe Sniffer
+  123f3 WiFi Scanner
+  12400 Station Scanner
+  12410 Auth Flood
+  1241b RFID
+  12420 Jam Detect
+  1242b Setting
+  12433 About
+  12439 Drone
+  12465  @?<
+  12471 sC?|
+  12495  @?<
+  124d1 !@?'!@?0!@?<!@?D!@?
+  124e5  @?\
+  124fe C?R!@?a!@?q!@?
+  12551 sC?lsC?
+  12579 rC?|
+  125b2 C?("@?5"@?A"@?L"@?\"@?i"@?t"@?
+  125d2 C?lsC?
+  125f2 C?y"@?P"@?
+  12675 #@?-#@?;#@?I#@?t"@?
+  126aa C?W#@?b#@?n#@?y#@?
+  126dd sC?\
+  12721 sC?lsC?
+  12729 rC?,sC?LsC?,sC?
+  12751 nD?s
+  12759 $@? $@?
+  12762 @?n"@?+$@?3$@?9$@?
+  12776 D?[RACE] Notification: %d bytes
+  12797 [RACE] Sent cmd 0x%04X, %d bytes
+  127b9 [RACE] Cleanup complete
+  127d1 5052494D-2DAB-0341-6972-6F6861424C45
+  127f6 43484152-2DAB-3241-6972-6F6861424C45
+  1281b 43484152-2DAB-3141-6972-6F6861424C45
+  12840 dc405470-a351-4a59-97d8-2e2e3b207fbb
+  12865 bfd869fa-a3f2-4c2f-bcff-3eb1ec80cead
+  1288a 2a6b6575-faf6-418c-923f-ccd63a56d955
+  128af AIROHA RACE
+  128bb CVE-2025-20700
+  128ca BLE Devices: 
+  128d8 No devices found.
+  128ea Ensure BT headphones are
+  12903 powered on and nearby.
+  1291a SEL=Rescan  BACK=Exit
+  12930 SEL=Probe UP/DN=Nav L=Scan
+  1294e VULN
+  12953 SAFE
+  12958 [*] BLE SCAN ACTIVE
+  1296c Hunting targets...
+  1297f Scan duration: %ds
+  12992 %02x:%02x:%02x:%02x:%02x:%02x
+  129b0 [RACE] Airoha RACE initializing...
+  129d3 [RACE] Init complete - %d BLE devices found
+  12a00 Sony RACE
+  12a0a NOT TESTED
+  12a15 NO RACE SERVICE
+  12a25 PROBE RESULT
+  12a32 Name: 
+  12a39 MAC:  
+  12a40 Type: 
+  12a47 RACE GATT service exposed
+  12a61 No authentication required
+  12a7c CVE-2025-20700 CONFIRMED
+  12a95 RACE service not found.
+  12aad Device may be patched or
+  12ac6 not using Airoha SoC.
+  12adc GATT connection failed.
+  12af4 Target may be out of range
+  12b0f [*] PROBING TARGET
+  12b22 Connecting...
+  12b30 [RACE] connect refused - low heap: free=%u largest=%u
+  12b67 [RACE] GATT connect failed: %s
+  12b87 Connected!
+  12b92 Finding RACE service...
+  12baa TX/RX Ready - VULNERABLE
+  12bc3 Chars missing - patched?
+  12bdc RACE Service FOUND!
+  12bf0 Checking TX/RX chars...
+  12c08 [RACE] RACE service not found
+  12c26 Unknown
+  12c2e SAVING
+  12c35 SD card not found!
+  12c48 /race_loot
+  12c53 /race_loot/%s_%lu.txt
+  12c69 File write failed!
+  12c7c   AIROHA RACE INTEL REPORT
+  12c97   CVE-2025-20700/20701/20702
+  12cb4   HaleHound Edition
+  12cc8 Target:  %s
+  12cd5 BLE MAC: %s
+  12ce2 RSSI:    %d dBm
+  12cf3 Type:    %s
+  12d00 BR/EDR Address: %02X:%02X:%02X:%02X:%02X:%02X
+  12d2f BR/EDR Address: Not extracted
+  12d4d SDK Version: %s
+  12d5e Build Version: %s
+  12d71 -- Link Keys --
+  12d81   Devices: %d
+  12d90   Device %d BD_ADDR: %02X:%02X:%02X:%02X:%02X:%02X
+  12dc4   Link Key: 
+  12dd1 %02X 
+  12dd7   No link keys extracted
+  12df0 Saved: 
+  12df8 /race_loot/%.18s
+  12e09 Target: 
+  12e12 BLE: 
+  12e18 BR/EDR:
+  12e20 BR/EDR: Not extracted
+  12e36 SDK: 
+  12e3c Build: 
+  12e44 Link Keys: 
+  12e50 %d extracted
+  12e5d None
+  12e62 RAW INTEL
+  12e6c Link Key Data:
+  12e7b No key data captured
+  12e90 BD_ADDR (Classic):
+  12ea3 SAVE
+  12ea8 ATTACKING: 
+  12eb4 Reusing probe link!
+  12ec8 Reconnecting...
+  12ed8 Client create FAILED
+  12eed Retry %d/3...
+  12efb Connection FAILED x3
+  12f10 RACE service NOT FOUND
+  12f27 TX/RX chars NOT FOUND
+  12f3d RACE service locked
+  12f51 --- SDK VERSION ---
+  12f65 SDK: no response
+  12f76 SDK: %.28s
+  12f81 SDK: parse failed
+  12f93 --- BD_ADDR ---
+  12fa3 BD_ADDR: no response
+  12fb8 BD_ADDR: parse failed
+  12fce --- BUILD VERSION ---
+  12fe4 Build: no response
+  12ff7 Build: %.24s
+  13004 Build: parse failed
+  13018 --- LINK KEYS ---
+  1302a Link keys: no response
+  13041 %d keys extracted!
+  13054 Link keys: parse failed
+  1306c === INTEL COMPLETE ===
+  13083 AirPods
+  1308b Tile
+  13090 Chipolo
+  13098 GoogleFMD
+  130a2 FLOCK
+  130a8 DroneRID
+  130b1 FindMy
+  130b8 [BGE-DIAG] CONNECT_EVT link up conn_id=%d
+  130e3 [BGE-DIAG] OPEN_EVT status=0x%02x conn_id=%d free=%u largest=%u
+  13124 [BGE-DIAG] DISCONNECT_EVT reason=0x%02x
+  1314d %s (0x%04x)
+  13159 0x%04x
+  13160 0x%08x
+  13167 %02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x
+  131ac [BGE] connect REFUSED - low heap: free=%u largest=%u (floor %u/%u)
+  131f0 Connecting
+  131fb [BGE-DIAG] opening type=%d free=%u largest=%u
+  1322a [BGE-DIAG] gattc_open() rc=0x%x (call failed, no event)
+  13263 embedded
+  1326c NO EMBEDDED DB
+  1327b  (+ /ble_custom.db)
+  1328f /ble_custom.db
+  1329e [BLENUM] %s: %u companies, %u UUIDs%s
+  132cc HHBN

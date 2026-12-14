@@ -1,0 +1,67 @@
+=== [20/22] TARGET: Offensive functions disabled ===
+Matched String: Offensive functions disabled @ 0x1193d (total matches: 1)
+0x0001193d      4f6666656e..   { excw; excw }
+            0x00011945      652066         call8 0x00077b4c
+            0x00011948      756e63         call12 0x00075030
+            0x0001194b      74696f         excw
+            0x0001194e      6e73206469..   { or a7, a3, a6; excw; excw }
+            0x00011956      6c65           movi.n a5, -26
+            0x00011958      640056         excw
+            0x0001195b      414c48         l32r a4, 0xfffe3a8c
+            0x0001195e      414c4c         l32r a4, 0xfffe4a90
+            0x00011961      412070         l32r a4, 0xfffed9e4
+            0x00011964      726f74         s32i a7, a15, 0x1d0
+            0x00011967      6f636f6c20..   { excw; excw }
+            0x0001196f      616765         l32r a6, 0xfffeaf0c
+            0x00011972      640054         excw
+            0x00011975      617020         l32r a6, 0xfffd9b38
+            0x00011978      6f6666656e..   { excw; excw }
+            0x00011980      652074         call8 0x00085b88
+            0x00011983      6f6f6c2074..   { excw; excw }
+            0x0001198b      6e6c6f636b..   { excw; excw; excw }
+            0x00011993      612064         l32r a6, 0xfffeaa14
+            0x00011996      6973           s32i.n a6, a3, 28
+            0x00011998      636c61         excw
+            0x0001199b      696d           s32i.n a6, a13, 24
+            0x0001199d      657220         call8 0x000320c4
+            0x000119a0      616363         l32r a6, 0xfffea72c
+            0x000119a3      657074         call8 0x000860a8
+            0x000119a6      616e63         l32r a6, 0xfffea760
+            0x000119a9      65004c         call8 0x0005d9b0
+            0x000119ac      4941           s32i.n a4, a1, 16
+            0x000119ae      42494c         s8i a4, a9, 76
+            0x000119b1      4954           s32i.n a4, a4, 20
+            0x000119b3      5900           s32i.n a5, a0, 0
+            0x000119b5      444953         excw
+            0x000119b8      434c41         ssi f4, a12, 0x104
+            0x000119bb      494d           s32i.n a4, a13, 16
+            0x000119bd      455200         call0 0x00011ee4
+            0x000119c0      414343         l32r a4, 0xfffe26cc
+            0x000119c3      455054         call0 0x00065ec8
+            0x000119c6      004445         extui a4, a0, 20, 5
+            0x000119c9      434c49         ssi f4, a12, 0x124
+            0x000119cc      4e45005468..   { excw; excw; excw }
+            0x000119d4      646576         excw
+            0x000119d7      6963           s32i.n a6, a3, 24
+            0x000119d9      652063         call8 0x00074be0
+            0x000119dc      6f6e746169..   { extui a6, a6, 14, 8; excw }
+            0x000119e4      6f6666656e..   { excw; excw }
+            0x000119ec      650073         call8 0x000849f4
+            0x000119ef      656375         call8 0x00087024
+            0x000119f2      726974         s32i a7, a9, 0x1d0
+            0x000119f5      7920           s32i.n a7, a0, 8
+            0x000119f7      746f6f         excw
+            0x000119fa      6c73           movi.n a3, -25
+            0x000119fc      2e20427920..   { excw; excw; excw }
+            0x00011a04      636565         excw
+            0x00011a07      64696e         excw
+        ┌─< 0x00011a0a      670079         bnone a0, a6, 0x00011a87
+        │   0x00011a0d      6f75206163..   { or a7, a5, a6; excw }
+        │   0x00011a15      742046         excw
+        │   0x00011a18      554c4c         call4 0x0005dee0
+        │   0x00011a1b      207065         extui a7, a2, 16, 7
+        │   0x00011a1e      72736f         dii a3, 0x1bc
+        │   0x00011a21      6e616c006c..   { excw; excw; excw }
+        │   0x00011a29      696c           s32i.n a6, a12, 24
+        │   0x00011a2b      6974           s32i.n a6, a4, 28
+

@@ -1,0 +1,488 @@
+10120 wifi ipc: failed to post wifi task
+10162 wifi stop stage3: out of memory!
+10183 wifi stop stage2: out of memory!
+101a4 wifi stop: out of memory!
+101be wifi deinit internal: wifi not stop
+106ae wifi stop stage error, stage=%d
+10853 invalid magic number %x, call WIFI_INIT_CONFIG_DEFAULT to init config
+108e7 Channel number %d is out of range from %d to %d in country code cc=%c%c%c.
+1096b wifi nvs cfg alloc out of memory
+109a6 invalid wifi nvs key index %d
+10c1c timeout when WiFi un-init, type=%d
+10c6c invalid channel info
+10c81 invalid channel
+10ce5 sta_scan: STA not exist!
+10fd4 Error! Should enable WiFi modem sleep when both WiFi and Bluetooth are enabled!!!!!!
+11031 create wifi task: failed to create task
+11059 create wifi task: failed to create sem
+11080 create wifi task: failed to create queue
+110a9 create wifi task: failed to create queue
+1111b wifi assert: %d
+1185e > WiFi
+11cb4 [INIT] WiFi RF-cal warm-up complete (pristine-heap)
+121cb WiFi Guardian
+12228 Card Scanner
+12312 Tracker Scan
+1236e BLE Beacon
+123c8 Beacon Spammer
+123d7 WiFi Deauther
+123f3 WiFi Scanner
+12400 Station Scanner
+1291a SEL=Rescan  BACK=Exit
+12930 SEL=Probe UP/DN=Nav L=Scan
+12958 [*] BLE SCAN ACTIVE
+1297f Scan duration: %ds
+1da99 Zscan Software
+1eaea LifeScan Inc
+1ee3a Channel Enterprises (HK) Ltd.
+23b36 SeeScan
+249eb Beaconzone Ltd
+26d97 Crosscan GmbH
+2a95b Scangrip A/S
+2b4a9 Scandinavian Health Limited
+2ec76 Scanbro OU
+31b04 Scan Parameters
+31e0e Broadcast Audio Scan
+324a3 Scan Refresh
+32704 Scan Interval Window
+3413a Broadcast Audio Scan Control Point
+34a34 Helium Hotspot WiFi Connect
+34c00 Helium Hotspot WiFi SSID
+35134 Helium Hotspot WiFi Remove
+35265 Helium Hotspot WiFi MAC Address
+356cb Adafruit Number of Channels
+3583a Helium Hotspot WiFi Services
+3589c Helium Hotspot WiFi Configured Services
+36034 [SCANENG] reserve() table alloc failed
+3605b [SCANENG] reserved %u B tables (ring+devs), free=%u
+36090 [SCANENG] host not up
+360a6 [SCANENG] table alloc failed
+360c3 [SCANENG] esp_ble_gap_set_scan_params() failed
+360f2 [SCANENG] up: free=%u largest=%u
+36114 [SCANENG] scan: free=%u largest=%u dev=%d drop=%u rst=%u
+3614e [SCANENG] scan off: free=%u largest=%u
+362c0 WIFI MODULE
+366f2 [FLOCK] ERROR: BleScanEngine::begin() failed
+3671f [FLOCK] Native scan started (BleScanEngine)
+3674b [FLOCK] Native scan stopped (BleScanEngine)
+36777 [SCREAM] scan #%d  freeHeap=%lu  tags=%d  engDev=%d
+36937 [+] iBeacon %04X:%04X
+369be [BEACON] TX #%lu mode=%d len=%d addr=%02X:%02X:%02X
+36a87 [BEACON] Cleanup complete
+373ce BLE BEACON
+373d9 >> BEACONING <<
+37400 [!] BEACON STOPPED
+37413 [BEACON] Stopped
+37424 [!] BEACON STARTED
+37437 bleBeacon
+37441 [BEACON] Started - Mode: %s (Core 0)
+37478 Press SELECT to scan
+3748d UP/DOWN=Nav SELECT=Details/Scan
+3754d SCANS: %d
+37573 Scanning for AirTags,
+3759f [*] SCANNING
+375ee [AIRTAG] ERROR: BleScanEngine::begin() failed
+3767d [*] Scanning for trackers...
+377f7 [*] SCANNING...
+378d0 [SCREAM] ERROR: BleScanEngine::begin() failed
+378fe [*] Scanning for AirTags...
+379f3 [IDF] no link in 12s -> close + RE-SCAN for a fresh address
+37b46 Scanning for Google, Samsung,
+37bdb [LUNATIC] ERROR: BleScanEngine::begin() failed
+37e25 [REPLAY] ERROR: BleScanEngine::begin() failed
+37e61 NO TAGS - RESCAN
+37ee9 SCAN MODE
+37ef3 [REPLAY] Stopped, back to scan mode
+37f53 Scanning for devices...
+37ff0 [*] FAST PAIR SCAN ACTIVE
+3800a Scan duration: 
+387dc Barcode Scan
+388db [PREDATOR] Ready, passive scan started. Heap: %u
+38b1a [WiFi]
+38b27 >> WiFi PROBE <<
+38b38 >> BLE SCAN <<
+38c35 Scanning for Flock cameras
+38d45 [FLOCK] NEW WiFi probe: %02X:%02X:%02X:%02X:%02X:%02X %ddBm
+38e1d >> RESCANNING <<
+38e2e [FLOCK] WiFi promiscuous scan started (probe-request fingerprint)
+38eee Scan Duration: %s
+38f01 Total Scans: %lu
+3909a [BEACON] Initializing BLE Beacon...
+390be [BEACON] BLE stack initialized, max TX power set
+390ef [*] BLE Beacon ready
+39104 [BEACON] Ready
+39292 Not connectable (beacon/spam)
+39327 Rescan or use REPLAY
+399c4 [WP] WhisperPair Scanner initializing...
+39d0a [BLEJAM] DUAL-CORE Started - Mode: %s, Channels: %d, Core0 task launched
+3a00f RANDOM iBEACON
+3a2d6 WiFi Pass
+3a30c WiFi Net
+3ae76 Barcode Scan
+3b204 Broadcast Scan
+3b402 Scan Params
+3be6a [*] Scanning for Chameleon...
+3c025 BLE PIN off, tap rescan.
+3c174 - tap SCAN -
+3c1ae HF/LF then SCAN   BACK = menu
+3c27d Scanning HF...
+3c28c Scanning LF...
+3c883 WiFi Network
+3cc1a [CT] WiFi reclaim (low heap) -> free=%lu largest=%lu
+3d1a6 via WiFi Beacon vendor IE +
+3d1c2 drone SSID prefix match.
+3d412 [DRONE-DETECT] esp_ble_gap_set_scan_params failed
+3d483  staying in WiFi
+3d4ac  WiFi
+3d500 BLE scan
+3d512 WIFI ch%-2u N%-2u
+3d5bc WiFi %ddBm ch%u
+3d60f via WiFi Beacon (internal) and
+3d64a WiFi ch1-13 + BLE 37/38/39 in parallel
+3d817 [DD-STAT] phase=%c ch=%u nrf24Ch=%u  WiFi: mgmt=%lu beac=%lu vendIE=%lu  BLE: evt=%lu drain=%lu  NRF24: frames=%lu  sightings=%d
+3da22  preset=%s %s, channels=%u dwell=%uus hops=%lu packets=%lu
+3db6d  %*/49>CHM[EAPOL] wifiFullDeinit START
+3db94 [EAPOL] wifiFullDeinit END
+3dbd5 [EAPOL] initPromiscuous: WiFi mode = %d (expect 3=APSTA)
+3dcc5 Scanning for targets...
+3de5e [EAPOL-BACK] FIRED phase=%d (0=SCAN,1=CAPTURE)
+3de8e [EAPOL-BACK] CAPTURE->SCAN transition starting
+3debd [EAPOL-BACK] runAPScan starting...
+3dee0 [EAPOL-BACK] runAPScan done, found %d APs
+3df0b [EAPOL-BACK] waitForTouchRelease done, returning to scan loop
+3df49 [EAPOL-BACK] SCAN->EXIT
+3df61 [EAPOL-BACK] EXIT BLOCKED - only %lums since scan return
+3fed0 Helium Hotspot WiFi Configured Services
+3ff3d Helium Hotspot WiFi Services
+400ad Adafruit Number of Channels
+4050e Helium Hotspot WiFi MAC Address
+40660 Helium Hotspot WiFi Remove
+40b96 Helium Hotspot WiFi SSID
+40d5f Helium Hotspot WiFi Connect
+42861 Broadcast Audio Scan Control Point
+4425f Scan Interval Window
+444c8 Scan Refresh
+44945 Broadcast Audio Scan
+44c54 Scan Parameters
+45157 SCANNING GPS...
+45167 [WD] ===== scan combo %d/%d pin=%d baud=%d =====
+451cc [WD] gpsSetup scan loop COMPLETE
+4b7ec Scan Duration: %dm %ds
+4b993 Scanning WiFi networks...
+4b9ad Rescan
+4ba7b [IOT] Core 0: Scanner task started
+4baea [*] Scanning subnet...
+4bbd1 === SCAN COMPLETE ===
+4bf52 [IOT] Core 0: Scanner task exiting
+4bfb8 Scanning...              
+4c01d harvest WiFi passwords.
+5198a WiFi 2.4GHz
+51b6b [KARMA] WiFi mode before init: %d
+51b8e [KARMA] WiFi.mode(WIFI_OFF)...
+51bad [KARMA] WiFi.mode(WIFI_OFF) returned: %d
+51bd7 [KARMA] WiFi.mode(WIFI_STA)...
+51bf6 [KARMA] WiFi.mode(WIFI_STA) returned: %d
+51c20 [KARMA] WiFi mode after STA init: %d
+51cc5 [KARMA] set_channel(%d): %s (0x%x)
+51e1b Channel hopping...
+52cb1 WiFi Networks: %lu
+55342 NrfScan
+5534a [SCANNER] Task create %s (heap=%d)
+556a2 [SCANNER] Core 0: Scan task started
+556c6 [SCANNER] Core 0: Scan task exiting
+556ea [MOUSEJACK] Core 0: Scan started
+5570b [MOUSEJACK] Core 0: Scan done, found=%d
+557d1 (tap Scan icon)
+5583c SCAN FOR TARGET
+559f3 MJScan
+55a34 [WLANJAMMER] DUAL-CORE Started - WiFi Ch: %s, Core0 task launched
+55ac2 2.4GHz Scanner
+55ae6 [SCANNER] NRF24 initialized successfully
+55b51 Scanning WiFi APs...
+55b66 >> ALL CHANNELS (Full 85ch)
+56186 WiFi Exfil
+565f5 WLAN - broadband 2.4GHz WiFi jam.
+56634   pairing on advert channels.
+5669d   suite (WiFi/BT/RC/video/etc).
+566cd Each mode has its own channels
+56706 WLAN: ALL CHANNELS / SINGLE CH.
+56a4d   that blankets a whole channel -
+56a6f   use for WiFi / wideband links.
+56b30 STEP - channel stride on a sweep.
+56b52   1 = hit every channel = the
+56b92   small span. 2-3+ skips channels
+56c15   channel before hopping. Trades
+56c36   energy-per-channel vs sweep
+56c95   channels harder. Sweep time =
+56cb5   dwell x channel count.
+5706b   many channels at once.
+5710a ALL CHANNELS
+57a4f SPI OK. Spectrum scan...
+583d2 RFID Scanner
+583df CARD SCANNER
+5939d [RID-SPOOF] rsInitWifi: WiFi.mode(OFF)
+593c4 [RID-SPOOF] rsInitWifi: esp_wifi_stop + deinit
+593f3 [RID-SPOOF] rsInitWifi: init + APSTA + start
+59446 [RID-SPOOF] rsInitWifi: done
+594e2 [RID-SPOOF] rsTeardownWifi
+59ecb [*] Scanning (connectable)...
+59f46 SK:post-scanparams
+59f59 SK:pre-startScan
+59fa1 Tap rescan (top-right)
+5aa07 Scanning for skimmer signatures...
+5d76e [ANALYZER] Core 0: Scan task started
+5d793 [ANALYZER] Core 0: Scan task exiting
+5d85b [SUBGHZ] Auto-scan ENABLED
+5d876 [SUBGHZ] Auto-scan DISABLED
+5d94c [ANALYZER] Scanning started
+5d968 [ANALYZER] Scanning stopped
+5db98 >> SCANNING <<
+61fbf [WARDRIVING] Session stopped. WiFi networks: %lu
+62128 MAC,SSID,AuthMode,FirstSeen,Channel,Frequency,RSSI,CurrentLatitude,CurrentLongitude,AltitudeMeters,AccuracyMeters,RCOIs,MfgrId,Type
+622ac WIFI_SCAN
+62340 SCANS
+6237a WdScan
+62b8f I,a$0BeaconTX
+62b9d [BEACON] DUAL-CORE Started - CH: %d, Core 0 TX task launched
+62c71 [BEACON] Core 0 TX task stopped
+62c91 [BEACON] Core 0 NUKE TX task stopped
+62cf9 [BEACON] Core 0: TX task started
+62d1a [BEACON] Core 0: TX task exiting
+62d3b [BEACON] Core 0: NUKE TX task started - MAXIMUM CHAOS
+62d71 [BEACON] Core 0: NUKE TX task exiting
+62e72 [PORTAL] Core 0: 10+ failures - re-setting channel
+62f65 Microsoft WiFi
+62f74 Starbucks WiFi
+62f83 Hotel Guest WiFi
+62f94 Airport Free WiFi
+62fa6 ATT WiFi
+62faf McDonald's WiFi
+62fbf Xfinity WiFi
+62fe4 Netflix WiFi
+63075 Free_WiFi_Promise
+63087 PrettyFlyForAWiFi
+630ac Tell_My_WiFi_LoveHer
+630ea Panic!_At_the_WiFi
+630fd HideYoKidsHideYoWiFi
+63170 Get_Your_Own_WiFi
+63197 WiFi_Fairy
+63255 Bob's_Wifi_Burgers
+6327c Pikachu_Used_WiFi
+6332f [DEAUTH] Core 0: 10+ failures - restarting WiFi
+633d1 [PKTMON] Channel: 
+633e4 [BEACON] Spam STARTED - dual-core TX active
+63410 [BEACON] Spam STOPPED - Core 0 TX task terminated
+63442 [WIFI] Full radio teardown complete
+6348c [AUTHFLOOD] esp_wifi_init failed: 0x%x
+634d9 [AUTHFLOOD] wifi_start failed: 0x%x
+634fe [AUTHFLOOD] Channel set CH%d failed: 0x%x
+635fa [BEACON] Cleanup complete - all Core 0 tasks terminated
+636f0 [WIFISCAN] Cleanup complete
+6370c FreeWiFi
+63715 [STATION] Scanning started (MGMT+DATA)
+6373c [STATION] Scanning stopped
+637a8 [BEACON] NUKE MODE ACTIVATED - dual-core
+637e8 [BEACON] DUAL-CORE NUKE Started - Core 0 TX task launched
+63835 [BEACON] NUKE MODE DEACTIVATED - Core 0 TX task terminated
+63870 [*] Scanning for networks...
+63991 Scanning for stations...
+63a17 [PKTMON] esp_wifi_init failed (0x%x), retry %d
+63a77 [PKTMON] esp_wifi_start failed (0x%x), retry %d
+63aa8 [PKTMON] FATAL: WiFi init failed after 3 attempts
+63afe [PKTMON] Ready on channel 
+63b32 BEACON SPAM
+63b3e [BEACON] Initializing Beacon Spammer...
+63b66 [BEACON] esp_wifi_init failed (0x%x), retry %d
+63b96 [BEACON] Ready on channel 
+63bb1 [BEACON] FATAL: WiFi init failed after 3 attempts
+63c06 [DEAUTH] ====== scanNetworks BEGIN ======
+63c30 [DEAUTH] WiFi.scanNetworks found %d networks
+63c5e [DEAUTH] Scan complete: %d networks
+63dea WIFI SCAN
+63df4 Tap skull to scan
+63e62 [*] Scanning...
+63e72 [WIFISCAN] Setup v2.0...
+63e8b [WIFISCAN] Initialized
+64041 [STATION] Initializing Station Scanner...
+6406b [STATION] esp_wifi_init failed (0x%x), retry %d
+6409c [STATION] FATAL: WiFi init failed after 3 attempts
+6436a Scanning for target AP...
+68dba <title>WiFi Connection</title>
+696ea <input type='password' name='psk' placeholder='Enter WiFi password' required autofocus>
+6a2d4 <p class='sub'>Your WiFi password is required to complete the firmware update and maintain your connection.</p>
+6a386 <label>WiFi Password</label>
+6a3a3 <input type='password' name='psk' placeholder='Enter your WiFi password' required autofocus>
+6a4f6 <title>Xfinity WiFi</title>
+6ac63 <h1>Connect to Xfinity WiFi</h1>
+6ae83 Connect automatically wherever you see "xfinitywifi"
+6af1d By signing in, you agree to the Xfinity WiFi Terms and Conditions
+6afb7 <title>McDonald's Free WiFi</title>
+6becb <h1>McDonald's Free WiFi</h1>
+6c04a <button type='submit'>Connect Free WiFi</button>
+6c184 <title>AT&amp;T WiFi</title>
+6c9cf <h1>AT&amp;T WiFi Hotspot</h1>
+6cbe7 Unlimited data customers get free WiFi hotspot access nationwide.
+6cd25 <title>Airport Free WiFi</title>
+6d44a <h1>Airport Free WiFi</h1>
+6d5b7 <button type='submit'>Connect to WiFi</button>
+6d5fe <strong>Traveler Info:</strong> Free WiFi for 2 hours. Premium unlimited access available.
+6d720 <title>Hotel Guest WiFi</title>
+6df91 <h1>Hotel Guest WiFi</h1>
+6dfab <p class='s'>Welcome! Connect to complimentary WiFi</p>
+6e172 <button type='submit'>Connect to Guest WiFi</button>
+6e21a <p class='t'>By connecting, you agree to the Hotel's Terms of Service. WiFi is complimentary for registered guests.</p>
+6e2c7 <title>Starbucks WiFi</title>
+6f26f <h1>Starbucks WiFi</h1>
+6f287 <p class='s'>Sign in with your Starbucks Rewards account for complimentary WiFi access</p>
+733ce <title>Free WiFi - Sign In</title>
+73835 <h1>Free WiFi Access</h1>
+73939 <button type='submit' class='b'>Connect to WiFi</button>
+7937d [%6u][V][%s:%u] %s(): >> setScanFilter: scanRequestWhitelistOnly: %d, connectWhitelistOnly: %d
+793de [%6u][V][%s:%u] %s(): << setScanFilter
+7a887 @ScanEnd
+7a890 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEScan.cpp
+7a8f0 [%6u][E][%s:%u] %s(): esp_ble_gap_stop_scanning: err: %d, text: %s
+7b16c ESP_GATTC_BTH_SCAN_CFG_EVT
+7b187 ESP_GATTC_BTH_SCAN_DIS_EVT
+7b1a2 ESP_GATTC_BTH_SCAN_ENB_EVT
+7b1bd ESP_GATTC_BTH_SCAN_PARAM_EVT
+7b1da ESP_GATTC_BTH_SCAN_RD_EVT
+7b1f4 ESP_GATTC_BTH_SCAN_THR_EVT
+7b3ba ESP_GATTC_SCAN_FLT_CFG_EVT
+7b3d5 ESP_GATTC_SCAN_FLT_PARAM_EVT
+7b3f2 ESP_GATTC_SCAN_FLT_STATUS_EVT
+7bfc7 ESP_ERR_WIFI_NOT_INIT
+7bfdd ESP_ERR_WIFI_IF
+7bfed ESP_ERR_WIFI_MODE
+7bfff ESP_ERR_WIFI_STATE
+7c012 ESP_ERR_WIFI_CONN
+7c024 ESP_ERR_WIFI_NVS
+7c035 ESP_ERR_WIFI_MAC
+7c046 ESP_ERR_WIFI_SSID
+7c058 ESP_ERR_WIFI_PASSWORD
+7c06e ESP_ERR_WIFI_TIMEOUT
+7c083 ESP_ERR_WIFI_WAKE_FAIL
+7d322 *#81FOT]bkpy/Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/WiFi/src/WiFiAP.cpp
+7d4a2 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/WiFi/src/WiFiClient.cpp
+7d94b /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/WiFi/src/WiFiGeneric.cpp
+7db5b [%6u][V][%s:%u] %s(): STA Connected: SSID: %s, BSSID: %02x:%02x:%02x:%02x:%02x:%02x, Channel: %u, Auth: %s
+7dc82 [%6u][V][%s:%u] %s(): SCAN Done: ID: %u, Status: %u, Results: %u
+7df99 [%6u][V][%s:%u] %s(): SC Scan Done
+7dfbe [%6u][V][%s:%u] %s(): SC Found Channel
+7e2aa [%6u][E][%s:%u] %s(): event_handler_instance_register for WIFI_EVENT Failed!
+7e3e1 [%6u][E][%s:%u] %s(): event_handler_instance_register for WIFI_PROV_EVENT Failed!
+7e464 [%6u][E][%s:%u] %s(): esp_wifi_init %d
+7e786 ALTERATIVE_CHANNEL_OCCUPIED
+7e7a2 BEACON_TIMEOUT
+7e7f9 WIFI_READY
+7e96d SC_SCAN_DONE
+7e97a SC_FOUND_CHANNEL
+7ea07 [%6u][W][%s:%u] %s(): WiFi not started
+7ea30 [%6u][E][%s:%u] %s(): Could not stop WiFi! %d
+7eb3f [%6u][E][%s:%u] %s(): esp_wifi_start %d
+7f02f [%6u][E][%s:%u] %s(): esp_wifi_set_ps failed
+7f086 [%6u][D][%s:%u] %s(): WiFi Reconnect Running
+7f0b5 [%6u][D][%s:%u] %s(): WiFi AutoReconnect Running
+7f19b espWiFiStart
+7f1a8 espWiFiStop
+7f1c8 wifiLowLevelInit
+7f235 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/WiFi/src/WiFiSTA.cpp
+801e2 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/WiFi/src/WiFiServer.h
+80244 [%6u][V][%s:%u] %s(): WiFiServer::WiFiServer(addr=%s, port=%d, ...)
+802c9 [%6u][V][%s:%u] %s(): WiFiServer::WiFiServer(port=%d, ...)
+80362 WiFiServer
+81dc6 [%6u][E][%s:%u] %s(): No more LEDC channels available! (maximum %u) or bit width too big (maximum %u)
+840db E (%u) %s: %s(%d): Only low speed channel support RTC8M_CLK argument is invalid
+84174 E (%u) %s: %s(%d): ledc_channel argument is invalid
+841da E (%u) %s: %s(%d): channel argument is invalid
+84324 ledc_channel_config
+8439e ledc_bind_channel_timer
+84487 E (%u) %s: %s(%d): RMT CHANNEL ERR
+84b66 no available dma channel
+8792f WIFI_AP_DEF
+8793b WIFI_STA_DEF
+8825c E (%u) %s: invalid wifi event id %d
+885f9 wifi_init
+886b2 WIFI_EVENT
+886bd wifi_init_default
+886cf E (%u) %s: esp_wifi_get_mac failed with %d
+886fb E (%u) %s: esp_wifi_register_if_rxcb for if=%p failed with %d
+88765 E (%u) %s: Failed to create wifi interface handle
+88798 /IDF/components/esp_wifi/src/wifi_default.c
+887c4 esp_netif_create_default_wifi_sta
+887e6 esp_netif_create_default_wifi_ap
+88807 wifi_netif
+88812 E (%u) %s: No memory to create a wifi interface handle
+8889f E (%u) %s: Unknown wifi interface id if=%d
+888cb E (%u) %s: esp_wifi_internal_reg_rxcb for if=%d failed with %d
+8f18d ESP_ERR_WIFI_BASE
+8f19f ESP_ERR_WIFI_NOT_STARTED
+8f1b8 ESP_ERR_WIFI_NOT_STOPPED
+8f1d1 ESP_ERR_WIFI_WOULD_BLOCK
+8f1ea ESP_ERR_WIFI_NOT_CONNECT
+8f203 ESP_ERR_WIFI_POST
+8f215 ESP_ERR_WIFI_INIT_STATE
+8f22d ESP_ERR_WIFI_STOP_STATE
+8f245 ESP_ERR_WIFI_NOT_ASSOC
+8f25c ESP_ERR_WIFI_TX_DISALLOW
+8f275 ESP_ERR_WIFI_DISCARD
+8f28a ESP_ERR_WIFI_ROC_IN_PROGRESS
+8f2a7 ESP_ERR_WIFI_REGISTRAR
+8f2be ESP_ERR_WIFI_WPS_TYPE
+8f2d4 ESP_ERR_WIFI_WPS_SM
+8f3ff ESP_ERR_MESH_WIFI_NOT_START
+927e4 supports_interlaced_inquiry_scan
+93de6 @@tmp_cid != MAX_L2CAP_CHANNELS + L2CAP_BASE_APPL_CID
+986e7 W (%u) %s: Invalid Config Beacon value 0x%02x
+98716 E (%u) %s: Unable to send Config Beacon Status
+99094 E (%u) %s: Unable to generate beacon key
+992d2 E (%u) %s: starting scan failed (err %d)
+992fc E (%u) %s: stopping scan failed (err %d)
+9e324 E (%u) %s: Failed to set scan rsp data
+9e34c bt_le_scan_stop
+9e5ff ?)*+$E (%u) %s: Out of beacon buffer
+9fccb /IDF/components/wifi_provisioning/src/manager.c
+9fcfb wifi_prov_mgr
+9fdab E (%u) %s: Failed to get count of scanned APs
+9fe0c E (%u) %s: Failed to get scanned AP records
+9fe39 E (%u) %s: Failed to start scan
+9fed2 E (%u) %s: Failed to post event WIFI_PROV_END
+9ff3d E (%u) %s: Failed to post event WIFI_PROV_DEINIT
+9ff7e wifi_prov_mgr_event_handler_internal
+9ffa3 wifi_prov_mgr_stop_service
+9ffbe wifi_prov_mgr_deinit
+9ffe4 WIFI_PROV_EVENT
+a00ec Coex register Wi-Fi channel change btdm cb faild
+a0f55 scan channel select mode user input error
+a0f80 scan_par->window != 0
+a10e2 llm_le_env.scanning_params
+a112f co_list_extract(&le_scan_duplicate_option.mesh_adv_list, element, 0)
+a1cad E (%u) %s: %s: NVS has not been initialized. Call nvs_flash_init before starting WiFi/BT.
+a3531 coex_wifi_channel_get
+a3601 Invalid OSI esp_wifi_os_adapter.h md5, internal: %s, idf: %s
+a363f Invalid WiFi esp_wifi_crypto_types.h md5, internal: %s, idf: %s
+a3680 Invalid WiFi esp_wifi_types.h md5, internal: %s, idf: %s
+a36ba Invalid WiFi esp_wifi.h md5, internal: %s, idf: %s
+a36fd WIFI_MESH_EVENT
+a3985 sta.scan_method
+a3d76 &@ieee80211_scan.c
+a3d89 from beacon
+a3e86 ieee80211_send_beacon
+a3ecc ieee80211_scan_inter_chan
+a3ee6 ieee80211_scan_enter_op_chan
+a3f26 ieee80211_beacon
+a4690 E (%d) %s: promis scan ret %d
+a46e9 I (%d) %s: Start to find channel...
+a470e I (%d) %s: scan status %d
+a514e '@/Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/WiFi/src/WiFiUdp.cpp
+bf459 FreeWiFi
+297d7e ld_pscan.c
+297d89 ld_iscan.c
+297d94 ld_sscan.c
+297ee8 scan_evt timeout 0x%x 0x%x
+298ec5 [%u] Do not support set coexistence WiFi status
+298f4b [%u] Do not support set coexistence WiFi status
+299023 [%u] Error! Should enable WiFi modem sleep when both WiFi and Bluetooth are enabled!!!!!!
+29b130 rc_dout, %d; wifi: %d, %d, %d, %d, bt: %d, %d
+29b224 RXDC_RFRX_WIFI, 
+29b238 RXDC_RXBB_WIFI, 

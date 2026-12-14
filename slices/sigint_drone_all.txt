@@ -1,0 +1,143 @@
+  11882 > SIGINT
+  11a5d deauth, replay, and exploit
+  120b7 Drone Detect
+  120c4 RID Spoof
+  120ce Drone Jelly
+  120da Drone Deauth
+  121a7 Wardriving
+  123d7 WiFi Deauther
+  12439 Drone
+  130a8 DroneRID
+  1fb61 Glacial Ridge Technologies
+  20b5f iRiding(Xiamen)Technology Co.,Ltd.
+  218d1 Friday Labs Limited
+  22308 Undagrid B.V.
+  24584 NETGRID S.N.C. DI BISSOLI MATTEO, CAMPOREALE SIMONE, TOGNETTI F
+  274ca Miridia Technology Incorporated
+  277d2 instagrid GmbH
+  2832f bGrid B.V.
+  289b2 Friday Home Aps
+  28d9f RIDE VISION LTD
+  28dc0 Cambridge Animal Technologies Ltd
+  2bcac Triductor Technology (Suzhou), Inc.
+  2ccbc Universidad Politecnica de Madrid
+  2f24b Ceridwen Limited
+  2fa19 TECHNOLOGIES FOR FREERIDE s.r.o
+  306f6 Tridentify AB
+  339f4 Stride Length
+  3432e Sulfur Hexafluoride Concentration
+  3d0e7 [DRONE-DEAUTH] cleanup complete
+  3d12b RID:%lu  SSID:%lu
+  3d172 No drone targets
+  3d1c2 drone SSID prefix match.
+  3d1db [DRONE-DEAUTH] calloc failed 
+  3d20b DEAUTH
+  3d212 DroneDeauth
+  3d21e [DRONE-DEAUTH] setup complete 
+  3d2f1 [DRONE-DETECT] droneRadioTask started on Core 0
+  3d321 [DRONE-DETECT] NRF24 BLE-presence monitor up on Core 0
+  3d358 [DRONE-DETECT] NRF24 begin() failed 
+  3d39a [DRONE-DETECT] btStart() failed
+  3d3ba [DRONE-DETECT] esp_bluedroid_init() failed
+  3d3e5 [DRONE-DETECT] esp_bluedroid_enable() failed
+  3d412 [DRONE-DETECT] esp_ble_gap_set_scan_params failed
+  3d444 [DRONE-DETECT] phase 
+  3d461 [DRONE-DETECT] BLE init failed 
+  3d494 [DRONE-DETECT] phase 
+  3d4b2 [DRONE-DETECT] droneRadioTask exiting
+  3d4d8 [DRONE-DETECT] cleanup() complete
+  3d4fa DRONE
+  3d5fc No drones detected
+  3d67c %d/%d drones
+  3d6a6 DRONE DETECT: heap alloc failed
+  3d6c6 DroneRadio
+  3d6d1 [DRONE-DETECT] setup() complete 
+  3d722 [DRONE-DETECT] icon-bar tap  x=%u y=%u  (back %d..%d  up %d..%d  down %d..%d  refresh %d..%d)
+  3d781 [DRONE-DETECT] UP tap  currentIndex=%d listStartIndex=%d orderedCount=%d
+  3d7cb [DRONE-DETECT] DOWN tap  currentIndex=%d listStartIndex=%d orderedCount=%d
+  3d90a [DRONE-JAM] stop complete
+  3d924 DroneJam
+  3d92d [DRONE-JAM] start requested
+  3d967 [DRONE-JAM] Core 0 task started
+  3d987 [DRONE-JAM] nrf24Radio.begin() FAILED
+  3d9ad [DRONE-JAM] GFSK NOISE active, isPVariant=%d
+  3d9db [DRONE-JAM] CW carrier active, isPVariant=%d
+  3da09 [DRONE-JAM] task exit 
+  3da5e [DRONE-JAM] cleanup() complete
+  3da8c DRONE JELLY
+  3daa0 [DRONE-JAM] setup() complete 
+  3dde1 DEAUTHING
+  3de43 Tap DEAUTH to force reauth
+  3e008 [EAPOL] DEAUTH %s
+  3e01b [EAPOL-DEAUTH] ch%d: %d OK, %d FAIL
+  4267d Sulfur Hexafluoride Concentration
+  42f89 Stride Length
+  519b6 Deauth:%lu/s Bcn:%lu/s
+  519de Deauth %lu/s ch%d
+  52b82 /wardriving
+  52be2 [LOOT] Wardriving dump: %s
+  52c35 WARDRIVING
+  52c53 No CSVs in /wardriving/
+  52c83 Run Wardriving first
+  56652 Drone Jelly - 2.4GHz drone
+  56764 Drone: FOCUS / BAND / BARRAGE.
+  56b30 STEP - channel stride on a sweep.
+  57737 Hybrid Lift
+  577d3 RID Fail
+  59381 [RID-SPOOF] radioTask entry
+  5939d [RID-SPOOF] rsInitWifi: WiFi.mode(OFF)
+  593c4 [RID-SPOOF] rsInitWifi: esp_wifi_stop + deinit
+  593f3 [RID-SPOOF] rsInitWifi: init + APSTA + start
+  59420 [RID-SPOOF] init=%d mode=%d start=%d
+  59446 [RID-SPOOF] rsInitWifi: done
+  59463 [RID-SPOOF] radioTask: init complete, idle until START
+  5949a RID-%s
+  594a1 [RID-SPOOF] rsTeardownBle (soft: stop adv, leave shared host up)
+  594e2 [RID-SPOOF] rsTeardownWifi
+  594fd [RID-SPOOF] radioTask exit
+  59518 [RID-SPOOF] cleanup complete
+  59591 [RID-SPOOF] heap fragmented - drone cap degraded to %u of %u (module still opens)
+  595e4 RID SPOOF
+  595ee RidSpoof
+  595f7 [RID-SPOOF] setup complete
+  59612 [RID-SPOOF] calloc failed
+  61ef8 [WARDRIVING] Initializing SD card...
+  61f1d [WARDRIVING] sdBeginSafe(CS) failed, trying with explicit SPI...
+  61f5e [WARDRIVING] SD card init failed!
+  61f80 [WARDRIVING] SD card initialized OK
+  61fa4 [WARDRIVING] SD card ready
+  61fbf [WARDRIVING] Session stopped. WiFi networks: %lu
+  62088 [WARDRIVING] seenBSSIDs alloc failed
+  620de /wardriving/halehound_overflow.csv
+  62101 [WARDRIVING] Failed to create log file
+  62128 MAC,SSID,AuthMode,FirstSeen,Channel,Frequency,RSSI,CurrentLatitude,CurrentLongitude,AltitudeMeters,AccuracyMeters,RCOIs,MfgrId,Type
+  621ac [WARDRIVING] Session started: 
+  62390 [WARDRIVING] PA module pins restored to OUTPUT LOW
+  62bdb [DEAUTH] DUAL-CORE Started - CH: %d, Burst: %d, Core 0 TX task launched
+  62cb6 [DEAUTH] Core 0 TX task stopped
+  62ddf [DEAUTH] initAttackMode: raw ESP-IDF APSTA + hidden AP ready
+  62e1c [PORTAL] Core 0: Deauth task started
+  62e41 [PORTAL] Core 0: HEAP LOW - stopping deauth task
+  62ea5 [PORTAL] Core 0: Deauth task exiting
+  62f1d [DEAUTH] exitAttackMode: raw ESP-IDF torn down
+  632e1 [DEAUTH] Core 0: TX task started
+  63302 [DEAUTH] Core 0: HEAP LOW - stopping TX task
+  6332f [DEAUTH] Core 0: 10+ failures - restarting WiFi
+  6335f [DEAUTH] Core 0: TX task exiting
+  63632 [DEAUTH] Target preset: %s on ch%d
+  63656 [DEAUTH] Cleanup complete - all Core 0 tasks terminated
+  6390f DEA=Deauth  CLONE=Evil Twin
+  63be3 DEAUTHER
+  63c06 [DEAUTH] ====== scanNetworks BEGIN ======
+  63c30 [DEAUTH] WiFi.scanNetworks found %d networks
+  63c5e [DEAUTH] Scan complete: %d networks
+  63cfa [DEAUTH] Initializing Deauther...
+  63d1c [DEAUTH] Ready
+  64146 Cannot target for deauth
+  64468 CpDeauthTX
+  64473 [PORTAL] Core 0 deauth task launched - CH: %d, BSSID: %02X:%02X:%02X:%02X:%02X:%02X
+  64525 [*] CORE 0 DEAUTH ACTIVE
+  64564 [!] Real AP not found - no deauth
+  64586 [PORTAL] Started: SSID=%s Template=%s Core0Deauth=%s
+  645bc [PORTAL] Core 0 deauth task stopped - %u sent, %u success
+  6465b [*] DEAUTH: 

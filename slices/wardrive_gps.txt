@@ -1,0 +1,54 @@
+1188b > GPS
+1e625 GPSI Group Pty Ltd
+1f5a9 ikeGPS
+3762c [AIRTAG] GPS on for Follow Alert
+3764d [AIRTAG] GPS skipped - heap tight (detect only)
+3774b Follow: near you %lum (no GPS trail)
+38b5a GPS:%.4f,%.4f
+38b68 GPS:NO FIX
+38cd0 [FLOCK] GPS initialized
+38ce8 [FLOCK] GPS skipped - heap tight (BLE-only, no location)
+38f26 GPS: %.6f, %.6f
+38f37 GPS: No Fix
+3c3e8 GPS - searching for fix
+3c42a No GPS detected
+3dc16 %s/%s_%d.pcap
+3dc35 [EAPOL] PCAP saved: %s
+44ff4 wRC?[GPS] Chars:%lu  Fix:%lu  Fail:%lu  Sats:%d  Valid:%d  HDOP:%.1f
+4509f [WD] tryGPSPin pin=%d baud=%d: pre-end
+45137 [WD] gpsSetup ENTER
+4514b GPS TRACKER
+45157 SCANNING GPS...
+451cc [WD] gpsSetup scan loop COMPLETE
+45201 NO GPS FOUND
+52c53 No CSVs in /wardriving/
+57b7f [ GPS ]
+57c67 GPS WIRING
+57c7a GT-U7 GPS
+57cb4 Serial.end() before GPS init
+57fa6 Initializing GPS...
+57fba Sampling GPS data...
+57fe3 GPS has fix!
+58023 NMEA OK, waiting for satellites
+5805f Data flowing but NMEA incomplete
+58080 WARN  %lu chars (no NMEA)
+5809a Bytes but no NMEA 
+580d0 Check GPS TX -> CYD P1 RX wiring
+58d4f GPS LOCATION
+5980d VALID PCAP  |  ~%lu FRAMES
+59828 INVALID PCAP MAGIC
+599b3 FORMAT: PCAP (IEEE 802.11)
+59a24 OPEN WITH: wireshark <file>.pcap
+59a45 NOTE: Transfer SD card to computer for full PCAP
+5ac7f GPS   fix logged
+5ac90 GPS   no fix
+61d23 GPS:??
+61d2a GPS:..
+61d31 GPS:2D
+61d38 GPS:--
+61d3f GPS:3D
+620ad %s/%s%04d%02d%02d_%02d%02d%02d.csv
+620d0 %s/%s%03d.csv
+620de /wardriving/halehound_overflow.csv
+63e3c WD NO GPS 
+160c75 PcAPq

@@ -1,0 +1,493 @@
+1068b wpa2 ent enable, invalid param(%p)
+10ab4 SAE H2E disabled
+10fd4 Error! Should enable WiFi modem sleep when both WiFi and Bluetooth are enabled!!!!!!
+11168 rc_enable_trc fail, no mem
+11349 PIN LOCK: ENABLED
+1135b PIN LOCK: DISABLED
+1136e DISABLE PIN
+1137a ENABLE PIN
+117ec [CC1101] PA module enabled - TX_EN/RX_EN pins active
+11821 [CC1101] PA module disabled - standard mode
+1193d Offensive functions disabled
+12357 BLE Jammer
+12362 BLE Spoofer
+1236e BLE Beacon
+12379 BLE Predator
+128ca BLE Devices: 
+12958 [*] BLE SCAN ACTIVE
+129d3 [RACE] Init complete - %d BLE devices found
+12baa TX/RX Ready - VULNERABLE
+12cd5 BLE MAC: %s
+12e12 BLE: 
+1327b  (+ /ble_custom.db)
+1328f /ble_custom.db
+1329e [BLENUM] %s: %u companies, %u UUIDs%s
+1e0fa Procter & Gamble
+1e129 Misfit Wearables Corp
+1e638 Nimble Devices Oy
+1e927 Pebble Technology
+1ecbf Able Trend Technology Limited
+1f1c8 G-wearables inc.
+1fa61 AdBabble Local Commerce Inc.
+1ff45 Impossible Camera GmbH
+2172e Trimble Inc.
+21896 Wireless Cables Inc
+21ad0 Blocks Wearables Ltd.
+231a1 AFFORDABLE ELECTRONICS INC
+231e1 True Wearables, Inc.
+238df Acurable Limited
+23bb8 Arblet Inc.
+243f6 Bleb Technology srl
+25142 REVSMART WEARABLE HK CO LTD
+26793 Foxble, LLC
+27e62 Wearable Link Limited
+2883c ABLEPAY TECHNOLOGIES AS
+2941f Scribble Design Inc.
+29d27 Reelables, Inc.
+2c8c2 doubleO Co., Ltd.
+2d26a Indistinguishable From Magic, Inc.
+2e19e Blecon Ltd
+2e8e4 ENABLEWEAR LLC
+2ffed iSi Wearable Safety GmbH
+311dc KIBLE
+314ab Noble HiFi, LLC
+3257b Removable
+32fac Resolvable Private Address Only
+33e92 Constant Tone Extension Enable
+341b5 Available Audio Contexts
+347a9 Blecon Advertising Service
+35265 Helium Hotspot WiFi MAC Address
+353e1 Eddystone (Advanced) Remain Connectable
+35600 Adafruit Addressable Service
+36034 [SCANENG] reserve() table alloc failed
+3605b [SCANENG] reserved %u B tables (ring+devs), free=%u
+360a6 [SCANENG] table alloc failed
+360c3 [SCANENG] esp_ble_gap_set_scan_params() failed
+36183 [BLESESS] classic BT released, heap: %u
+361ac [BLESESS] mem_release skipped: 0x%x
+361d1 BS:pre-bleinit
+361f2 BS:post-bleinit
+36210 [BLESESS] host UP, free: %u largest: %u
+36239 [BLESESS] host DOWN, free: %u largest: %u
+364c9 [BLEJAM] Stopped - core 0 task terminated, SPI bus reclaimed
+36546 [HP] Connectable advertising started OK
+36699 [BLE] Classic BT memory released OK, heap: %u
+366c8 [BLE] mem_release FAILED: 0x%x, heap: %u
+366f2 [FLOCK] ERROR: BleScanEngine::begin() failed
+3671f [FLOCK] Native scan started (BleScanEngine)
+3674b [FLOCK] Native scan stopped (BleScanEngine)
+36893 [BLEJAM] Core 0: NRF24 begin() FAILED
+368b9 [BLEJAM] Core 0: SPI + NRF24 initialized, CW carrier active, isPVariant=%d
+36905 [BLEJAM] Core 0: Radio powered down, SPI released
+36a6b [BLESPOOF] Cleanup complete
+36b25 [BLEJAM] Cleanup complete - core 0 task terminated
+36f5d [RWB] handle=%d NOT readable (status=%d) - read-write-back N/A here, no airhorn
+3707a [AG] notify enabled (h=%d st=%d) -> wrote Start_Sound 01 00 03 to h=%d
+3725e [BLESPOOF] TX #%lu mode=%d len=%d addr=%02X:%02X:%02X
+37371 BLE SPOOFER
+373aa [BLESPOOF] Stopped
+373ce BLE BEACON
+37437 bleBeacon
+375ee [AIRTAG] ERROR: BleScanEngine::begin() failed
+3761c BLE INIT FAILED
+37823 green ANSWER = ringable; tap to scream
+37878 [SCREAM] BLE central identity -> %02X:%02X:%02X:%02X:%02X:%02X (spoofed non-Espressif)
+378d0 [SCREAM] ERROR: BleScanEngine::begin() failed
+379b6 [HUNT] tag adverts: connectable=%u  non-conn=%u  (state=%d)
+37ae4 Unpaired tag (setup, connectable)
+37bdb [LUNATIC] ERROR: BleScanEngine::begin() failed
+37e25 [REPLAY] ERROR: BleScanEngine::begin() failed
+37f17 BLE JAMMER
+37f49 BLE SNIFF
+37fd2 on and within BLE range.
+380c9 Potentially vulnerable
+38134 not accessible via GATT
+3814c [WP] Failed to create BLE client
+38274 [WP] KBP characteristic accessible outside pairing mode!
+3830d [WP] VULNERABLE - responded to KBP outside pairing mode!
+38603 Model ID: not readable
+38648 FW Rev: not readable
+3881e Tablet
+38893 [PREDATOR] Initializing BLE Predator...
+38a8d Luring nearby BLE devices
+38b21 [BLE]
+38b38 >> BLE SCAN <<
+38ca5 [FLOCK] BLE host unavailable (heap) - bail
+38ce8 [FLOCK] GPS skipped - heap tight (BLE-only, no location)
+3909a [BEACON] Initializing BLE Beacon...
+390be [BEACON] BLE stack initialized, max TX power set
+390ef [*] BLE Beacon ready
+39144 [PHANTOM] BLE stack initialized, max TX power set
+391d9   <== WRITABLE
+39237 blePred
+39292 Not connectable (beacon/spam)
+39310 Target not connectable
+395e0 HaleHound BLE Predator - GATT DUMP
+39714 /wp_loot/ble_hp_%lu.txt
+3972c   BLE PREDATOR - HONEYPOT LOOT
+397a2 --- GATT TABLE ---
+398d8 [BLESPOOF] Initializing Multi-Platform BLE Spoofer...
+3990e [BLESPOOF] BLE stack initialized, max TX power set
+39941 [*] BLE Spoofer ready
+39957 [BLESPOOF] Ready
+39979 bleSpam
+39981 [BLESPOOF] Started - Mode: %s (Core 0)
+39c08 [BLEJAM] Initializing BLE Jammer...
+39c5c [BLEJAM] NRF24 INIT OK - isPVariant: %d, chipConnected: %d
+39c98 [BLEJAM] CE=GPIO%d, CSN=GPIO%d, SPI: SCK=%d MISO=%d MOSI=%d
+39cd5 [BLEJAM] NRF24 initialized - BLE Jammer ready
+39d03 BleJam
+39d0a [BLEJAM] DUAL-CORE Started - Mode: %s, Channels: %d, Core0 task launched
+39f7d BLE ADV
+3ad51 Wearable Audio
+3b126 B?Blecon
+3bf27 Crackable keys:
+3c025 BLE PIN off, tap rescan.
+3c66e Check BLE PIN is OFF, retry
+3c6fc # a crackable key = two lines sharing uid + blk + key
+3c799 (slot map unavailable)
+3d321 [DRONE-DETECT] NRF24 BLE-presence monitor up on Core 0
+3d37f  presence monitor disabled
+3d3e5 [DRONE-DETECT] esp_bluedroid_enable() failed
+3d412 [DRONE-DETECT] esp_ble_gap_set_scan_params failed
+3d461 [DRONE-DETECT] BLE init failed 
+3d500 BLE scan
+3d509 BLE init
+3d5cc BLE  %ddBm ch%u
+3d62e BLE 0xFFFA (NRF24 sniffer).
+3d64a WiFi ch1-13 + BLE 37/38/39 in parallel
+3d817 [DD-STAT] phase=%c ch=%u nrf24Ch=%u  WiFi: mgmt=%lu beac=%lu vendIE=%lu  BLE: evt=%lu drain=%lu  NRF24: frames=%lu  sightings=%d
+40177 Adafruit Addressable Service
+4038b Eddystone (Advanced) Remain Connectable
+4050e Helium Hotspot WiFi MAC Address
+4221b Blecon Advertising Service
+427f0 Available Audio Contexts
+42ada Constant Tone Extension Enable
+439b6 Resolvable Private Address Only
+443f3 Removable
+51ea3 [KEELOQ] key table alloc failed
+51ec3 [KEELOQ] /keeloq_mfkeys.txt unavailable - 0 keys
+52ab4 Preamble missing
+52cc4 BLE Devices:   %lu
+56617 BLE - kills BLE/BT links and
+56634   pairing on advert channels.
+56726 BLE: BLE / BLE ADV / BLUETOOTH /
+567f0   PA/LNA garbles register writes
+56975   cut bleed into nearby gear.
+56fd4   status read is unreliable so
+57d7f Enable: Settings > CC1101 > E07 PA
+58db9 Re-writable after
+58dec Tag never writable
+594a1 [RID-SPOOF] rsTeardownBle (soft: stop adv, leave shared host up)
+5956d BLE:%s
+59574 >=cycle mode  eye=BLE toggle
+5983b ERROR: TOO SMALL / UNREADABLE
+59d44 Wearable
+59e67 ledble
+59e6e bledom
+59ecb [*] Scanning (connectable)...
+59f93 Connectable: 
+5a1b4 ELK-BLEDOM RGB
+5a8da [SKIMMER] confirm: no SPP service -> not confirmable
+5aad6 [SKIMMER] esp_bluedroid_enable() failed
+5ab2a [SKIMMER] start_discovery failed (Classic unavailable): %s
+5ab98 BT CLASSIC UNAVAILABLE
+5abaf A BLE tool released it this
+5d85b [SUBGHZ] Auto-scan ENABLED
+5d876 [SUBGHZ] Auto-scan DISABLED
+60a12   stay surgical or cut bleed-over.
+60d49 PREAMBLE - lead-in bytes before the
+60da7   size; Variable = size is in the
+610d3 PREAMBLE
+61142 Variable
+62128 MAC,SSID,AuthMode,FirstSeen,Channel,Frequency,RSSI,CurrentLatitude,CurrentLongitude,AltitudeMeters,AccuracyMeters,RCOIs,MfgrId,Type
+631ec LookMaNoCables
+65550 <a href='#' class='lk'>Having trouble logging in?</a>
+6a43e <p class='ft'>This update addresses CVE-2026-0198. Failure to update may leave your network vulnerable to unauthorized access.</p>
+6afdb <meta name='viewport' content='width=device-width, initial-scale=1, user-scalable=no'>
+6d5fe <strong>Traveler Info:</strong> Free WiFi for 2 hours. Premium unlimited access available.
+6e2e5 <meta name='viewport' content='width=device-width, initial-scale=1, user-scalable=no'>
+7511d BLE MAC:
+79316 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEAdvertising.cpp
+794b1 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEClient.cpp
+79513 [%6u][E][%s:%u] %s(): esp_ble_gattc_app_register: rc=%d %s
+79550 [%6u][E][%s:%u] %s(): esp_ble_gattc_app_register_error: rc=%d
+79590 [%6u][E][%s:%u] %s(): esp_ble_gattc_open: rc=%d %s
+795c5 [%6u][E][%s:%u] %s(): esp_ble_gattc_close: rc=%d %s
+79683 [%6u][E][%s:%u] %s(): esp_ble_gattc_search_service: rc=%d %s
+79749 [%6u][E][%s:%u] %s(): esp_ble_gattc_send_mtu_req: rc=%d %s
+79804 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEDevice.cpp
+79933 [%6u][E][%s:%u] %s(): esp_bluedroid_enable: rc=%d %s
+7996a [%6u][E][%s:%u] %s(): esp_ble_gap_register_callback: rc=%d %s
+799aa [%6u][E][%s:%u] %s(): esp_ble_gattc_register_callback: rc=%d %s
+799ec [%6u][E][%s:%u] %s(): esp_ble_gatts_register_callback: rc=%d %s
+79a2e [%6u][E][%s:%u] %s(): esp_ble_gap_set_device_name: rc=%d %s
+79a6c [%6u][E][%s:%u] %s(): esp_ble_gap_set_security_param: rc=%d %s
+79b00 [%6u][I][%s:%u] %s(): ESP_GAP_BLE_OOB_REQ_EVT
+79b30 [%6u][I][%s:%u] %s(): ESP_GAP_BLE_LOCAL_IR_EVT
+79b61 [%6u][I][%s:%u] %s(): ESP_GAP_BLE_LOCAL_ER_EVT
+79b92 [%6u][I][%s:%u] %s(): ESP_GAP_BLE_NC_REQ_EVT
+79bc1 [%6u][I][%s:%u] %s(): ESP_GAP_BLE_PASSKEY_REQ_EVT: 
+79bf7 [%6u][I][%s:%u] %s(): ESP_GAP_BLE_SEC_REQ_EVT
+79c27 [%6u][I][%s:%u] %s(): ESP_GAP_BLE_PASSKEY_NOTIF_EVT
+79c82 [%6u][D][%s:%u] %s(): ESP_GAP_BLE_KEY_EVT
+79cd4 [%6u][I][%s:%u] %s(): ESP_GAP_BLE_AUTH_CMPL_EVT
+79e86 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLERemoteCharacteristic.cpp
+7a01d [%6u][E][%s:%u] %s(): esp_ble_gattc_write_char: rc=%d %s
+7a0cc [%6u][E][%s:%u] %s(): esp_ble_gattc_read_char: rc=%d %s
+7a17e [%6u][E][%s:%u] %s(): esp_ble_gattc_register_for_notify: rc=%d %s
+7a1c2 [%6u][E][%s:%u] %s(): esp_ble_gattc_unregister_for_notify: rc=%d %s
+7a2cf [%6u][E][%s:%u] %s(): esp_ble_gattc_get_all_descr: %s
+7a3b9 [%6u][V][%s:%u] %s(): >> BLERemoteCharacteristic: handle: %d 0x%d, uuid: %s
+7a407 [%6u][V][%s:%u] %s(): << BLERemoteCharacteristic
+7a49a BLERemoteCharacteristic
+7a4d6 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLERemoteDescriptor.cpp
+7a595 [%6u][E][%s:%u] %s(): esp_ble_gattc_write_char_descr: %d
+7a5db /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLERemoteService.cpp
+7a6b1 [%6u][V][%s:%u] %s(): >> BLERemoteService()
+7a6df [%6u][V][%s:%u] %s(): << BLERemoteService()
+7a74d [%6u][E][%s:%u] %s(): esp_ble_gattc_get_all_char: %s
+7a864 BLERemoteService
+7a890 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEScan.cpp
+7a8f0 [%6u][E][%s:%u] %s(): esp_ble_gap_stop_scanning: err: %d, text: %s
+7a97d INVALID BLE KEY TYPE
+7aa20 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEServer.cpp
+7aa9a [%6u][D][%s:%u] %s(): BLEServerCallbacks
+7ab5b /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEService.cpp
+7abbe [%6u][V][%s:%u] %s(): >> executeCreate() - Creating service (esp_ble_gatts_create_service) service uuid: %s
+7ac3a [%6u][E][%s:%u] %s(): esp_ble_gatts_create_service: rc=%d %s
+7ae21 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEUUID.cpp
+7af47 BLEUUID
+7af4f BLEUUID
+7afa4 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEUtils.cpp
+7b16c ESP_GATTC_BTH_SCAN_CFG_EVT
+7b187 ESP_GATTC_BTH_SCAN_DIS_EVT
+7b1a2 ESP_GATTC_BTH_SCAN_ENB_EVT
+7b1bd ESP_GATTC_BTH_SCAN_PARAM_EVT
+7b1da ESP_GATTC_BTH_SCAN_RD_EVT
+7b1f4 ESP_GATTC_BTH_SCAN_THR_EVT
+7b3ba ESP_GATTC_SCAN_FLT_CFG_EVT
+7b3d5 ESP_GATTC_SCAN_FLT_PARAM_EVT
+7b3f2 ESP_GATTC_SCAN_FLT_STATUS_EVT
+7bb5e /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/FreeRTOS.cpp
+7bbf5 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/GeneralUtils.cpp
+7c035 ESP_ERR_WIFI_MAC
+7c0ab /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEAdvertisedDevice.cpp
+7c117 [%6u][E][%s:%u] %s(): Length too small for ESP_BLE_AD_TYPE_SERVICE_DATA
+7c161 [%6u][E][%s:%u] %s(): Length too small for ESP_BLE_AD_TYPE_32SERVICE_DATA
+7c1ad [%6u][E][%s:%u] %s(): Length too small for ESP_BLE_AD_TYPE_128SERVICE_DATA
+7c214 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLECharacteristic.cpp
+7c3da [%6u][E][%s:%u] %s(): esp_ble_gatts_send_response: rc=%d %s
+7c4ca [%6u][D][%s:%u] %s(): Sending a response (esp_ble_gatts_send_response)
+7c586 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEDescriptor.cpp
+7c5ff [%6u][D][%s:%u] %s(): BLEDescriptorCallbacks
+7c715 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEValue.cpp
+7cf00 (14) The f_mkfs() aborted due to any problem
+7d3e2 [%6u][E][%s:%u] %s(): enable AP first!
+7d823 available
+7e603 TDLS_PEER_UNREACHABLE
+7eac2 [%6u][E][%s:%u] %s(): Could not enable long range on STA! %d
+7eb01 [%6u][E][%s:%u] %s(): Could not enable long range on AP! %d
+7f2ce [%6u][E][%s:%u] %s(): STA enable failed!
+7fa13 [%6u][E][%s:%u] %s(): Unable to open NVS namespace: %d
+7fa4c [%6u][E][%s:%u] %s(): Unable to read NVS key: %d
+7feb0 Not Acceptable
+7ff66 Requested range not satisfiable
+7ffcb Service Unavailable
+81170 [%6u][E][%s:%u] %s(): Could not detect baudrate. Serial data at the port must be present within the timeout for detection to be possible
+81480 [%6u][E][%s:%u] %s(): BT Enable failed
+814fa " [%6u][E][%s:%u] %s(): BT Disable failed
+81a70 gpio_ll_input_enable
+81dc6 [%6u][E][%s:%u] %s(): No more LEDC channels available! (maximum %u) or bit width too big (maximum %u)
+82136 [%6u][I][%s:%u] %s(): PSRAM enabled
+83711 gpio_wakeup_disable
+83725 gpio_wakeup_enable
+837b3 gpio_od_disable
+837c3 gpio_od_enable
+837d2 gpio_ll_output_disable
+837e9 gpio_output_disable
+837fd gpio_output_enable
+83810 gpio_input_disable
+83823 gpio_ll_input_enable
+83838 gpio_input_enable
+8387f gpio_intr_disable
+83891 gpio_intr_enable_on_core
+838aa gpio_intr_enable
+84419 periph_module_disable
+8442f periph_module_enable
+84a08 rtc_gpio_wakeup_disable
+84a20 rtc_gpio_wakeup_enable
+84a37 rtcio_ll_pulldown_disable
+84a67 rtcio_ll_pulldown_enable
+84a95 rtcio_ll_pullup_disable
+84ac1 rtcio_ll_pullup_enable
+84b2b dma_chan > SPI_DMA_DISABLED && dma_chan <= SPI_DMA_CH_AUTO
+84b66 no available dma channel
+84bda E (%u) %s: %s(%d): SPI_TRANS_USE_RXDATA only available for rxdata transfer <= 32 bits
+84c31 E (%u) %s: %s(%d): SPI_TRANS_USE_TXDATA only available for txdata transfer <= 32 bits
+84d2c E (%u) %s: %s(%d): Incompatible when setting to both multi-line mode and 3-wire-mode
+84d82 E (%u) %s: %s(%d): Incompatible when setting to both multi-line mode and half duplex mode
+84f25 E (%u) %s: %s(%d): Dummy phase is not available when both data out and in are enabled
+851e3 !(is_rs485_mode && disabled && uart_hal_get_intraw_mask(&(uart_context[uart_num].hal)) & UART_INTR_TX_DONE)
+85533 uart_reenable_intr_mask
+855e9 uart_enable_tx_intr
+85616 uart_disable_intr_mask
+857df E (%u) %s: Rollback is not possible, do not have any suitable apps in slots
+85d6c E (%u) %s: No MD5 found in partition table
+85d98 E (%u) %s: Partition table MD5 mismatch
+85fa0 DPORT_SEQUENCE_REG_READ((uint32_t)&SOC_MMU_DPORT_PRO_FLASH_MMU_TABLE[i]) & MMU_INVALID
+85ff7 DPORT_SEQUENCE_REG_READ((uint32_t)&DPORT_APP_FLASH_MMU_TABLE[i]) & MMU_INVALID
+86344 esp_task_stack_is_sane_cache_disabled()
+86455 spi_flash_enable_interrupts_caches_and_other_cpu
+86486 spi_flash_disable_interrupts_caches_and_other_cpu
+86adb E (%u) %s: Check that CONFIG_FREERTOS_UNICORE is enabled in menuconfig
+87122 Double exception
+871a0 Cache disabled but cached memory region accessed
+87c39 E (%u) %s: %s not supported, please enable it in lwIP component configuration
+886cf E (%u) %s: esp_wifi_get_mac failed with %d
+88dbf unknown dns_table entry state:
+8adb5 arp_table[i].q == NULL
+8adcc arp_table[i].state == ETHARP_STATE_EMPTY
+8aecc arp_table[arp_idx].state >= ETHARP_STATE_STABLE
+8cbb0 search_suitable_block
+8daae esp_intr_disable
+8dacd is_vect_desc_usable
+8dcff rtcio_ll_force_hold_disable
+8dd70 E (%u) %s: slowclk_cycles value too large, possible overflow
+8e59e E (%u) %s: This chip is ESP32-PICO-V3. It does not support PSRAM (disable it in Kconfig)
+8eca1 psram_enable
+90981 apb_ticks_per_us % TICKS_PER_US == 0 && "APB frequency (in MHz) should be divisible by TICK_PER_US"
+90a1e esp_intr_enable(s_timer_interrupt_handle)
+91dc9 interrupt_hlevel_disable
+92431 /IDF/components/bt/host/bluedroid/btc/profile/std/gap/btc_gap_ble.c
+92492 btc_gap_ble_init
+9266e controller_param.readable
+92688 controller_param.ble_supported
+9273d get_features_ble
+9274e get_ble_supported_states
+9286d supports_ble
+9287a supports_ble_packet_extension
+92898 supports_ble_connection_parameters_request
+928c3 supports_ble_privacy
+928f2 get_acl_data_size_ble
+92924 get_acl_packet_size_ble
+9293c get_ble_suggested_default_data_length
+92962 get_ble_suggested_default_data_txtime
+929a5 get_acl_buffer_count_ble
+929be get_ble_white_list_size
+929d6 get_ble_resolving_list_max_size
+929f6 set_ble_resolving_list_max_size
+92dba parse_ble_read_white_list_size_response
+92de2 parse_ble_read_buffer_size_response
+92e06 parse_ble_read_supported_states_response
+92e2f parse_ble_read_local_supported_features_response
+92eb3 @acl_length == packet->len - HCI_ACL_PREAMBLE_SIZE
+92f20 reassemble_and_dispatch
+92f4b @/IDF/components/bt/host/bluedroid/stack/btm/btm_ble_bgconn.c
+92fee /IDF/components/bt/host/bluedroid/stack/btm/btm_ble_gap.c
+93074 btm_ble_init
+9394d /IDF/components/bt/host/bluedroid/stack/hcic/hciblecmds.c
+93987 btsnd_hcic_ble_update_adv_report_flow_control
+95d93 src_dm_sec->ble_key.p_key_value
+95db3 dst_dm_sec->ble_key.p_key_value
+95e8c list_length(connect_queue) < MAX_REASONABLE_REQUESTS
+9647d hci_hal_env.adv_credits_to_release <= BLE_ADV_REPORT_FLOW_CONTROL_NUM
+964c3 hci_hal_env.adv_credits <= BLE_ADV_REPORT_FLOW_CONTROL_NUM
+972b7 BLE_MESH
+97331 btc_ble_mesh_config_server_cb_handler
+973d2 btc_ble_mesh_generic_server_cb_handler
+973f9 btc_ble_mesh_generic_server_copy_req_data
+97423 btc_ble_mesh_generic_server_free_req_data
+97472 btc_ble_mesh_health_server_cb_handler
+97498 btc_ble_mesh_health_server_copy_req_data
+974c1 btc_ble_mesh_health_server_free_req_data
+974ea btc_ble_mesh_health_server_call_handler
+97544 btc_ble_mesh_lighting_server_cb_handler
+9756c btc_ble_mesh_lighting_server_copy_req_data
+97597 btc_ble_mesh_lighting_server_free_req_data
+976af btc_ble_mesh_model_cb_handler
+976cd btc_ble_mesh_model_call_handler
+976ed btc_ble_mesh_prov_cb_handler
+9770a btc_ble_mesh_model_op_set
+97724 btc_ble_mesh_prov_call_handler
+97743 btc_ble_mesh_model_copy_req_data
+97764 btc_ble_mesh_model_free_req_data
+97785 btc_ble_mesh_model_arg_deep_free
+977a6 btc_ble_mesh_prov_arg_deep_free
+977f6 btc_ble_mesh_sensor_server_cb_handler
+9781c btc_ble_mesh_sensor_server_copy_req_data
+97845 btc_ble_mesh_sensor_server_free_req_data
+978c6 btc_ble_mesh_time_scene_server_cb_handler
+9798a /IDF/components/bt/esp_ble_mesh/mesh_common/mesh_mutex.c
+97a4c /IDF/components/bt/esp_ble_mesh/mesh_common/mesh_timer.c
+97ee3 E (%u) %s: Unable to send Config Node Identity Status
+97f1a E (%u) %s: Unable to send Config AppKey List
+97f48 E (%u) %s: Unable to send Config Heartbeat Publication Status
+97f87 E (%u) %s: Unable to send Config Model Subscription Status
+97fc3 E (%u) %s: Unable to send Config Model Publication Status
+9802c E (%u) %s: Unable to send Config Model Subscription List
+98066 E (%u) %s: Unable to send Config Vendor Model Subscription List
+98149 E (%u) %s: Unable to send Config Key Refresh Phase Status
+981af E (%u) %s: Unable to send Config Friend Status
+981df E (%u) %s: Unable to send Config Node Reset Status
+98213 E (%u) %s: Unable to send Config NetKey List
+98241 E (%u) %s: Unable to send Config NetKey Status
+9829e E (%u) %s: Unable to send Config LPN PollTimeout Status
+982ff W (%u) %s: No Configuration Server context available
+98335 E (%u) %s: Unable to send Config Model Application List
+9836e E (%u) %s: Unable to send Config Network Transmit Status
+9842f E (%u) %s: Unable to send Config Model App Unbind Status
+98469 W (%u) %s: Composition page %u not available
+984c0 E (%u) %s: Unable to get composition page 0
+984ed E (%u) %s: Unable to send Config Composition Data Status
+98566 E (%u) %s: Unable to send Config Model App Bind Status
+9859e E (%u) %s: Unable to send Config Heartbeat Subscription Status
+98661 E (%u) %s: Unable to send Config AppKey Status
+986b8 E (%u) %s: Unable to send Config Relay Status
+98716 E (%u) %s: Unable to send Config Beacon Status
+98746 E (%u) %s: Unable to send Config GATT Proxy Status
+987d6 E (%u) %s: Unable to send Config Default TTL Status
+98be3 E (%u) %s: Unable to send Health Attention Status
+98c16 E (%u) %s: Unable to send Health Period Status
+99031 E (%u) %s: Unable to generate NID, EncKey & PrivacyKey
+99069 E (%u) %s: Unable to generate Net ID
+99094 E (%u) %s: Unable to generate beacon key
+993be E (%u) %s: No multi-segment message contexts available
+9c3c2 /IDF/components/bt/esp_ble_mesh/mesh_models/server/server_common.c
+9e51a /IDF/components/bt/esp_ble_mesh/mesh_core/adv.c
+a0089 Enable Classic BT
+a009c Enable Low Energy
+a011e Disable Classic BT
+a0132 Disable Low Energy
+a0e16 set ble priority high. conhdl: 0x%x,evt_counter:%d,tx_pkg_cnt:%d
+a1001 txnode->idx < BLE_TX_DESC_CNTL
+a1057 ( ( ( (en_cmd->enable) << (LLM_RPA_RENEW_TIMER_EN_LSB) ) & ( ~(LLM_RPA_RENEW_TIMER_EN_MASK) ) ) ) == 0
+a112f co_list_extract(&le_scan_duplicate_option.mesh_adv_list, element, 0)
+a13de BT BB INTR enabled!
+a1418 rwble.c
+a38d2 enabled
+a5c1d Host is unreachable
+a5d22 Network is unreachable
+a5e2e No buffer space available
+a5ebe Protocol not available
+a5f18 Address not available
+a5f96 State not recoverable
+297f87 E:double push
+298e9a [%u] Incorrect coexistence BLE status: %d
+298f20 [%u] Incorrect coexistence BLE status: %d
+299023 [%u] Error! Should enable WiFi modem sleep when both WiFi and Bluetooth are enabled!!!!!!
+29abf3 <cached disabled>
+3d01d3    BruceC2 enables advanced command handling. Some examples include:  
+3d25a7 <table border="0" width="100%">
+3d2c29 <table border="0" width="100%">
+3d2cdd </table>
+3d2f7d <table border="0" width="100%">
+3d30bd </table>
+3d36a3 </i></font><font size="2" style="color:#bbbdba"><a href="https://www.alt-codes.net" target="new">HERE</a></font><font size="2" style="color:#bbbdba"><i> for a complete list of available codes for ALT characters.</i></font>
+3d3cce <table border="0" width="100%">
+3d41fa <table border="0" width="100%">
+3d42ef </table>
+3d4422 </table>
+3d4452 <table border="0" width="100%">
+3d46e2 <table border="0" width="100%">
+3d4d76 <table border="0" width="100%">

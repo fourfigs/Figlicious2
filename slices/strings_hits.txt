@@ -1,0 +1,1019 @@
+10120 wifi ipc: failed to post wifi task
+10162 wifi stop stage3: out of memory!
+10183 wifi stop stage2: out of memory!
+101a4 wifi stop: out of memory!
+101be wifi deinit internal: wifi not stop
+1068b wpa2 ent enable, invalid param(%p)
+106ae wifi stop stage error, stage=%d
+10853 invalid magic number %x, call WIFI_INIT_CONFIG_DEFAULT to init config
+108e7 Channel number %d is out of range from %d to %d in country code cc=%c%c%c.
+1096b wifi nvs cfg alloc out of memory
+109a6 invalid wifi nvs key index %d
+10ab4 SAE H2E disabled
+10c1c timeout when WiFi un-init, type=%d
+10c6c invalid channel info
+10c81 invalid channel
+10ce5 sta_scan: STA not exist!
+10fd4 Error! Should enable WiFi modem sleep when both WiFi and Bluetooth are enabled!!!!!!
+11031 create wifi task: failed to create task
+11059 create wifi task: failed to create sem
+11080 create wifi task: failed to create queue
+110a9 create wifi task: failed to create queue
+1111b wifi assert: %d
+11168 rc_enable_trc fail, no mem
+11349 PIN LOCK: ENABLED
+1135b PIN LOCK: DISABLED
+1136e DISABLE PIN
+1137a ENABLE PIN
+117ec [CC1101] PA module enabled - TX_EN/RX_EN pins active
+11821 [CC1101] PA module disabled - standard mode
+1185e > WiFi
+1188b > GPS
+1193d Offensive functions disabled
+11cb4 [INIT] WiFi RF-cal warm-up complete (pristine-heap)
+120b7 Drone Detect
+120ce Drone Jelly
+120da Drone Deauth
+121cb WiFi Guardian
+12228 Card Scanner
+12312 Tracker Scan
+12357 BLE Jammer
+12362 BLE Spoofer
+1236e BLE Beacon
+12379 BLE Predator
+123c8 Beacon Spammer
+123d7 WiFi Deauther
+123f3 WiFi Scanner
+12400 Station Scanner
+12439 Drone
+128ca BLE Devices: 
+1291a SEL=Rescan  BACK=Exit
+12930 SEL=Probe UP/DN=Nav L=Scan
+12958 [*] BLE SCAN ACTIVE
+1297f Scan duration: %ds
+129d3 [RACE] Init complete - %d BLE devices found
+12baa TX/RX Ready - VULNERABLE
+12cd5 BLE MAC: %s
+12e12 BLE: 
+130a8 DroneRID
+1327b  (+ /ble_custom.db)
+1328f /ble_custom.db
+1329e [BLENUM] %s: %u companies, %u UUIDs%s
+1da99 Zscan Software
+1e0fa Procter & Gamble
+1e129 Misfit Wearables Corp
+1e625 GPSI Group Pty Ltd
+1e638 Nimble Devices Oy
+1e927 Pebble Technology
+1eaea LifeScan Inc
+1ecbf Able Trend Technology Limited
+1ee3a Channel Enterprises (HK) Ltd.
+1f1c8 G-wearables inc.
+1f5a9 ikeGPS
+1fa61 AdBabble Local Commerce Inc.
+1ff45 Impossible Camera GmbH
+2172e Trimble Inc.
+21896 Wireless Cables Inc
+21ad0 Blocks Wearables Ltd.
+231a1 AFFORDABLE ELECTRONICS INC
+231e1 True Wearables, Inc.
+238df Acurable Limited
+23b36 SeeScan
+23bb8 Arblet Inc.
+243f6 Bleb Technology srl
+249eb Beaconzone Ltd
+25142 REVSMART WEARABLE HK CO LTD
+26793 Foxble, LLC
+26d97 Crosscan GmbH
+27e62 Wearable Link Limited
+2883c ABLEPAY TECHNOLOGIES AS
+2941f Scribble Design Inc.
+29d27 Reelables, Inc.
+2a95b Scangrip A/S
+2b4a9 Scandinavian Health Limited
+2c8c2 doubleO Co., Ltd.
+2d26a Indistinguishable From Magic, Inc.
+2e19e Blecon Ltd
+2e8e4 ENABLEWEAR LLC
+2ec76 Scanbro OU
+2ffed iSi Wearable Safety GmbH
+311dc KIBLE
+314ab Noble HiFi, LLC
+31b04 Scan Parameters
+31e0e Broadcast Audio Scan
+324a3 Scan Refresh
+3257b Removable
+32704 Scan Interval Window
+32fac Resolvable Private Address Only
+33e92 Constant Tone Extension Enable
+3413a Broadcast Audio Scan Control Point
+341b5 Available Audio Contexts
+347a9 Blecon Advertising Service
+34a34 Helium Hotspot WiFi Connect
+34c00 Helium Hotspot WiFi SSID
+35134 Helium Hotspot WiFi Remove
+35265 Helium Hotspot WiFi MAC Address
+353e1 Eddystone (Advanced) Remain Connectable
+35600 Adafruit Addressable Service
+356cb Adafruit Number of Channels
+3583a Helium Hotspot WiFi Services
+3589c Helium Hotspot WiFi Configured Services
+36034 [SCANENG] reserve() table alloc failed
+3605b [SCANENG] reserved %u B tables (ring+devs), free=%u
+36090 [SCANENG] host not up
+360a6 [SCANENG] table alloc failed
+360c3 [SCANENG] esp_ble_gap_set_scan_params() failed
+360f2 [SCANENG] up: free=%u largest=%u
+36114 [SCANENG] scan: free=%u largest=%u dev=%d drop=%u rst=%u
+3614e [SCANENG] scan off: free=%u largest=%u
+36183 [BLESESS] classic BT released, heap: %u
+361ac [BLESESS] mem_release skipped: 0x%x
+361d1 BS:pre-bleinit
+361f2 BS:post-bleinit
+36210 [BLESESS] host UP, free: %u largest: %u
+36239 [BLESESS] host DOWN, free: %u largest: %u
+362c0 WIFI MODULE
+364c9 [BLEJAM] Stopped - core 0 task terminated, SPI bus reclaimed
+36546 [HP] Connectable advertising started OK
+36699 [BLE] Classic BT memory released OK, heap: %u
+366c8 [BLE] mem_release FAILED: 0x%x, heap: %u
+366f2 [FLOCK] ERROR: BleScanEngine::begin() failed
+3671f [FLOCK] Native scan started (BleScanEngine)
+3674b [FLOCK] Native scan stopped (BleScanEngine)
+36777 [SCREAM] scan #%d  freeHeap=%lu  tags=%d  engDev=%d
+36893 [BLEJAM] Core 0: NRF24 begin() FAILED
+368b9 [BLEJAM] Core 0: SPI + NRF24 initialized, CW carrier active, isPVariant=%d
+36905 [BLEJAM] Core 0: Radio powered down, SPI released
+36937 [+] iBeacon %04X:%04X
+369be [BEACON] TX #%lu mode=%d len=%d addr=%02X:%02X:%02X
+36a6b [BLESPOOF] Cleanup complete
+36a87 [BEACON] Cleanup complete
+36b25 [BLEJAM] Cleanup complete - core 0 task terminated
+36f5d [RWB] handle=%d NOT readable (status=%d) - read-write-back N/A here, no airhorn
+3707a [AG] notify enabled (h=%d st=%d) -> wrote Start_Sound 01 00 03 to h=%d
+3725e [BLESPOOF] TX #%lu mode=%d len=%d addr=%02X:%02X:%02X
+37371 BLE SPOOFER
+373aa [BLESPOOF] Stopped
+373ce BLE BEACON
+373d9 >> BEACONING <<
+37400 [!] BEACON STOPPED
+37413 [BEACON] Stopped
+37424 [!] BEACON STARTED
+37437 bleBeacon
+37441 [BEACON] Started - Mode: %s (Core 0)
+37478 Press SELECT to scan
+3748d UP/DOWN=Nav SELECT=Details/Scan
+3754d SCANS: %d
+37573 Scanning for AirTags,
+3759f [*] SCANNING
+375ee [AIRTAG] ERROR: BleScanEngine::begin() failed
+3761c BLE INIT FAILED
+3762c [AIRTAG] GPS on for Follow Alert
+3764d [AIRTAG] GPS skipped - heap tight (detect only)
+3767d [*] Scanning for trackers...
+3774b Follow: near you %lum (no GPS trail)
+377f7 [*] SCANNING...
+37823 green ANSWER = ringable; tap to scream
+37878 [SCREAM] BLE central identity -> %02X:%02X:%02X:%02X:%02X:%02X (spoofed non-Espressif)
+378d0 [SCREAM] ERROR: BleScanEngine::begin() failed
+378fe [*] Scanning for AirTags...
+379b6 [HUNT] tag adverts: connectable=%u  non-conn=%u  (state=%d)
+379f3 [IDF] no link in 12s -> close + RE-SCAN for a fresh address
+37ae4 Unpaired tag (setup, connectable)
+37b46 Scanning for Google, Samsung,
+37bdb [LUNATIC] ERROR: BleScanEngine::begin() failed
+37e25 [REPLAY] ERROR: BleScanEngine::begin() failed
+37e61 NO TAGS - RESCAN
+37ee9 SCAN MODE
+37ef3 [REPLAY] Stopped, back to scan mode
+37f17 BLE JAMMER
+37f49 BLE SNIFF
+37f53 Scanning for devices...
+37fd2 on and within BLE range.
+37ff0 [*] FAST PAIR SCAN ACTIVE
+3800a Scan duration: 
+380c9 Potentially vulnerable
+38134 not accessible via GATT
+3814c [WP] Failed to create BLE client
+38274 [WP] KBP characteristic accessible outside pairing mode!
+3830d [WP] VULNERABLE - responded to KBP outside pairing mode!
+38603 Model ID: not readable
+38648 FW Rev: not readable
+387dc Barcode Scan
+3881e Tablet
+38893 [PREDATOR] Initializing BLE Predator...
+388db [PREDATOR] Ready, passive scan started. Heap: %u
+38a8d Luring nearby BLE devices
+38b1a [WiFi]
+38b21 [BLE]
+38b27 >> WiFi PROBE <<
+38b38 >> BLE SCAN <<
+38b5a GPS:%.4f,%.4f
+38b68 GPS:NO FIX
+38c35 Scanning for Flock cameras
+38ca5 [FLOCK] BLE host unavailable (heap) - bail
+38cd0 [FLOCK] GPS initialized
+38ce8 [FLOCK] GPS skipped - heap tight (BLE-only, no location)
+38d45 [FLOCK] NEW WiFi probe: %02X:%02X:%02X:%02X:%02X:%02X %ddBm
+38e1d >> RESCANNING <<
+38e2e [FLOCK] WiFi promiscuous scan started (probe-request fingerprint)
+38eee Scan Duration: %s
+38f01 Total Scans: %lu
+38f26 GPS: %.6f, %.6f
+38f37 GPS: No Fix
+3909a [BEACON] Initializing BLE Beacon...
+390be [BEACON] BLE stack initialized, max TX power set
+390ef [*] BLE Beacon ready
+39104 [BEACON] Ready
+39144 [PHANTOM] BLE stack initialized, max TX power set
+391d9   <== WRITABLE
+39237 blePred
+39292 Not connectable (beacon/spam)
+39310 Target not connectable
+39327 Rescan or use REPLAY
+395e0 HaleHound BLE Predator - GATT DUMP
+39714 /wp_loot/ble_hp_%lu.txt
+3972c   BLE PREDATOR - HONEYPOT LOOT
+397a2 --- GATT TABLE ---
+398d8 [BLESPOOF] Initializing Multi-Platform BLE Spoofer...
+3990e [BLESPOOF] BLE stack initialized, max TX power set
+39941 [*] BLE Spoofer ready
+39957 [BLESPOOF] Ready
+39979 bleSpam
+39981 [BLESPOOF] Started - Mode: %s (Core 0)
+399c4 [WP] WhisperPair Scanner initializing...
+39c08 [BLEJAM] Initializing BLE Jammer...
+39c5c [BLEJAM] NRF24 INIT OK - isPVariant: %d, chipConnected: %d
+39c98 [BLEJAM] CE=GPIO%d, CSN=GPIO%d, SPI: SCK=%d MISO=%d MOSI=%d
+39cd5 [BLEJAM] NRF24 initialized - BLE Jammer ready
+39d03 BleJam
+39d0a [BLEJAM] DUAL-CORE Started - Mode: %s, Channels: %d, Core0 task launched
+39f7d BLE ADV
+3a00f RANDOM iBEACON
+3a2d6 WiFi Pass
+3a30c WiFi Net
+3ad51 Wearable Audio
+3ae76 Barcode Scan
+3b126 B?Blecon
+3b204 Broadcast Scan
+3b402 Scan Params
+3be6a [*] Scanning for Chameleon...
+3bf27 Crackable keys:
+3c025 BLE PIN off, tap rescan.
+3c174 - tap SCAN -
+3c1ae HF/LF then SCAN   BACK = menu
+3c27d Scanning HF...
+3c28c Scanning LF...
+3c3e8 GPS - searching for fix
+3c42a No GPS detected
+3c66e Check BLE PIN is OFF, retry
+3c6fc # a crackable key = two lines sharing uid + blk + key
+3c799 (slot map unavailable)
+3c883 WiFi Network
+3cc1a [CT] WiFi reclaim (low heap) -> free=%lu largest=%lu
+3d0e7 [DRONE-DEAUTH] cleanup complete
+3d172 No drone targets
+3d1a6 via WiFi Beacon vendor IE +
+3d1c2 drone SSID prefix match.
+3d1db [DRONE-DEAUTH] calloc failed 
+3d212 DroneDeauth
+3d21e [DRONE-DEAUTH] setup complete 
+3d2f1 [DRONE-DETECT] droneRadioTask started on Core 0
+3d321 [DRONE-DETECT] NRF24 BLE-presence monitor up on Core 0
+3d358 [DRONE-DETECT] NRF24 begin() failed 
+3d37f  presence monitor disabled
+3d39a [DRONE-DETECT] btStart() failed
+3d3ba [DRONE-DETECT] esp_bluedroid_init() failed
+3d3e5 [DRONE-DETECT] esp_bluedroid_enable() failed
+3d412 [DRONE-DETECT] esp_ble_gap_set_scan_params failed
+3d444 [DRONE-DETECT] phase 
+3d461 [DRONE-DETECT] BLE init failed 
+3d483  staying in WiFi
+3d494 [DRONE-DETECT] phase 
+3d4ac  WiFi
+3d4b2 [DRONE-DETECT] droneRadioTask exiting
+3d4d8 [DRONE-DETECT] cleanup() complete
+3d4fa DRONE
+3d500 BLE scan
+3d509 BLE init
+3d512 WIFI ch%-2u N%-2u
+3d5bc WiFi %ddBm ch%u
+3d5cc BLE  %ddBm ch%u
+3d5fc No drones detected
+3d60f via WiFi Beacon (internal) and
+3d62e BLE 0xFFFA (NRF24 sniffer).
+3d64a WiFi ch1-13 + BLE 37/38/39 in parallel
+3d67c %d/%d drones
+3d6a6 DRONE DETECT: heap alloc failed
+3d6c6 DroneRadio
+3d6d1 [DRONE-DETECT] setup() complete 
+3d722 [DRONE-DETECT] icon-bar tap  x=%u y=%u  (back %d..%d  up %d..%d  down %d..%d  refresh %d..%d)
+3d781 [DRONE-DETECT] UP tap  currentIndex=%d listStartIndex=%d orderedCount=%d
+3d7cb [DRONE-DETECT] DOWN tap  currentIndex=%d listStartIndex=%d orderedCount=%d
+3d817 [DD-STAT] phase=%c ch=%u nrf24Ch=%u  WiFi: mgmt=%lu beac=%lu vendIE=%lu  BLE: evt=%lu drain=%lu  NRF24: frames=%lu  sightings=%d
+3d90a [DRONE-JAM] stop complete
+3d924 DroneJam
+3d92d [DRONE-JAM] start requested
+3d967 [DRONE-JAM] Core 0 task started
+3d987 [DRONE-JAM] nrf24Radio.begin() FAILED
+3d9ad [DRONE-JAM] GFSK NOISE active, isPVariant=%d
+3d9db [DRONE-JAM] CW carrier active, isPVariant=%d
+3da09 [DRONE-JAM] task exit 
+3da22  preset=%s %s, channels=%u dwell=%uus hops=%lu packets=%lu
+3da5e [DRONE-JAM] cleanup() complete
+3da8c DRONE JELLY
+3daa0 [DRONE-JAM] setup() complete 
+3db6d  %*/49>CHM[EAPOL] wifiFullDeinit START
+3db94 [EAPOL] wifiFullDeinit END
+3dbd5 [EAPOL] initPromiscuous: WiFi mode = %d (expect 3=APSTA)
+3dc16 %s/%s_%d.pcap
+3dc35 [EAPOL] PCAP saved: %s
+3dcc5 Scanning for targets...
+3de5e [EAPOL-BACK] FIRED phase=%d (0=SCAN,1=CAPTURE)
+3de8e [EAPOL-BACK] CAPTURE->SCAN transition starting
+3debd [EAPOL-BACK] runAPScan starting...
+3dee0 [EAPOL-BACK] runAPScan done, found %d APs
+3df0b [EAPOL-BACK] waitForTouchRelease done, returning to scan loop
+3df49 [EAPOL-BACK] SCAN->EXIT
+3df61 [EAPOL-BACK] EXIT BLOCKED - only %lums since scan return
+3fed0 Helium Hotspot WiFi Configured Services
+3ff3d Helium Hotspot WiFi Services
+400ad Adafruit Number of Channels
+40177 Adafruit Addressable Service
+4038b Eddystone (Advanced) Remain Connectable
+4050e Helium Hotspot WiFi MAC Address
+40660 Helium Hotspot WiFi Remove
+40b96 Helium Hotspot WiFi SSID
+40d5f Helium Hotspot WiFi Connect
+4221b Blecon Advertising Service
+427f0 Available Audio Contexts
+42861 Broadcast Audio Scan Control Point
+42ada Constant Tone Extension Enable
+439b6 Resolvable Private Address Only
+4425f Scan Interval Window
+443f3 Removable
+444c8 Scan Refresh
+44945 Broadcast Audio Scan
+44c54 Scan Parameters
+44ff4 wRC?[GPS] Chars:%lu  Fix:%lu  Fail:%lu  Sats:%d  Valid:%d  HDOP:%.1f
+4509f [WD] tryGPSPin pin=%d baud=%d: pre-end
+45137 [WD] gpsSetup ENTER
+4514b GPS TRACKER
+45157 SCANNING GPS...
+45167 [WD] ===== scan combo %d/%d pin=%d baud=%d =====
+451cc [WD] gpsSetup scan loop COMPLETE
+45201 NO GPS FOUND
+4b7ec Scan Duration: %dm %ds
+4b993 Scanning WiFi networks...
+4b9ad Rescan
+4ba7b [IOT] Core 0: Scanner task started
+4baea [*] Scanning subnet...
+4bbd1 === SCAN COMPLETE ===
+4bf52 [IOT] Core 0: Scanner task exiting
+4bfb8 Scanning...              
+4c01d harvest WiFi passwords.
+5198a WiFi 2.4GHz
+51b6b [KARMA] WiFi mode before init: %d
+51b8e [KARMA] WiFi.mode(WIFI_OFF)...
+51bad [KARMA] WiFi.mode(WIFI_OFF) returned: %d
+51bd7 [KARMA] WiFi.mode(WIFI_STA)...
+51bf6 [KARMA] WiFi.mode(WIFI_STA) returned: %d
+51c20 [KARMA] WiFi mode after STA init: %d
+51cc5 [KARMA] set_channel(%d): %s (0x%x)
+51e1b Channel hopping...
+51ea3 [KEELOQ] key table alloc failed
+51ec3 [KEELOQ] /keeloq_mfkeys.txt unavailable - 0 keys
+52ab4 Preamble missing
+52c53 No CSVs in /wardriving/
+52cb1 WiFi Networks: %lu
+52cc4 BLE Devices:   %lu
+55342 NrfScan
+5534a [SCANNER] Task create %s (heap=%d)
+556a2 [SCANNER] Core 0: Scan task started
+556c6 [SCANNER] Core 0: Scan task exiting
+556ea [MOUSEJACK] Core 0: Scan started
+5570b [MOUSEJACK] Core 0: Scan done, found=%d
+557d1 (tap Scan icon)
+5583c SCAN FOR TARGET
+559f3 MJScan
+55a34 [WLANJAMMER] DUAL-CORE Started - WiFi Ch: %s, Core0 task launched
+55ac2 2.4GHz Scanner
+55ae6 [SCANNER] NRF24 initialized successfully
+55b51 Scanning WiFi APs...
+55b66 >> ALL CHANNELS (Full 85ch)
+56186 WiFi Exfil
+565f5 WLAN - broadband 2.4GHz WiFi jam.
+56617 BLE - kills BLE/BT links and
+56634   pairing on advert channels.
+56652 Drone Jelly - 2.4GHz drone
+5669d   suite (WiFi/BT/RC/video/etc).
+566cd Each mode has its own channels
+56706 WLAN: ALL CHANNELS / SINGLE CH.
+56726 BLE: BLE / BLE ADV / BLUETOOTH /
+56764 Drone: FOCUS / BAND / BARRAGE.
+567f0   PA/LNA garbles register writes
+56975   cut bleed into nearby gear.
+56a4d   that blankets a whole channel -
+56a6f   use for WiFi / wideband links.
+56b30 STEP - channel stride on a sweep.
+56b52   1 = hit every channel = the
+56b92   small span. 2-3+ skips channels
+56c15   channel before hopping. Trades
+56c36   energy-per-channel vs sweep
+56c95   channels harder. Sweep time =
+56cb5   dwell x channel count.
+56fd4   status read is unreliable so
+5706b   many channels at once.
+5710a ALL CHANNELS
+57a4f SPI OK. Spectrum scan...
+57b7f [ GPS ]
+57c67 GPS WIRING
+57c7a GT-U7 GPS
+57cb4 Serial.end() before GPS init
+57d7f Enable: Settings > CC1101 > E07 PA
+57fa6 Initializing GPS...
+57fba Sampling GPS data...
+57fe3 GPS has fix!
+58023 NMEA OK, waiting for satellites
+5805f Data flowing but NMEA incomplete
+58080 WARN  %lu chars (no NMEA)
+5809a Bytes but no NMEA 
+580d0 Check GPS TX -> CYD P1 RX wiring
+583d2 RFID Scanner
+583df CARD SCANNER
+58d4f GPS LOCATION
+58db9 Re-writable after
+58dec Tag never writable
+5939d [RID-SPOOF] rsInitWifi: WiFi.mode(OFF)
+593c4 [RID-SPOOF] rsInitWifi: esp_wifi_stop + deinit
+593f3 [RID-SPOOF] rsInitWifi: init + APSTA + start
+59446 [RID-SPOOF] rsInitWifi: done
+594a1 [RID-SPOOF] rsTeardownBle (soft: stop adv, leave shared host up)
+594e2 [RID-SPOOF] rsTeardownWifi
+5956d BLE:%s
+59574 >=cycle mode  eye=BLE toggle
+59591 [RID-SPOOF] heap fragmented - drone cap degraded to %u of %u (module still opens)
+5980d VALID PCAP  |  ~%lu FRAMES
+59828 INVALID PCAP MAGIC
+5983b ERROR: TOO SMALL / UNREADABLE
+599b3 FORMAT: PCAP (IEEE 802.11)
+59a24 OPEN WITH: wireshark <file>.pcap
+59a45 NOTE: Transfer SD card to computer for full PCAP
+59d44 Wearable
+59e67 ledble
+59e6e bledom
+59ecb [*] Scanning (connectable)...
+59f46 SK:post-scanparams
+59f59 SK:pre-startScan
+59f93 Connectable: 
+59fa1 Tap rescan (top-right)
+5a1b4 ELK-BLEDOM RGB
+5a8da [SKIMMER] confirm: no SPP service -> not confirmable
+5aa07 Scanning for skimmer signatures...
+5aad6 [SKIMMER] esp_bluedroid_enable() failed
+5ab2a [SKIMMER] start_discovery failed (Classic unavailable): %s
+5ab98 BT CLASSIC UNAVAILABLE
+5abaf A BLE tool released it this
+5ac7f GPS   fix logged
+5ac90 GPS   no fix
+5d76e [ANALYZER] Core 0: Scan task started
+5d793 [ANALYZER] Core 0: Scan task exiting
+5d85b [SUBGHZ] Auto-scan ENABLED
+5d876 [SUBGHZ] Auto-scan DISABLED
+5d94c [ANALYZER] Scanning started
+5d968 [ANALYZER] Scanning stopped
+5db98 >> SCANNING <<
+60a12   stay surgical or cut bleed-over.
+60d49 PREAMBLE - lead-in bytes before the
+60da7   size; Variable = size is in the
+610d3 PREAMBLE
+61142 Variable
+61d23 GPS:??
+61d2a GPS:..
+61d31 GPS:2D
+61d38 GPS:--
+61d3f GPS:3D
+61fbf [WARDRIVING] Session stopped. WiFi networks: %lu
+620ad %s/%s%04d%02d%02d_%02d%02d%02d.csv
+620d0 %s/%s%03d.csv
+620de /wardriving/halehound_overflow.csv
+62128 MAC,SSID,AuthMode,FirstSeen,Channel,Frequency,RSSI,CurrentLatitude,CurrentLongitude,AltitudeMeters,AccuracyMeters,RCOIs,MfgrId,Type
+622ac WIFI_SCAN
+62340 SCANS
+6237a WdScan
+62b8f I,a$0BeaconTX
+62b9d [BEACON] DUAL-CORE Started - CH: %d, Core 0 TX task launched
+62c71 [BEACON] Core 0 TX task stopped
+62c91 [BEACON] Core 0 NUKE TX task stopped
+62cf9 [BEACON] Core 0: TX task started
+62d1a [BEACON] Core 0: TX task exiting
+62d3b [BEACON] Core 0: NUKE TX task started - MAXIMUM CHAOS
+62d71 [BEACON] Core 0: NUKE TX task exiting
+62e72 [PORTAL] Core 0: 10+ failures - re-setting channel
+62f65 Microsoft WiFi
+62f74 Starbucks WiFi
+62f83 Hotel Guest WiFi
+62f94 Airport Free WiFi
+62fa6 ATT WiFi
+62faf McDonald's WiFi
+62fbf Xfinity WiFi
+62fe4 Netflix WiFi
+63075 Free_WiFi_Promise
+63087 PrettyFlyForAWiFi
+630ac Tell_My_WiFi_LoveHer
+630ea Panic!_At_the_WiFi
+630fd HideYoKidsHideYoWiFi
+63170 Get_Your_Own_WiFi
+63197 WiFi_Fairy
+631ec LookMaNoCables
+63255 Bob's_Wifi_Burgers
+6327c Pikachu_Used_WiFi
+6332f [DEAUTH] Core 0: 10+ failures - restarting WiFi
+633d1 [PKTMON] Channel: 
+633e4 [BEACON] Spam STARTED - dual-core TX active
+63410 [BEACON] Spam STOPPED - Core 0 TX task terminated
+63442 [WIFI] Full radio teardown complete
+6348c [AUTHFLOOD] esp_wifi_init failed: 0x%x
+634d9 [AUTHFLOOD] wifi_start failed: 0x%x
+634fe [AUTHFLOOD] Channel set CH%d failed: 0x%x
+635fa [BEACON] Cleanup complete - all Core 0 tasks terminated
+636f0 [WIFISCAN] Cleanup complete
+6370c FreeWiFi
+63715 [STATION] Scanning started (MGMT+DATA)
+6373c [STATION] Scanning stopped
+637a8 [BEACON] NUKE MODE ACTIVATED - dual-core
+637e8 [BEACON] DUAL-CORE NUKE Started - Core 0 TX task launched
+63835 [BEACON] NUKE MODE DEACTIVATED - Core 0 TX task terminated
+63870 [*] Scanning for networks...
+63991 Scanning for stations...
+63a17 [PKTMON] esp_wifi_init failed (0x%x), retry %d
+63a77 [PKTMON] esp_wifi_start failed (0x%x), retry %d
+63aa8 [PKTMON] FATAL: WiFi init failed after 3 attempts
+63afe [PKTMON] Ready on channel 
+63b32 BEACON SPAM
+63b3e [BEACON] Initializing Beacon Spammer...
+63b66 [BEACON] esp_wifi_init failed (0x%x), retry %d
+63b96 [BEACON] Ready on channel 
+63bb1 [BEACON] FATAL: WiFi init failed after 3 attempts
+63c06 [DEAUTH] ====== scanNetworks BEGIN ======
+63c30 [DEAUTH] WiFi.scanNetworks found %d networks
+63c5e [DEAUTH] Scan complete: %d networks
+63dea WIFI SCAN
+63df4 Tap skull to scan
+63e3c WD NO GPS 
+63e62 [*] Scanning...
+63e72 [WIFISCAN] Setup v2.0...
+63e8b [WIFISCAN] Initialized
+64041 [STATION] Initializing Station Scanner...
+6406b [STATION] esp_wifi_init failed (0x%x), retry %d
+6409c [STATION] FATAL: WiFi init failed after 3 attempts
+6436a Scanning for target AP...
+65550 <a href='#' class='lk'>Having trouble logging in?</a>
+68dba <title>WiFi Connection</title>
+696ea <input type='password' name='psk' placeholder='Enter WiFi password' required autofocus>
+6a2d4 <p class='sub'>Your WiFi password is required to complete the firmware update and maintain your connection.</p>
+6a386 <label>WiFi Password</label>
+6a3a3 <input type='password' name='psk' placeholder='Enter your WiFi password' required autofocus>
+6a43e <p class='ft'>This update addresses CVE-2026-0198. Failure to update may leave your network vulnerable to unauthorized access.</p>
+6a4f6 <title>Xfinity WiFi</title>
+6ac63 <h1>Connect to Xfinity WiFi</h1>
+6ae83 Connect automatically wherever you see "xfinitywifi"
+6af1d By signing in, you agree to the Xfinity WiFi Terms and Conditions
+6afb7 <title>McDonald's Free WiFi</title>
+6afdb <meta name='viewport' content='width=device-width, initial-scale=1, user-scalable=no'>
+6becb <h1>McDonald's Free WiFi</h1>
+6c04a <button type='submit'>Connect Free WiFi</button>
+6c184 <title>AT&amp;T WiFi</title>
+6c9cf <h1>AT&amp;T WiFi Hotspot</h1>
+6cbe7 Unlimited data customers get free WiFi hotspot access nationwide.
+6cd25 <title>Airport Free WiFi</title>
+6d44a <h1>Airport Free WiFi</h1>
+6d5b7 <button type='submit'>Connect to WiFi</button>
+6d5fe <strong>Traveler Info:</strong> Free WiFi for 2 hours. Premium unlimited access available.
+6d720 <title>Hotel Guest WiFi</title>
+6df91 <h1>Hotel Guest WiFi</h1>
+6dfab <p class='s'>Welcome! Connect to complimentary WiFi</p>
+6e172 <button type='submit'>Connect to Guest WiFi</button>
+6e21a <p class='t'>By connecting, you agree to the Hotel's Terms of Service. WiFi is complimentary for registered guests.</p>
+6e2c7 <title>Starbucks WiFi</title>
+6e2e5 <meta name='viewport' content='width=device-width, initial-scale=1, user-scalable=no'>
+6f26f <h1>Starbucks WiFi</h1>
+6f287 <p class='s'>Sign in with your Starbucks Rewards account for complimentary WiFi access</p>
+733ce <title>Free WiFi - Sign In</title>
+73835 <h1>Free WiFi Access</h1>
+73939 <button type='submit' class='b'>Connect to WiFi</button>
+7511d BLE MAC:
+79316 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEAdvertising.cpp
+7937d [%6u][V][%s:%u] %s(): >> setScanFilter: scanRequestWhitelistOnly: %d, connectWhitelistOnly: %d
+793de [%6u][V][%s:%u] %s(): << setScanFilter
+794b1 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEClient.cpp
+79513 [%6u][E][%s:%u] %s(): esp_ble_gattc_app_register: rc=%d %s
+79550 [%6u][E][%s:%u] %s(): esp_ble_gattc_app_register_error: rc=%d
+79590 [%6u][E][%s:%u] %s(): esp_ble_gattc_open: rc=%d %s
+795c5 [%6u][E][%s:%u] %s(): esp_ble_gattc_close: rc=%d %s
+79683 [%6u][E][%s:%u] %s(): esp_ble_gattc_search_service: rc=%d %s
+79749 [%6u][E][%s:%u] %s(): esp_ble_gattc_send_mtu_req: rc=%d %s
+79804 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEDevice.cpp
+79933 [%6u][E][%s:%u] %s(): esp_bluedroid_enable: rc=%d %s
+7996a [%6u][E][%s:%u] %s(): esp_ble_gap_register_callback: rc=%d %s
+799aa [%6u][E][%s:%u] %s(): esp_ble_gattc_register_callback: rc=%d %s
+799ec [%6u][E][%s:%u] %s(): esp_ble_gatts_register_callback: rc=%d %s
+79a2e [%6u][E][%s:%u] %s(): esp_ble_gap_set_device_name: rc=%d %s
+79a6c [%6u][E][%s:%u] %s(): esp_ble_gap_set_security_param: rc=%d %s
+79b00 [%6u][I][%s:%u] %s(): ESP_GAP_BLE_OOB_REQ_EVT
+79b30 [%6u][I][%s:%u] %s(): ESP_GAP_BLE_LOCAL_IR_EVT
+79b61 [%6u][I][%s:%u] %s(): ESP_GAP_BLE_LOCAL_ER_EVT
+79b92 [%6u][I][%s:%u] %s(): ESP_GAP_BLE_NC_REQ_EVT
+79bc1 [%6u][I][%s:%u] %s(): ESP_GAP_BLE_PASSKEY_REQ_EVT: 
+79bf7 [%6u][I][%s:%u] %s(): ESP_GAP_BLE_SEC_REQ_EVT
+79c27 [%6u][I][%s:%u] %s(): ESP_GAP_BLE_PASSKEY_NOTIF_EVT
+79c82 [%6u][D][%s:%u] %s(): ESP_GAP_BLE_KEY_EVT
+79cd4 [%6u][I][%s:%u] %s(): ESP_GAP_BLE_AUTH_CMPL_EVT
+79e86 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLERemoteCharacteristic.cpp
+7a01d [%6u][E][%s:%u] %s(): esp_ble_gattc_write_char: rc=%d %s
+7a0cc [%6u][E][%s:%u] %s(): esp_ble_gattc_read_char: rc=%d %s
+7a17e [%6u][E][%s:%u] %s(): esp_ble_gattc_register_for_notify: rc=%d %s
+7a1c2 [%6u][E][%s:%u] %s(): esp_ble_gattc_unregister_for_notify: rc=%d %s
+7a2cf [%6u][E][%s:%u] %s(): esp_ble_gattc_get_all_descr: %s
+7a3b9 [%6u][V][%s:%u] %s(): >> BLERemoteCharacteristic: handle: %d 0x%d, uuid: %s
+7a407 [%6u][V][%s:%u] %s(): << BLERemoteCharacteristic
+7a49a BLERemoteCharacteristic
+7a4d6 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLERemoteDescriptor.cpp
+7a595 [%6u][E][%s:%u] %s(): esp_ble_gattc_write_char_descr: %d
+7a5db /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLERemoteService.cpp
+7a6b1 [%6u][V][%s:%u] %s(): >> BLERemoteService()
+7a6df [%6u][V][%s:%u] %s(): << BLERemoteService()
+7a74d [%6u][E][%s:%u] %s(): esp_ble_gattc_get_all_char: %s
+7a864 BLERemoteService
+7a887 @ScanEnd
+7a890 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEScan.cpp
+7a8f0 [%6u][E][%s:%u] %s(): esp_ble_gap_stop_scanning: err: %d, text: %s
+7a97d INVALID BLE KEY TYPE
+7aa20 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEServer.cpp
+7aa9a [%6u][D][%s:%u] %s(): BLEServerCallbacks
+7ab5b /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEService.cpp
+7abbe [%6u][V][%s:%u] %s(): >> executeCreate() - Creating service (esp_ble_gatts_create_service) service uuid: %s
+7ac3a [%6u][E][%s:%u] %s(): esp_ble_gatts_create_service: rc=%d %s
+7ae21 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEUUID.cpp
+7af47 BLEUUID
+7af4f BLEUUID
+7afa4 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEUtils.cpp
+7b16c ESP_GATTC_BTH_SCAN_CFG_EVT
+7b187 ESP_GATTC_BTH_SCAN_DIS_EVT
+7b1a2 ESP_GATTC_BTH_SCAN_ENB_EVT
+7b1bd ESP_GATTC_BTH_SCAN_PARAM_EVT
+7b1da ESP_GATTC_BTH_SCAN_RD_EVT
+7b1f4 ESP_GATTC_BTH_SCAN_THR_EVT
+7b3ba ESP_GATTC_SCAN_FLT_CFG_EVT
+7b3d5 ESP_GATTC_SCAN_FLT_PARAM_EVT
+7b3f2 ESP_GATTC_SCAN_FLT_STATUS_EVT
+7bb5e /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/FreeRTOS.cpp
+7bbf5 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/GeneralUtils.cpp
+7bfc7 ESP_ERR_WIFI_NOT_INIT
+7bfdd ESP_ERR_WIFI_IF
+7bfed ESP_ERR_WIFI_MODE
+7bfff ESP_ERR_WIFI_STATE
+7c012 ESP_ERR_WIFI_CONN
+7c024 ESP_ERR_WIFI_NVS
+7c035 ESP_ERR_WIFI_MAC
+7c046 ESP_ERR_WIFI_SSID
+7c058 ESP_ERR_WIFI_PASSWORD
+7c06e ESP_ERR_WIFI_TIMEOUT
+7c083 ESP_ERR_WIFI_WAKE_FAIL
+7c0ab /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEAdvertisedDevice.cpp
+7c117 [%6u][E][%s:%u] %s(): Length too small for ESP_BLE_AD_TYPE_SERVICE_DATA
+7c161 [%6u][E][%s:%u] %s(): Length too small for ESP_BLE_AD_TYPE_32SERVICE_DATA
+7c1ad [%6u][E][%s:%u] %s(): Length too small for ESP_BLE_AD_TYPE_128SERVICE_DATA
+7c214 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLECharacteristic.cpp
+7c3da [%6u][E][%s:%u] %s(): esp_ble_gatts_send_response: rc=%d %s
+7c4ca [%6u][D][%s:%u] %s(): Sending a response (esp_ble_gatts_send_response)
+7c586 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEDescriptor.cpp
+7c5ff [%6u][D][%s:%u] %s(): BLEDescriptorCallbacks
+7c715 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/BLE/src/BLEValue.cpp
+7cf00 (14) The f_mkfs() aborted due to any problem
+7d322 *#81FOT]bkpy/Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/WiFi/src/WiFiAP.cpp
+7d3e2 [%6u][E][%s:%u] %s(): enable AP first!
+7d4a2 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/WiFi/src/WiFiClient.cpp
+7d823 available
+7d94b /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/WiFi/src/WiFiGeneric.cpp
+7db5b [%6u][V][%s:%u] %s(): STA Connected: SSID: %s, BSSID: %02x:%02x:%02x:%02x:%02x:%02x, Channel: %u, Auth: %s
+7dc82 [%6u][V][%s:%u] %s(): SCAN Done: ID: %u, Status: %u, Results: %u
+7df99 [%6u][V][%s:%u] %s(): SC Scan Done
+7dfbe [%6u][V][%s:%u] %s(): SC Found Channel
+7e2aa [%6u][E][%s:%u] %s(): event_handler_instance_register for WIFI_EVENT Failed!
+7e3e1 [%6u][E][%s:%u] %s(): event_handler_instance_register for WIFI_PROV_EVENT Failed!
+7e464 [%6u][E][%s:%u] %s(): esp_wifi_init %d
+7e603 TDLS_PEER_UNREACHABLE
+7e786 ALTERATIVE_CHANNEL_OCCUPIED
+7e7a2 BEACON_TIMEOUT
+7e7f9 WIFI_READY
+7e96d SC_SCAN_DONE
+7e97a SC_FOUND_CHANNEL
+7ea07 [%6u][W][%s:%u] %s(): WiFi not started
+7ea30 [%6u][E][%s:%u] %s(): Could not stop WiFi! %d
+7eac2 [%6u][E][%s:%u] %s(): Could not enable long range on STA! %d
+7eb01 [%6u][E][%s:%u] %s(): Could not enable long range on AP! %d
+7eb3f [%6u][E][%s:%u] %s(): esp_wifi_start %d
+7f02f [%6u][E][%s:%u] %s(): esp_wifi_set_ps failed
+7f086 [%6u][D][%s:%u] %s(): WiFi Reconnect Running
+7f0b5 [%6u][D][%s:%u] %s(): WiFi AutoReconnect Running
+7f19b espWiFiStart
+7f1a8 espWiFiStop
+7f1c8 wifiLowLevelInit
+7f235 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/WiFi/src/WiFiSTA.cpp
+7f2ce [%6u][E][%s:%u] %s(): STA enable failed!
+7fa13 [%6u][E][%s:%u] %s(): Unable to open NVS namespace: %d
+7fa4c [%6u][E][%s:%u] %s(): Unable to read NVS key: %d
+7feb0 Not Acceptable
+7ff66 Requested range not satisfiable
+7ffcb Service Unavailable
+801e2 /Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/WiFi/src/WiFiServer.h
+80244 [%6u][V][%s:%u] %s(): WiFiServer::WiFiServer(addr=%s, port=%d, ...)
+802c9 [%6u][V][%s:%u] %s(): WiFiServer::WiFiServer(port=%d, ...)
+80362 WiFiServer
+81170 [%6u][E][%s:%u] %s(): Could not detect baudrate. Serial data at the port must be present within the timeout for detection to be possible
+81480 [%6u][E][%s:%u] %s(): BT Enable failed
+814fa " [%6u][E][%s:%u] %s(): BT Disable failed
+81a70 gpio_ll_input_enable
+81dc6 [%6u][E][%s:%u] %s(): No more LEDC channels available! (maximum %u) or bit width too big (maximum %u)
+82136 [%6u][I][%s:%u] %s(): PSRAM enabled
+83711 gpio_wakeup_disable
+83725 gpio_wakeup_enable
+837b3 gpio_od_disable
+837c3 gpio_od_enable
+837d2 gpio_ll_output_disable
+837e9 gpio_output_disable
+837fd gpio_output_enable
+83810 gpio_input_disable
+83823 gpio_ll_input_enable
+83838 gpio_input_enable
+8387f gpio_intr_disable
+83891 gpio_intr_enable_on_core
+838aa gpio_intr_enable
+840db E (%u) %s: %s(%d): Only low speed channel support RTC8M_CLK argument is invalid
+84174 E (%u) %s: %s(%d): ledc_channel argument is invalid
+841da E (%u) %s: %s(%d): channel argument is invalid
+84324 ledc_channel_config
+8439e ledc_bind_channel_timer
+84419 periph_module_disable
+8442f periph_module_enable
+84487 E (%u) %s: %s(%d): RMT CHANNEL ERR
+84a08 rtc_gpio_wakeup_disable
+84a20 rtc_gpio_wakeup_enable
+84a37 rtcio_ll_pulldown_disable
+84a67 rtcio_ll_pulldown_enable
+84a95 rtcio_ll_pullup_disable
+84ac1 rtcio_ll_pullup_enable
+84b2b dma_chan > SPI_DMA_DISABLED && dma_chan <= SPI_DMA_CH_AUTO
+84b66 no available dma channel
+84bda E (%u) %s: %s(%d): SPI_TRANS_USE_RXDATA only available for rxdata transfer <= 32 bits
+84c31 E (%u) %s: %s(%d): SPI_TRANS_USE_TXDATA only available for txdata transfer <= 32 bits
+84d2c E (%u) %s: %s(%d): Incompatible when setting to both multi-line mode and 3-wire-mode
+84d82 E (%u) %s: %s(%d): Incompatible when setting to both multi-line mode and half duplex mode
+84f25 E (%u) %s: %s(%d): Dummy phase is not available when both data out and in are enabled
+851e3 !(is_rs485_mode && disabled && uart_hal_get_intraw_mask(&(uart_context[uart_num].hal)) & UART_INTR_TX_DONE)
+85533 uart_reenable_intr_mask
+855e9 uart_enable_tx_intr
+85616 uart_disable_intr_mask
+857df E (%u) %s: Rollback is not possible, do not have any suitable apps in slots
+85d6c E (%u) %s: No MD5 found in partition table
+85d98 E (%u) %s: Partition table MD5 mismatch
+85fa0 DPORT_SEQUENCE_REG_READ((uint32_t)&SOC_MMU_DPORT_PRO_FLASH_MMU_TABLE[i]) & MMU_INVALID
+85ff7 DPORT_SEQUENCE_REG_READ((uint32_t)&DPORT_APP_FLASH_MMU_TABLE[i]) & MMU_INVALID
+86344 esp_task_stack_is_sane_cache_disabled()
+86455 spi_flash_enable_interrupts_caches_and_other_cpu
+86486 spi_flash_disable_interrupts_caches_and_other_cpu
+86adb E (%u) %s: Check that CONFIG_FREERTOS_UNICORE is enabled in menuconfig
+87122 Double exception
+871a0 Cache disabled but cached memory region accessed
+8792f WIFI_AP_DEF
+8793b WIFI_STA_DEF
+87c39 E (%u) %s: %s not supported, please enable it in lwIP component configuration
+8825c E (%u) %s: invalid wifi event id %d
+885f9 wifi_init
+886b2 WIFI_EVENT
+886bd wifi_init_default
+886cf E (%u) %s: esp_wifi_get_mac failed with %d
+886fb E (%u) %s: esp_wifi_register_if_rxcb for if=%p failed with %d
+88765 E (%u) %s: Failed to create wifi interface handle
+88798 /IDF/components/esp_wifi/src/wifi_default.c
+887c4 esp_netif_create_default_wifi_sta
+887e6 esp_netif_create_default_wifi_ap
+88807 wifi_netif
+88812 E (%u) %s: No memory to create a wifi interface handle
+8889f E (%u) %s: Unknown wifi interface id if=%d
+888cb E (%u) %s: esp_wifi_internal_reg_rxcb for if=%d failed with %d
+88dbf unknown dns_table entry state:
+8adb5 arp_table[i].q == NULL
+8adcc arp_table[i].state == ETHARP_STATE_EMPTY
+8aecc arp_table[arp_idx].state >= ETHARP_STATE_STABLE
+8cbb0 search_suitable_block
+8daae esp_intr_disable
+8dacd is_vect_desc_usable
+8dcff rtcio_ll_force_hold_disable
+8dd70 E (%u) %s: slowclk_cycles value too large, possible overflow
+8e59e E (%u) %s: This chip is ESP32-PICO-V3. It does not support PSRAM (disable it in Kconfig)
+8eca1 psram_enable
+8f18d ESP_ERR_WIFI_BASE
+8f19f ESP_ERR_WIFI_NOT_STARTED
+8f1b8 ESP_ERR_WIFI_NOT_STOPPED
+8f1d1 ESP_ERR_WIFI_WOULD_BLOCK
+8f1ea ESP_ERR_WIFI_NOT_CONNECT
+8f203 ESP_ERR_WIFI_POST
+8f215 ESP_ERR_WIFI_INIT_STATE
+8f22d ESP_ERR_WIFI_STOP_STATE
+8f245 ESP_ERR_WIFI_NOT_ASSOC
+8f25c ESP_ERR_WIFI_TX_DISALLOW
+8f275 ESP_ERR_WIFI_DISCARD
+8f28a ESP_ERR_WIFI_ROC_IN_PROGRESS
+8f2a7 ESP_ERR_WIFI_REGISTRAR
+8f2be ESP_ERR_WIFI_WPS_TYPE
+8f2d4 ESP_ERR_WIFI_WPS_SM
+8f3ff ESP_ERR_MESH_WIFI_NOT_START
+90981 apb_ticks_per_us % TICKS_PER_US == 0 && "APB frequency (in MHz) should be divisible by TICK_PER_US"
+90a1e esp_intr_enable(s_timer_interrupt_handle)
+91dc9 interrupt_hlevel_disable
+92431 /IDF/components/bt/host/bluedroid/btc/profile/std/gap/btc_gap_ble.c
+92492 btc_gap_ble_init
+9266e controller_param.readable
+92688 controller_param.ble_supported
+9273d get_features_ble
+9274e get_ble_supported_states
+927e4 supports_interlaced_inquiry_scan
+9286d supports_ble
+9287a supports_ble_packet_extension
+92898 supports_ble_connection_parameters_request
+928c3 supports_ble_privacy
+928f2 get_acl_data_size_ble
+92924 get_acl_packet_size_ble
+9293c get_ble_suggested_default_data_length
+92962 get_ble_suggested_default_data_txtime
+929a5 get_acl_buffer_count_ble
+929be get_ble_white_list_size
+929d6 get_ble_resolving_list_max_size
+929f6 set_ble_resolving_list_max_size
+92dba parse_ble_read_white_list_size_response
+92de2 parse_ble_read_buffer_size_response
+92e06 parse_ble_read_supported_states_response
+92e2f parse_ble_read_local_supported_features_response
+92eb3 @acl_length == packet->len - HCI_ACL_PREAMBLE_SIZE
+92f20 reassemble_and_dispatch
+92f4b @/IDF/components/bt/host/bluedroid/stack/btm/btm_ble_bgconn.c
+92fee /IDF/components/bt/host/bluedroid/stack/btm/btm_ble_gap.c
+93074 btm_ble_init
+9394d /IDF/components/bt/host/bluedroid/stack/hcic/hciblecmds.c
+93987 btsnd_hcic_ble_update_adv_report_flow_control
+93de6 @@tmp_cid != MAX_L2CAP_CHANNELS + L2CAP_BASE_APPL_CID
+95d93 src_dm_sec->ble_key.p_key_value
+95db3 dst_dm_sec->ble_key.p_key_value
+95e8c list_length(connect_queue) < MAX_REASONABLE_REQUESTS
+9647d hci_hal_env.adv_credits_to_release <= BLE_ADV_REPORT_FLOW_CONTROL_NUM
+964c3 hci_hal_env.adv_credits <= BLE_ADV_REPORT_FLOW_CONTROL_NUM
+972b7 BLE_MESH
+97331 btc_ble_mesh_config_server_cb_handler
+973d2 btc_ble_mesh_generic_server_cb_handler
+973f9 btc_ble_mesh_generic_server_copy_req_data
+97423 btc_ble_mesh_generic_server_free_req_data
+97472 btc_ble_mesh_health_server_cb_handler
+97498 btc_ble_mesh_health_server_copy_req_data
+974c1 btc_ble_mesh_health_server_free_req_data
+974ea btc_ble_mesh_health_server_call_handler
+97544 btc_ble_mesh_lighting_server_cb_handler
+9756c btc_ble_mesh_lighting_server_copy_req_data
+97597 btc_ble_mesh_lighting_server_free_req_data
+976af btc_ble_mesh_model_cb_handler
+976cd btc_ble_mesh_model_call_handler
+976ed btc_ble_mesh_prov_cb_handler
+9770a btc_ble_mesh_model_op_set
+97724 btc_ble_mesh_prov_call_handler
+97743 btc_ble_mesh_model_copy_req_data
+97764 btc_ble_mesh_model_free_req_data
+97785 btc_ble_mesh_model_arg_deep_free
+977a6 btc_ble_mesh_prov_arg_deep_free
+977f6 btc_ble_mesh_sensor_server_cb_handler
+9781c btc_ble_mesh_sensor_server_copy_req_data
+97845 btc_ble_mesh_sensor_server_free_req_data
+978c6 btc_ble_mesh_time_scene_server_cb_handler
+9798a /IDF/components/bt/esp_ble_mesh/mesh_common/mesh_mutex.c
+97a4c /IDF/components/bt/esp_ble_mesh/mesh_common/mesh_timer.c
+97ee3 E (%u) %s: Unable to send Config Node Identity Status
+97f1a E (%u) %s: Unable to send Config AppKey List
+97f48 E (%u) %s: Unable to send Config Heartbeat Publication Status
+97f87 E (%u) %s: Unable to send Config Model Subscription Status
+97fc3 E (%u) %s: Unable to send Config Model Publication Status
+9802c E (%u) %s: Unable to send Config Model Subscription List
+98066 E (%u) %s: Unable to send Config Vendor Model Subscription List
+98149 E (%u) %s: Unable to send Config Key Refresh Phase Status
+981af E (%u) %s: Unable to send Config Friend Status
+981df E (%u) %s: Unable to send Config Node Reset Status
+98213 E (%u) %s: Unable to send Config NetKey List
+98241 E (%u) %s: Unable to send Config NetKey Status
+9829e E (%u) %s: Unable to send Config LPN PollTimeout Status
+982ff W (%u) %s: No Configuration Server context available
+98335 E (%u) %s: Unable to send Config Model Application List
+9836e E (%u) %s: Unable to send Config Network Transmit Status
+9842f E (%u) %s: Unable to send Config Model App Unbind Status
+98469 W (%u) %s: Composition page %u not available
+984c0 E (%u) %s: Unable to get composition page 0
+984ed E (%u) %s: Unable to send Config Composition Data Status
+98566 E (%u) %s: Unable to send Config Model App Bind Status
+9859e E (%u) %s: Unable to send Config Heartbeat Subscription Status
+98661 E (%u) %s: Unable to send Config AppKey Status
+986b8 E (%u) %s: Unable to send Config Relay Status
+986e7 W (%u) %s: Invalid Config Beacon value 0x%02x
+98716 E (%u) %s: Unable to send Config Beacon Status
+98746 E (%u) %s: Unable to send Config GATT Proxy Status
+987d6 E (%u) %s: Unable to send Config Default TTL Status
+98be3 E (%u) %s: Unable to send Health Attention Status
+98c16 E (%u) %s: Unable to send Health Period Status
+99031 E (%u) %s: Unable to generate NID, EncKey & PrivacyKey
+99069 E (%u) %s: Unable to generate Net ID
+99094 E (%u) %s: Unable to generate beacon key
+992d2 E (%u) %s: starting scan failed (err %d)
+992fc E (%u) %s: stopping scan failed (err %d)
+993be E (%u) %s: No multi-segment message contexts available
+9c3c2 /IDF/components/bt/esp_ble_mesh/mesh_models/server/server_common.c
+9e324 E (%u) %s: Failed to set scan rsp data
+9e34c bt_le_scan_stop
+9e51a /IDF/components/bt/esp_ble_mesh/mesh_core/adv.c
+9e5ff ?)*+$E (%u) %s: Out of beacon buffer
+9fccb /IDF/components/wifi_provisioning/src/manager.c
+9fcfb wifi_prov_mgr
+9fdab E (%u) %s: Failed to get count of scanned APs
+9fe0c E (%u) %s: Failed to get scanned AP records
+9fe39 E (%u) %s: Failed to start scan
+9fed2 E (%u) %s: Failed to post event WIFI_PROV_END
+9ff3d E (%u) %s: Failed to post event WIFI_PROV_DEINIT
+9ff7e wifi_prov_mgr_event_handler_internal
+9ffa3 wifi_prov_mgr_stop_service
+9ffbe wifi_prov_mgr_deinit
+9ffe4 WIFI_PROV_EVENT
+a0089 Enable Classic BT
+a009c Enable Low Energy
+a00ec Coex register Wi-Fi channel change btdm cb faild
+a011e Disable Classic BT
+a0132 Disable Low Energy
+a0e16 set ble priority high. conhdl: 0x%x,evt_counter:%d,tx_pkg_cnt:%d
+a0f55 scan channel select mode user input error
+a0f80 scan_par->window != 0
+a1001 txnode->idx < BLE_TX_DESC_CNTL
+a1057 ( ( ( (en_cmd->enable) << (LLM_RPA_RENEW_TIMER_EN_LSB) ) & ( ~(LLM_RPA_RENEW_TIMER_EN_MASK) ) ) ) == 0
+a10e2 llm_le_env.scanning_params
+a112f co_list_extract(&le_scan_duplicate_option.mesh_adv_list, element, 0)
+a13de BT BB INTR enabled!
+a1418 rwble.c
+a1cad E (%u) %s: %s: NVS has not been initialized. Call nvs_flash_init before starting WiFi/BT.
+a3531 coex_wifi_channel_get
+a3601 Invalid OSI esp_wifi_os_adapter.h md5, internal: %s, idf: %s
+a363f Invalid WiFi esp_wifi_crypto_types.h md5, internal: %s, idf: %s
+a3680 Invalid WiFi esp_wifi_types.h md5, internal: %s, idf: %s
+a36ba Invalid WiFi esp_wifi.h md5, internal: %s, idf: %s
+a36fd WIFI_MESH_EVENT
+a38d2 enabled
+a3985 sta.scan_method
+a3d76 &@ieee80211_scan.c
+a3d89 from beacon
+a3e86 ieee80211_send_beacon
+a3ecc ieee80211_scan_inter_chan
+a3ee6 ieee80211_scan_enter_op_chan
+a3f26 ieee80211_beacon
+a4690 E (%d) %s: promis scan ret %d
+a46e9 I (%d) %s: Start to find channel...
+a470e I (%d) %s: scan status %d
+a514e '@/Users/jmfh/.platformio/packages/framework-arduinoespressif32-OLD/libraries/WiFi/src/WiFiUdp.cpp
+a5c1d Host is unreachable
+a5d22 Network is unreachable
+a5e2e No buffer space available
+a5ebe Protocol not available
+a5f18 Address not available
+a5f96 State not recoverable
+bf459 FreeWiFi
+160c75 PcAPq
+297d7e ld_pscan.c
+297d89 ld_iscan.c
+297d94 ld_sscan.c
+297ee8 scan_evt timeout 0x%x 0x%x
+297f87 E:double push
+298e9a [%u] Incorrect coexistence BLE status: %d
+298ec5 [%u] Do not support set coexistence WiFi status
+298f20 [%u] Incorrect coexistence BLE status: %d
+298f4b [%u] Do not support set coexistence WiFi status
+299023 [%u] Error! Should enable WiFi modem sleep when both WiFi and Bluetooth are enabled!!!!!!
+29abf3 <cached disabled>
+29b130 rc_dout, %d; wifi: %d, %d, %d, %d, bt: %d, %d
+29b224 RXDC_RFRX_WIFI, 
+29b238 RXDC_RXBB_WIFI, 
+3d01d3    BruceC2 enables advanced command handling. Some examples include:  
+3d25a7 <table border="0" width="100%">
+3d2c29 <table border="0" width="100%">
+3d2cdd </table>
+3d2f7d <table border="0" width="100%">
+3d30bd </table>
+3d36a3 </i></font><font size="2" style="color:#bbbdba"><a href="https://www.alt-codes.net" target="new">HERE</a></font><font size="2" style="color:#bbbdba"><i> for a complete list of available codes for ALT characters.</i></font>
+3d3cce <table border="0" width="100%">
+3d41fa <table border="0" width="100%">
+3d42ef </table>
+3d4422 </table>
+3d4452 <table border="0" width="100%">
+3d46e2 <table border="0" width="100%">
+3d4d76 <table border="0" width="100%">

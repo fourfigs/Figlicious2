@@ -1,0 +1,22 @@
+{
+  "name": "figlicious-core",
+  "version": "0.1.0",
+  "description": "Headless, UI-free wardriving/BLE/Signet/drone core derived from HaleHound-CYD v3.9.4 evidence",
+  "keywords": [
+    "wardriving",
+    "wifi",
+    "ble",
+    "drone",
+    "remote-id",
+    "headless"
+  ],
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {
+    "includeDir": "src",
+    "srcDir": "src",
+    "flags": [
+      "-std=gnu++17"
+    ]
+  }
+}

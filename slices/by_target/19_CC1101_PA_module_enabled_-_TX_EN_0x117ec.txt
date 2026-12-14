@@ -1,0 +1,67 @@
+=== [19/22] TARGET: [CC1101] PA module enabled - TX_EN/RX_EN pins active ===
+Matched String: [CC1101] PA module enabled - TX_EN/RX_EN pins active @ 0x117ec (total matches: 1)
+0x000117ec      5b43           addi.n a4, a3, 5
+            0x000117ee      433131         excw
+            0x000117f1      30315d         excw
+            0x000117f4      205041         srli a5, a2, 0
+            0x000117f7      206d6f         excw
+            0x000117fa      64756c         excw
+            0x000117fd      652065         call8 0x00076a04
+            0x00011800      6e61626c65..   { excw; excw; excw }
+            0x00011808      205458         ssxu f5, a4, a2
+            0x0001180b      5f454e2f52..   { excw; excw }
+            0x00011813      4e2070696e..   { excw; excw; excw }
+            0x0001181b      637469         excw
+            0x0001181e      766500         excw
+            0x00011821      5b43           addi.n a4, a3, 5
+            0x00011823      433131         excw
+            0x00011826      30315d         excw
+            0x00011829      205041         srli a5, a2, 0
+            0x0001182c      206d6f         excw
+            0x0001182f      64756c         excw
+            0x00011832      652064         call8 0x00075a38
+            0x00011835      6973           s32i.n a6, a3, 28
+            0x00011837      61626c         l32r a6, 0xfffec9c0
+            0x0001183a      656420         call8 0x00031e80
+            0x0001183d      2d20           excw
+            0x0001183f      737461         excw
+            0x00011842      6e64617264..   { excw; excw; excw }
+            0x0001184a      646500         excw
+            0x0001184d      4841           l32i.n a4, a1, 16
+            0x0001184f      4c45           movi.n a5, 68
+            0x00011851      484f           l32i.n a4, a15, 16
+            0x00011853      554e44         call4 0x00055d38
+            0x00011856      004152         excw
+            0x00011859      4d45           excw
+            0x0001185b      443a00         excw
+            0x0001185e      3e20576946..   { excw; excw; excw }
+            0x00011866      20426c         excw
+            0x00011869      756574         call12 0x00085ec0
+            0x0001186c      6f6f746800..   { extui a6, a6, 15, 8; excw }
+            0x00011874      756247         call12 0x00058e9c
+            0x00011877      487a           l32i.n a4, a10, 28
+            0x00011879      003e20         or a3, a14, a0
+            0x0001187c      4e52463234..   { excw; excw; excw }
+            0x00011884      534947         ssi f5, a9, 0x11c
+            0x00011887      494e           s32i.n a4, a14, 16
+            0x00011889      54003e         excw
+            0x0001188c      204750         excw
+            0x0001188f      53003e         lsi f5, a0, 248
+            0x00011892      205344         extui a5, a2, 3, 5
+            0x00011895      204361         excw
+            0x00011898      726400         s32i a7, a4, 0
+            0x0001189b      3e20536572..   { max a2, a0, a3; excw; excw }
+            0x000118a3      204d6f         excw
+            0x000118a6      6e00535953..   { max a0, a0, a6; excw; excw }
+            0x000118ae      3a00           add.n a0, a0, a3
+            0x000118b0      4865           l32i.n a4, a5, 24
+            0x000118b2      61703a         l32r a6, 0xfffe0274
+            0x000118b5      202564         extui a2, a2, 5, 7
+            0x000118b8      206279         excw
+            0x000118bb      746573         excw
+            0x000118be      004350         iitlb a3
+            0x000118c1      553a20         call4 0x00031c68
+            0x000118c4      25644d         call8 0x0005ef08
+            0x000118c7      487a           l32i.n a4, a10, 28
+            0x000118c9      202046         excw
+

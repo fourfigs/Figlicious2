@@ -1,0 +1,67 @@
+=== [16/22] TARGET: Station Scanner ===
+Matched String: Station Scanner @ 0x12400 (total matches: 2)
+0x00012400      537461         excw
+            0x00012403      74696f         excw
+            0x00012406      6e20536361..   { max a2, a0, a6; excw; excw }
+            0x0001240e      720041         l8ui a7, a0, 65
+            0x00012411      757468         call12 0x0007ab58
+            0x00012414      20466c         excw
+            0x00012417      6f6f640052..   { extui a6, a6, 15, 7; excw }
+            0x0001241f      004a61         excw
+            0x00012422      6d20           excw
+            0x00012424      446574         excw
+            0x00012427      656374         call8 0x00086a5c
+            0x0001242a      005365         extui a5, a0, 19, 7
+            0x0001242d      747469         excw
+            0x00012430      6e67004162..   { excw; excw; excw }
+            0x00012438      004472         excw
+            0x0001243b      6f6e650000..   { extui a6, a6, 30, 7; excw }
+            0x00012443      003c00         excw
+            0x00012446      000078         excw
+            0x00012449      000000         ill
+            0x0001244c      2c01           movi.n a1, 32
+            0x0001244e      000058         ssxu f0, a0, a0
+            0x00012451      020000         l8ui a0, a0, 0
+            0x00012454      000000         ill
+            0x00012457      00bcb2         mulsh a11, a12, a0
+            0x0001245a      433ffc         excw
+            0x0001245d      b4433f         excw
+            0x00012460      a02040         excw
+            0x00012463      3fa520403f..   { or a10, a5, a3; excw }
+            0x0001246b      3fbcb1433f..   { excw; excw }
+            0x00012473      3f7cb5433f..   { extui a7, a3, 28, 12; excw }
+            0x0001247b      3fb720403f..   { or a11, a7, a3; excw }
+            0x00012483      3fce20403f..   { or a12, a14, a3; excw }
+            0x0001248b      3fa520403f..   { or a10, a5, a3; excw }
+            0x00012493      3fa520403f..   { or a10, a5, a3; excw }
+            0x0001249b      3f1cb5433f..   { extui a1, a3, 28, 12; excw }
+            0x000124a3      3f3cb4433f..   { extui a3, a3, 12, 12; excw }
+            0x000124ab      3f3cb2433f..   { excw; excw }
+            0x000124b3      3f1cb5433f..   { extui a1, a3, 28, 12; excw }
+            0x000124bb      3ffcb4433f..   { extui a15, a3, 12, 12; excw }
+            0x000124c3      3ff220403f..   { or a15, a2, a3; excw }
+            0x000124cb      3f0d21403f..   { srai a0, a3, 13; excw }
+            0x000124d3      3f2721403f..   { srai a2, a3, 7; excw }
+            0x000124db      3f3c21403f..   { srai a3, a3, 12; excw }
+            0x000124e3      3fa520403f..   { or a10, a5, a3; excw }
+            0x000124eb      3f3cb2433f..   { excw; excw }
+            0x000124f3      3ffcb3433f..   { movgez a15, a12, a3; excw }
+            0x000124fb      3ffcb4433f..   { extui a15, a3, 12, 12; excw }
+        │   0x00012503      3f6121403f..   { srai a6, a3, 1; excw }
+        │   0x0001250b      3f807c443f..   { excw; excw }
+        │   0x00012513      3fa520403f..   { or a10, a5, a3; excw }
+        │   0x0001251b      3fbcb1433f..   { excw; excw }
+        │   0x00012523      3fbcb2433f..   { excw; excw }
+        │   0x0001252b      3fbcb2433f..   { excw; excw }
+        │   0x00012533      3f8c21403f..   { srai a8, a3, 12; excw }
+        └─> 0x0001253b      3fa721403f..   { srai a10, a3, 7; excw }
+            0x00012543      3fbc21403f..   { srai a11, a3, 12; excw }
+            0x0001254b      3fa520403f..   { or a10, a5, a3; excw }
+            0x00012553      3f6c73433f..   { maxu a6, a12, a3; excw }
+            0x0001255b      3ffcb0433f..   { addx8 a15, a12, a3; excw }
+            0x00012563      3fcb21403f..   { srai a12, a3, 11; excw }
+            0x0001256b      3fe921403f..   { srai a14, a3, 9; excw }
+            0x00012573      3fa520403f..   { or a10, a5, a3; excw }
+            0x0001257b      3f7cb2433f..   { excw; excw }
+            0x00012583      3ffcb4433f..   { extui a15, a3, 12, 12; excw }
+

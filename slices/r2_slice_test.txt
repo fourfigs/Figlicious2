@@ -1,0 +1,80 @@
+            0x0003d212      44726f         excw
+            0x0003d215      6e65446561..   { extui a6, a6, 5, 5; excw; excw }
+            0x0003d21d      005b44         extui a5, a0, 11, 5
+            0x0003d220      524f4e         s8i a5, a15, 78
+            0x0003d223      452d44         call0 0x000814f8
+            0x0003d226      454155         call0 0x0009263c
+            0x0003d229      54485d         excw
+            0x0003d22c      207365         extui a7, a2, 19, 7
+            0x0003d22f      747570         excw
+            0x0003d232      20636f         excw
+            0x0003d235      6d70           excw
+            0x0003d237      6c65           movi.n a5, -26
+            0x0003d239      746520         excw
+            0x0003d23c      e28094         excw
+            0x0003d23f      204c49         s32e a2, a12, -48
+            0x0003d242      535445         excw
+            0x0003d245      4e20706861..   { excw; excw; excw }
+            0x0003d24d      72756e         dii a5, 0x1b8
+            0x0003d250      6e696e6700..   { excw; excw; excw }
+            0x0003d258      c4aa43         excw
+            0x0003d25b      3faca4433f..   { extui a10, a3, 12, 11; excw }
+            0x0003d263      3f949e433f..   { excw; excw }
+            0x0003d26b      3f4c8c433f..   { excw; excw }
+            0x0003d273      3f1c80433f..   { add a1, a12, a3; excw }
+            0x0003d27b      3f047a433f..   { excw; excw }
+            0x0003d283      00ffff         excw
+            0x0003d286      ffffffff00..   { excw; excw }
+            0x0003d28e      000000         ill
+            0x0003d291      000000         ill
+            0x0003d294      000000         ill
+            0x0003d297      000700         excw
+            0x0003d29a      6056f1         excw
+            0x0003d29d      5c60           movi.n a0, 86
+            0x0003d29f      ff8cc0371b..   { sub a8, a12, a15; excw }
+            0x0003d2a7      df67ef2837..   { excw; excw }
+        ┌─< 0x0003d2af      86dd4b         j 0x00050229
+        │   0x0003d2b2      d3ecad         excw
+        │   0x0003d2b5      c41ec7         excw
+        │   0x0003d2b8      daef           add.n a14, a15, a13
+       ┌──< 0x0003d2ba      e75f76         bbc a15, a14, 0x0003d334
+       ││   0x0003d2bd      8954           s32i.n a8, a4, 20
+       ││   0x0003d2bf      989b           l32i.n a9, a11, 36
+       ││   0x0003d2c1      150267         call4 0x000a42e4
+       ││   0x0003d2c4      142eb0         excw
+       ││   0x0003d2c7      72eb22         s32c1i a7, a11, 136
+       ││   0x0003d2ca      1f5a7bcc24..   { excw; excw }
+       ││   0x0003d2d2      38d0           l32i.n a3, a0, 52
+       ││   0x0003d2d4      448196         excw
+       ││   0x0003d2d7      6b2e           addi.n a2, a14, 6
+       ││   0x0003d2d9      79be           s32i.n a7, a14, 44
+       ││   0x0003d2db      0d22           excw
+       ││   0x0003d2dd      54df4b         excw
+       ││   0x0003d2e0      75da8d         call12 0xfffcb088
+       ││   0x0003d2e3      9fecf4c21b..   { extui a14, a9, 12, 16; excw }
+       ││   0x0003d2eb      958d12         call4 0x0004fbc4
+       ││   0x0003d2ee      68be           l32i.n a6, a14, 44
+       ││   0x0003d2f0      955b44         call4 0x000818ac
+       ││   0x0003d2f3      524f4e         s8i a5, a15, 78
+       ││   0x0003d2f6      452d44         call0 0x000815cc
+       ││   0x0003d2f9      455445         call0 0x00082840
+       ││   0x0003d2fc      43545d         excw
+       ││   0x0003d2ff      206472         excw
+       ││   0x0003d302      6f6e655261..   { extui a6, a6, 30, 7; excw }
+       ││   0x0003d30a      546173         excw
+       ││   0x0003d30d      6b20           addi.n a2, a0, 6
+       ││   0x0003d30f      737461         excw
+       ││   0x0003d312      727465         dii a4, 0x194
+       ││   0x0003d315      64206f         excw
+       ││   0x0003d318      6e20436f72..   { min a2, a0, a6; excw; excw }
+       ││   0x0003d320      005b44         extui a5, a0, 11, 5
+       ││   0x0003d323      524f4e         s8i a5, a15, 78
+       ││   0x0003d326      452d44         call0 0x000815fc
+       ││   0x0003d329      455445         call0 0x00082870
+       ││   0x0003d32c      43545d         excw
+       ││   0x0003d32f      204e52         excw
+       ││   0x0003d332      463234         j 0x0004a3ff
+        │   0x0003d335      20424c         excw
+        │   0x0003d338      452d70         call0 0x000ad610
+        │   0x0003d33b      726573         s32i a7, a5, 0x1cc
+        │   0x0003d33e      656e63         call8 0x000a0a24

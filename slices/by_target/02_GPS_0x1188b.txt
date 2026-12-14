@@ -1,0 +1,67 @@
+=== [2/22] TARGET: > GPS ===
+Matched String: > GPS @ 0x1188b (total matches: 1)
+0x0001188b      3e20475053..   { excw; excw; excw }
+            0x00011893      534420         ssi f5, a4, 128
+            0x00011896      436172         excw
+            0x00011899      64003e         excw
+            0x0001189c      205365         extui a5, a2, 19, 7
+            0x0001189f      726961         s32i a7, a9, 0x184
+            0x000118a2      6c20           movi.n a0, -30
+            0x000118a4      4d6f           excw
+            0x000118a6      6e00535953..   { max a0, a0, a6; excw; excw }
+            0x000118ae      3a00           add.n a0, a0, a3
+            0x000118b0      4865           l32i.n a4, a5, 24
+            0x000118b2      61703a         l32r a6, 0xfffe0274
+            0x000118b5      202564         extui a2, a2, 5, 7
+            0x000118b8      206279         excw
+            0x000118bb      746573         excw
+            0x000118be      004350         iitlb a3
+            0x000118c1      553a20         call4 0x00031c68
+            0x000118c4      25644d         call8 0x0005ef08
+            0x000118c7      487a           l32i.n a4, a10, 28
+            0x000118c9      202046         excw
+            0x000118cc      6c61           movi.n a1, -26
+            0x000118ce      73683a         excw
+            0x000118d1      202564         extui a2, a2, 5, 7
+            0x000118d4      4d42           excw
+            0x000118d6      004279         excw
+            0x000118d9      3a20           add.n a2, a0, a3
+            0x000118db      4a4d           add.n a4, a13, a4
+        ┌─< 0x000118dd      464820         j 0x00019a02
+        │   0x000118e0      2848           l32i.n a2, a8, 16
+        │   0x000118e2      616c65         l32r a6, 0xfffeae94
+        │   0x000118e5      486f           l32i.n a4, a15, 24
+        │   0x000118e7      756e64         call12 0x00075fcc
+        │   0x000118ea      2900           s32i.n a2, a0, 0
+        │   0x000118ec      4920           s32i.n a4, a0, 8
+        │   0x000118ee      627569         dhi a5, 0x1a4
+        │   0x000118f1      6c74           movi.n a4, -25
+        │   0x000118f3      207468         excw
+        │   0x000118f6      6973           s32i.n a6, a3, 28
+        │   0x000118f8      2e00434c52..   { min a0, a0, a2; excw; excw }
+        │   0x00011900      746572         excw
+        │   0x00011903      20342d         excw
+        │   0x00011906      646967         excw
+        │   0x00011909      6974           s32i.n a6, a4, 28
+        │   0x0001190b      205049         s32e a2, a0, -44
+        │   0x0001190e      4e00564552..   { excw; excw; excw }
+        │   0x00011916      005752         excw
+        │   0x00011919      4f4e472050..   { excw; excw }
+        │   0x00011921      4e45572050..   { excw; excw; excw }
+        │   0x00011929      435552         excw
+        │   0x0001192c      52454e         s8i a5, a5, 78
+        │   0x0001192f      54004d         excw
+        │   0x00011932      4f44452041..   { extui a4, a4, 20, 5; excw }
+       ┌──< 0x0001193a      564500         bnez a5, 0x00011942
+       ││   0x0001193d      4f6666656e..   { excw; excw }
+        │   0x00011945      652066         call8 0x00077b4c
+        │   0x00011948      756e63         call12 0x00075030
+        │   0x0001194b      74696f         excw
+        │   0x0001194e      6e73206469..   { or a7, a3, a6; excw; excw }
+        │   0x00011956      6c65           movi.n a5, -26
+        │   0x00011958      640056         excw
+        │   0x0001195b      414c48         l32r a4, 0xfffe3a8c
+        │   0x0001195e      414c4c         l32r a4, 0xfffe4a90
+        │   0x00011961      412070         l32r a4, 0xfffed9e4
+        │   0x00011964      726f74         s32i a7, a15, 0x1d0
+
