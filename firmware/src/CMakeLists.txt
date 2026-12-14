@@ -1,0 +1,21 @@
+idf_component_register(
+  SRCS
+    "main.cpp"
+    "bsp/backlight.cpp"
+    "bsp/display.cpp"
+    "bsp/ldr.cpp"
+    "bsp/rgb_led.cpp"
+    "bsp/sd_card.cpp"
+    "bsp/touch.cpp"
+    "ui/smoke_screen.cpp"
+  INCLUDE_DIRS "."
+  REQUIRES
+    driver
+    esp_adc
+    esp_lcd
+    esp_rom
+    fatfs
+    freertos
+    sdmmc
+    vfs
+)

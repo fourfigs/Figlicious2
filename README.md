@@ -298,6 +298,14 @@ signet.stop();            // -> Idle
 `passiveOnly = false`, `requiresGuard = true`, and present a
 `OffensiveCapability::SignetWorkflow` token.
 
+## Firmware bring-up
+
+`firmware/` is a separate PlatformIO ESP-IDF application that drives the
+ESP32-2432S028 CYD family (ILI9341/ST7789 display, XPT2046 touch, microSD, RGB
+LED, LDR). It is a BSP smoke test and is not part of the headless core or its
+host build. See [firmware/README.md](firmware/README.md) for the pin map,
+variant environments, and the on-device checklist.
+
 ## Build
 
 CMake:

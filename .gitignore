@@ -7,3 +7,6 @@ build/
 *.a
 *.bin
 *.elf
+firmware/sdkconfig.cyd-*
+firmware/sdkconfig.old
+firmware/dependencies.lock
