@@ -108,6 +108,26 @@ I (xxx) CYD-SD: wrote and read back: FIGLICIOUS2 CYD BRINGUP ...
 I (xxx) CYD: smoke dashboard ready: display=1 touch=1 sd=1 led=1 ldr=1
 ```
 
+## Tests
+
+The pure BSP logic runs on the host, no board required:
+
+```sh
+./firmware/test/run_host_tests.sh
+```
+
+It covers board-profile validation (duplicate and input-only pins), RGB565
+byte order, touch calibration/clamping, and the embedded font.
+
+To build every variant and prove the selected profile landed in each image:
+
+```sh
+./firmware/test/verify_builds.sh
+```
+
+The on-device checklist above still needs the actual panel, touch digitizer,
+card, and light sensor.
+
 ## Known limits
 
 - XPT2046 raw bounds (`rawMin`/`rawMax`, axis swap, inversion) are per-panel

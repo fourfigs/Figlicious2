@@ -1,5 +1,6 @@
 #include "bsp/touch.hpp"
 
+#include "bsp/touch_map.hpp"
 #include "driver/gpio.h"
 #include "esp_log.h"
 #include "esp_rom_sys.h"
@@ -153,38 +154,12 @@ Touch::Sample Touch::read() {
 
 bool Touch::mapToScreen(const Sample& sample, int width, int height, int* x,
                         int* y) const {
-  if (!sample.pressed || x == nullptr || y == nullptr || width <= 0 ||
-      height <= 0) {
+  if (!sample.pressed) {
     return false;
   }
-
-  int raw_x = sample.rawX;
-  int raw_y = sample.rawY;
-  if (pins_.swapXY) {
-    const int tmp = raw_x;
-    raw_x = raw_y;
-    raw_y = tmp;
-  }
-
-  const int raw_min = static_cast<int>(pins_.rawMin);
-  const int raw_max = static_cast<int>(pins_.rawMax);
-  const int span = raw_max - raw_min;
-  if (span <= 0) {
-    return false;
-  }
-
-  int px = ((raw_x - raw_min) * (width - 1)) / span;
-  int py = ((raw_y - raw_min) * (height - 1)) / span;
-  if (pins_.invertX) px = width - 1 - px;
-  if (pins_.invertY) py = height - 1 - py;
-  if (px < 0) px = 0;
-  if (px >= width) px = width - 1;
-  if (py < 0) py = 0;
-  if (py >= height) py = height - 1;
-
-  *x = px;
-  *y = py;
-  return true;
+  const TouchCalibration calibration{pins_.rawMin, pins_.rawMax, pins_.swapXY,
+                                     pins_.invertX, pins_.invertY};
+  return mapTouch(calibration, sample.rawX, sample.rawY, width, height, x, y);
 }
 
 }  // namespace figlicious::bsp
