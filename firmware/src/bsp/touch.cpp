@@ -4,6 +4,7 @@
 #include "driver/gpio.h"
 #include "esp_log.h"
 #include "esp_rom_sys.h"
+#include "esp_timer.h"
 
 namespace figlicious::bsp {
 namespace {
@@ -13,7 +14,11 @@ constexpr const char* kTag = "CYD-TOUCH";
 // so the CYD's touch IRQ line still reports presses between polls.
 constexpr std::uint8_t kCmdX = 0xD0; // channel 101 = X position
 constexpr std::uint8_t kCmdY = 0x90; // channel 001 = Y position
+constexpr std::uint8_t kCmdZ1 = 0xB0;
+constexpr std::uint8_t kCmdZ2 = 0xC0;
 constexpr int kSamples = 4;
+constexpr int kPressureThreshold = 400;
+constexpr std::int64_t kLogIntervalUs = 500000;
 }  // namespace
 
 const char* Touch::controllerName() const {
@@ -21,6 +26,7 @@ const char* Touch::controllerName() const {
 }
 
 esp_err_t Touch::init(const board::TouchPins& pins) {
+  ready_ = false;
   pins_ = pins;
   if (pins_.controller != board::TouchController::Xpt2046) {
     ESP_LOGW(kTag, "touch controller %s is not driven by this BSP",
@@ -60,10 +66,15 @@ esp_err_t Touch::init(const board::TouchPins& pins) {
   }
 
   if (pins_.irq >= 0) {
+    // ESP32 GPIO34-39 are input-only and have no internal pull-ups; asking for
+    // one logs an error from the GPIO driver. The CYD has an external pull-up
+    // on T_IRQ, so skip the internal one on those pads.
+    const bool inputOnly = pins_.irq >= 34 && pins_.irq <= 39;
     gpio_config_t irq = {};
     irq.pin_bit_mask = 1ULL << pins_.irq;
     irq.mode = GPIO_MODE_INPUT;
-    irq.pull_up_en = GPIO_PULLUP_ENABLE; // external pull-up on CYD; harmless
+    irq.pull_up_en =
+        inputOnly ? GPIO_PULLUP_DISABLE : GPIO_PULLUP_ENABLE;
     irq.pull_down_en = GPIO_PULLDOWN_DISABLE;
     irq.intr_type = GPIO_INTR_DISABLE;
     err = gpio_config(&irq);
@@ -76,6 +87,10 @@ esp_err_t Touch::init(const board::TouchPins& pins) {
   gpio_set_level(static_cast<gpio_num_t>(pins_.cs), 1);
   gpio_set_level(static_cast<gpio_num_t>(pins_.spi.sck), 0);
   gpio_set_level(static_cast<gpio_num_t>(pins_.spi.mosi), 0);
+  // Prime the ADC and finish in PENIRQ-enabled mode.
+  (void)transfer(kCmdZ1);
+  (void)transfer(kCmdZ2);
+  (void)transfer(kCmdY);
   ready_ = true;
 
   ESP_LOGI(kTag,
@@ -124,9 +139,29 @@ Touch::Sample Touch::read() {
     return sample;
   }
 
-  if (pins_.irq >= 0 &&
-      gpio_get_level(static_cast<gpio_num_t>(pins_.irq)) != 0) {
-    return sample; // idle high; panel not pressed
+  const int irqLevel = pins_.irq >= 0
+      ? gpio_get_level(static_cast<gpio_num_t>(pins_.irq))
+      : -1;
+
+  // Poll pressure independently of PENIRQ.
+  const int z1 = transfer(kCmdZ1);
+  const int z2 = transfer(kCmdZ2);
+  const int pressure = z1 + 4095 - z2;
+
+  static std::int64_t lastLog = 0;
+  const std::int64_t now = esp_timer_get_time();
+  const bool logNow = now - lastLog >= kLogIntervalUs;
+
+  if (logNow) {
+    lastLog = now;
+    ESP_LOGI(kTag,
+             "IRQ=%d Z1=%d Z2=%d pressure=%d",
+             irqLevel, z1, z2, pressure);
+  }
+
+  if (pressure < kPressureThreshold ||
+      z1 == 0 || z2 == 0) {
+    return sample;
   }
 
   std::uint32_t x_sum = 0;
@@ -144,11 +179,20 @@ Touch::Sample Touch::read() {
   }
 
   if (valid == 0) {
+    if (logNow) {
+      ESP_LOGW(kTag, "Pressure detected but XY samples invalid");
+    }
     return sample;
   }
   sample.pressed = true;
   sample.rawX = static_cast<std::uint16_t>(x_sum / static_cast<unsigned>(valid));
   sample.rawY = static_cast<std::uint16_t>(y_sum / static_cast<unsigned>(valid));
+  if (logNow) {
+    ESP_LOGI(kTag, "Touch X=%u Y=%u valid=%d",
+             static_cast<unsigned>(sample.rawX),
+             static_cast<unsigned>(sample.rawY),
+             valid);
+  }
   return sample;
 }
 
