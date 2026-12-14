@@ -30,6 +30,8 @@
 #include "core/gps/gps.hpp"
 #include "core/signet/signet.hpp"
 #include "core/wardriver.hpp"
+#include "core/wifi/wifi_eapol.hpp"
 #include "core/wifi/wifi_radio.hpp"
+#include "core/wifi/wifi_reconnect.hpp"
 #include "core/wifi/wifi_subsystem.hpp"
 #include "core/wifi/wifi_types.hpp"

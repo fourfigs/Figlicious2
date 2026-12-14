@@ -105,6 +105,19 @@ and target addresses are validated before the radio is called; invalid inputs
 return `InvalidArgument` and leave the mode unchanged. `[INFERRED]` bounds:
 2.4 GHz channel 1..14 and a 4096-byte defensive frame cap.
 
+| Evidence | Offset | Where used |
+| --- | --- | --- |
+| `[EAPOL] PCAP saved: %s` | 0x3dc35 | evidence that EAPOL frames reach a capture path; no parser or hash format follows |
+
+`EapolCapture` / `parseEapolKey` / `formatPmkidLine` are `[INFERRED]`. The slice
+confirms only that EAPOL traffic is saved to a PCAP; the 802.1X layout,
+four-way classification, PMKID KDE, and hc22000 output come from IEEE
+802.11-2016 §12.7 and the public hashcat format. `IWifiStationLink` and
+`ReconnectTester` are also `[INFERRED]`: the slices contain station-scanner
+startup but no station connect, disconnect, or reconnect-test workflow. No
+EAPOL key material is logged, and the reconnect harness never copies the
+passphrase into status or log output.
+
 ## 4. BLE
 
 | Evidence | Offset | Where used |

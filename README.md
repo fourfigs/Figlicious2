@@ -27,6 +27,7 @@ Every hardware-facing concern is an interface that the integrator implements:
 | Interface | Responsibility |
 | --- | --- |
 | `IWifiRadio` | scan, station scan, beacon spam, deauth |
+| `IWifiStationLink` | station connect/disconnect for reconnect testing |
 | `IBleRadio` | scan, beacon, spoofer, predator, jammer |
 | `IBleCustomDb` | `/ble_custom.db` and embedded DB lookups |
 | `ICardReader` | HF/LF card inventory hook; reports `CardReaderFamily` (`PN-532`, `Chameleon Ultra`, `ST25R3916`) |
@@ -214,6 +215,50 @@ deauther modes; `BleSubsystem` models scan, tracker scan, beacon, spoofer,
 predator, and jammer modes. Both use explicit `Idle`/`Fault` transitions, reject
 config changes while another mode is active, and expose `recover()` for a radio
 fault. Offensive modes require a `GuardToken` for the matching capability.
+
+EAPOL capture is a separate passive path, because the core does not decode
+802.11 frames anywhere else:
+
+```cpp
+EapolCapture capture(&log);
+capture.setPmkidSink([](const EapolHandshakeRecord& record) {
+  // record.pmkid, record.bssid, record.station
+});
+capture.setHandshakeSink([](const EapolHandshakeRecord& record) {
+  // M1..M4 slots; record.hasPair() is the minimum 4-way material
+});
+
+wifi.setFrameSink([&capture](const WifiFrame& frame) {
+  (void)capture.onFrame(frame);  // NotFound for ordinary data traffic
+});
+```
+
+`EapolCapture` walks the data-frame header, locates the LLC/SNAP `0x888E`
+payload, validates the RSN EAPOL-Key layout, classifies M1-M4, extracts the
+PMKID key-data element, and retains the raw EAPOL frames per peer.
+`formatPmkidLine` emits an hc22000 PMKID line; the SSID is caller-supplied
+because EAPOL does not carry it. Nothing here transmits or deauthenticates, and
+non-EAPOL frames are counted separately from malformed EAPOL.
+
+Reconnection testing uses a separate station-link contract:
+
+```cpp
+ReconnectTestConfig cfg;
+cfg.request.ssid = "MyNet";
+cfg.cycles = 3;                    // connect -> hold -> forced drop
+cfg.retryDelay = Milliseconds{2000};
+cfg.holdTime = Milliseconds{5000};
+
+ReconnectTester tester(&stationLink, &clock, &log);
+tester.start(cfg);
+// call tester.tick() from the owner loop; backend events are accepted too
+```
+
+The harness retries within a cycle up to `maxAttemptsPerCycle`, times out a
+stalled connect, and reports attempts, successes, failures, timeouts,
+disconnects, completed/failed cycles, and connected time. The passphrase stays
+in the connect request and is never copied into status or logs. Both modules
+are `[INFERRED]`; the slices evidence neither workflow.
 
 Inputs are validated before a radio call or sink: channel lists, dwell/interval
 values, SSID/name lengths, addresses, frame/advertisement buffer caps, and empty
