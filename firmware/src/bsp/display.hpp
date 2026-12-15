@@ -39,6 +39,8 @@ class Display {
   esp_err_t fillScreen(std::uint16_t color);
   esp_err_t fillRect(int x, int y, int w, int h, std::uint16_t color);
   esp_err_t drawRect(int x, int y, int w, int h, std::uint16_t color);
+  esp_err_t drawBitmap(int x, int y, int w, int h,
+                       const std::uint16_t* pixels, int scale = 1);
   esp_err_t drawText(int x, int y, const char* text, std::uint16_t fg,
                      std::uint16_t bg, std::uint8_t scale = 2);
 

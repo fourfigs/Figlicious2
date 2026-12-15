@@ -1,5 +1,6 @@
 #include "bsp/display.hpp"
 
+#include <algorithm>
 #include <cstring>
 
 #include "driver/gpio.h"
@@ -388,6 +389,35 @@ esp_err_t Display::drawRect(int x, int y, int w, int h, std::uint16_t color) {
   err = fillRect(x, y, 1, h, color);
   if (err != ESP_OK) return err;
   return fillRect(x + w - 1, y, 1, h, color);
+}
+
+esp_err_t Display::drawBitmap(int x, int y, int w, int h,
+                              const std::uint16_t* pixels, int scale) {
+  if (io_ == nullptr || lineBuffer_ == nullptr) return ESP_ERR_INVALID_STATE;
+  if (pixels == nullptr || x < 0 || y < 0 || w <= 0 || h <= 0 || scale <= 0 ||
+      x >= width_ || y >= height_ || w > (width_ - x) / scale ||
+      h > (height_ - y) / scale) return ESP_ERR_INVALID_ARG;
+
+  const int scaledWidth = w * scale;
+  const int scaledHeight = h * scale;
+  const std::size_t rowsPerChunk = lineBufferPixels_ / scaledWidth;
+  if (rowsPerChunk == 0) return ESP_ERR_INVALID_SIZE;
+  esp_err_t err = setWindow(x, y, x + scaledWidth - 1, y + scaledHeight - 1);
+  if (err != ESP_OK) return err;
+  for (int row = 0; row < scaledHeight;) {
+    const int rows = static_cast<int>(std::min<std::size_t>(
+        rowsPerChunk, static_cast<std::size_t>(scaledHeight - row)));
+    for (int dy = 0; dy < rows; ++dy) {
+      for (int col = 0; col < scaledWidth; ++col) {
+        lineBuffer_[dy * scaledWidth + col] =
+            swap565(pixels[((row + dy) / scale) * w + col / scale]);
+      }
+    }
+    err = writePixels(lineBuffer_, static_cast<std::size_t>(rows) * scaledWidth);
+    if (err != ESP_OK) return err;
+    row += rows;
+  }
+  return ESP_OK;
 }
 
 esp_err_t Display::drawText(int x, int y, const char* text, std::uint16_t fg,

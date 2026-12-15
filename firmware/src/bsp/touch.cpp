@@ -28,6 +28,8 @@ const char* Touch::controllerName() const {
 esp_err_t Touch::init(const board::TouchPins& pins) {
   ready_ = false;
   pins_ = pins;
+  calibration_ = TouchCalibration{pins.rawMin, pins.rawMax, pins.swapXY,
+                                   pins.invertX, pins.invertY};
   if (pins_.controller != board::TouchController::Xpt2046) {
     ESP_LOGW(kTag, "touch controller %s is not driven by this BSP",
              controllerName());
@@ -201,9 +203,7 @@ bool Touch::mapToScreen(const Sample& sample, int width, int height, int* x,
   if (!sample.pressed) {
     return false;
   }
-  const TouchCalibration calibration{pins_.rawMin, pins_.rawMax, pins_.swapXY,
-                                     pins_.invertX, pins_.invertY};
-  return mapTouch(calibration, sample.rawX, sample.rawY, width, height, x, y);
+  return mapTouch(calibration_, sample.rawX, sample.rawY, width, height, x, y);
 }
 
 }  // namespace figlicious::bsp

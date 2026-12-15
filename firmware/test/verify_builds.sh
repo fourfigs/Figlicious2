@@ -15,13 +15,13 @@ fi
 profile_for() {
   case "$1" in
     cyd-2432s028r) echo "classic CYD" ;;
-    cyd-2432s028-dualusb) echo "CYD2USB" ;;
+    cyd-2432s028-dualusb|cyd-2432s028-dualusb-lab) echo "CYD2USB" ;;
     cyd-2432s028c) echo "capacitive" ;;
     *) echo "unknown environment: $1" >&2; return 1 ;;
   esac
 }
 
-for env in cyd-2432s028r cyd-2432s028-dualusb cyd-2432s028c; do
+for env in cyd-2432s028r cyd-2432s028-dualusb cyd-2432s028c cyd-2432s028-dualusb-lab; do
   echo "==> building ${env}"
   pio run -d "${firmware}" -e "${env}"
 
@@ -29,6 +29,12 @@ for env in cyd-2432s028r cyd-2432s028-dualusb cyd-2432s028c; do
   needle="$(profile_for "${env}")"
   if ! grep -aq "${needle}" "${elf}"; then
     echo "profile marker \"${needle}\" missing from ${env} image" >&2
+    exit 1
+  fi
+  nm_tool="${PLATFORMIO_CORE_DIR:-${HOME}/.platformio}/packages/toolchain-xtensa-esp-elf/bin/xtensa-esp32-elf-nm"
+  if "${nm_tool}" -C --defined-only "${elf}" | grep -Eq \
+      'Mock(Wifi|Ble|Gps)|Simulated(Wifi|Ble|Rf|Drone|Rid)'; then
+    echo "simulated observation provider linked into ${env}" >&2
     exit 1
   fi
 done

@@ -1,9 +1,11 @@
-# FIGlicious2 Headless Core
+# FIGlicious2
 
-A platform-independent, **UI-free** C++17 core for the features observed in the
+A platform-independent, **UI-free** C++17 core and an ESP-IDF CYD application for the features observed in the
 supplied HaleHound-CYD v3.9.4 radare2 slices. It contains no display, LVGL/TFT,
 touch, or physical-button code. State, counters, alerts, and logs are exposed as
 plain structs/enums and injected callback sinks.
+
+The production firmware compiles the same core into a FreeRTOS application and supplies ESP-IDF passive Wi-Fi and BLE adapters. It records actual observations, keeps bounded deduplication tables, offers an SD CSV export, persists scanner settings and XPT2046 calibration in NVS, and shows live state on the CYD display. The host runner remains simulated. [Firmware status and physical verification checklist](firmware/README.md) and the [implementation matrix](firmware/ARCHITECTURE_MATRIX.md) separate compiled functionality from features that still need hardware testing.
 
 ```
 src/core/
@@ -120,15 +122,12 @@ uuid 0000fff0-0000-1000-8000-00805f9b34fb Example Service
 and embedded DB remain [UNKNOWN]; a board-specific `IBleCustomDb` must replace
 this host harness.
 
-Hardware integration remains [UNKNOWN]: GPS pins, baud and receiver behavior;
-ESP32 Wi-Fi/BLE driver callbacks and scan scheduling; NRF24/CC1101 pin mapping,
-chip detection, RF behavior and PA safe-low wiring; `/ble_custom.db` binary
+Hardware integration remains incomplete for GPS pins, baud and receiver behavior;
+NRF24/CC1101 pin mapping, chip detection, RF behavior and PA safe-low wiring; `/ble_custom.db` binary
 schema and embedded database; card reader protocols; Signet semantics; drone
-SSID/vendor identifiers, Remote ID wire formats and NRF24 payloads. The
-simulated RF backend does not claim a chip is present. Replace mock boundaries
-with board-specific drivers and verify on target hardware. Feed Wi-Fi APs to
-`WifiSubsystem::onAp`, Wi-Fi frames through its frame callback, BLE devices
-through its device callback, and GPS fixes to `WardriverEngine`; the runner's
+SSID/vendor identifiers, decoded Remote ID wire formats and NRF24 payloads. The
+simulated RF backend does not claim a chip is present. The firmware feeds Wi-Fi APs to
+`WifiSubsystem::onAp` and BLE devices to `BleSubsystem::onDevice` via the wardriver; the runner's
 subsystem sinks route observations to the engine and drone detector. Do not
 also configure engine-to-subsystem forwarding for these same observations.
 The linked
@@ -343,13 +342,12 @@ signet.stop();            // -> Idle
 `passiveOnly = false`, `requiresGuard = true`, and present a
 `OffensiveCapability::SignetWorkflow` token.
 
-## Firmware bring-up
+## Production firmware
 
-`firmware/` is a separate PlatformIO ESP-IDF application that drives the
-ESP32-2432S028 CYD family (ILI9341/ST7789 display, XPT2046 touch, microSD, RGB
-LED, LDR). It is a BSP smoke test and is not part of the headless core or its
-host build. See [firmware/README.md](firmware/README.md) for the pin map,
-variant environments, and the on-device checklist.
+`firmware/` is a PlatformIO ESP-IDF application that runs the headless core on
+the ESP32-2432S028 CYD family. It keeps the old BSP smoke dashboard as a BOOT
+button diagnostics mode. See [firmware/README.md](firmware/README.md) for the
+supported paths, pin map, build environments, and physical checklist.
 
 ## Build
 

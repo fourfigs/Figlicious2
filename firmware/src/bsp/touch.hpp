@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "board/board_profile.hpp"
+#include "bsp/touch_map.hpp"
 #include "esp_err.h"
 
 namespace figlicious::bsp {
@@ -27,12 +28,15 @@ class Touch {
   const char* controllerName() const;
   bool mapToScreen(const Sample& sample, int width, int height, int* x,
                    int* y) const;
+  void setCalibration(const TouchCalibration& calibration) { calibration_ = calibration; }
+  TouchCalibration calibration() const { return calibration_; }
 
  private:
   std::uint16_t transfer(std::uint8_t command);
 
   board::TouchPins pins_{};
   bool ready_{false};
+  TouchCalibration calibration_{};
 };
 
 }  // namespace figlicious::bsp

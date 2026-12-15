@@ -1,21 +1,30 @@
 idf_component_register(
   SRCS
     "main.cpp"
+    "diagnostics.cpp"
+    "app/radios.cpp"
     "bsp/backlight.cpp"
     "bsp/display.cpp"
     "bsp/ldr.cpp"
     "bsp/rgb_led.cpp"
     "bsp/sd_card.cpp"
     "bsp/touch.cpp"
+    "ui/app_screen.cpp"
     "ui/smoke_screen.cpp"
-  INCLUDE_DIRS "."
+  INCLUDE_DIRS "." "../../src"
   REQUIRES
     driver
+    bt
+    esp_event
+    esp_netif
+    esp_timer
+    esp_wifi
     esp_adc
     esp_lcd
     esp_rom
     fatfs
     freertos
+    nvs_flash
     sdmmc
     vfs
 )

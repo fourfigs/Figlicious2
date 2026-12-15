@@ -1,145 +1,87 @@
-# FIGlicious2 CYD bring-up firmware
+# Figlicious2 CYD firmware
 
-A standalone **PlatformIO + ESP-IDF** application that exercises the
-ESP32-2432S028 "Cheap Yellow Display" hardware. It is a board-support smoke
-test, not the application UI, and it does not link against the headless core.
+The ESP-IDF application compiles the platform-independent `src/core` headers into its production path. `app_main` initializes the selected board, NVS, display, XPT2046 touch where supported, SD, then starts a FreeRTOS core task. The core task uses native ESP-IDF Wi-Fi and BLE radio adapters. Controller callbacks only copy bounded observations into a 64-entry queue. The core task validates, deduplicates, and records them through `WifiSubsystem`, `BleSubsystem`, `WardriverEngine`, and the conservative BLE Remote ID signal detector. The UI polls a mutex-protected snapshot. Its render loop remains separate from radio scans and SD writes.
 
-```
-firmware/
-  platformio.ini          envs for the three CYD variants
-  sdkconfig.defaults      UART console, 4 MB flash, FATFS LFN
-  src/
-    main.cpp              boot order + polling loop
-    board/board_profile.hpp   pin maps and variant constants
-    bsp/display.*         ILI9341 / ST7789 over esp_lcd + SPI2
-    bsp/backlight.*       LEDC PWM on the BL pin
-    bsp/rgb_led.*         active-low RGB LED via LEDC
-    bsp/touch.*           bit-banged XPT2046
-    bsp/sd_card.*         microSD over SPI3, mount + write/read-back
-    bsp/ldr.*             ADC1 oneshot light sensor
-    ui/font8x8.hpp        public-domain 8x8 font
-    ui/smoke_screen.*     on-screen dashboard
-```
+See [ARCHITECTURE_MATRIX.md](ARCHITECTURE_MATRIX.md) for the before/after service audit.
 
-## Supported variants
+## Production feature status
 
-| Env | Board | Panel | Touch | Backlight |
-| --- | --- | --- | --- | --- |
-| `cyd-2432s028r` | classic single micro-USB | ILI9341 | XPT2046 | GPIO21 |
-| `cyd-2432s028-dualusb` (default) | micro-USB + USB-C "CYD2USB" | ST7789, inverted | XPT2046 | GPIO21 |
-| `cyd-2432s028c` | USB-C capacitive | ST7789, inverted | CST820 (not driven) | GPIO27 |
+| Feature | Production path | Verification |
+| --- | --- | --- |
+| 2.4 GHz Wi-Fi AP discovery | ESP-IDF passive scan by default; optional active scan, actual BSSID/SSID/channel/RSSI, bounded core dedup | Physical active scan pending |
+| BLE device discovery | ESP-IDF passive GAP scan by default; optional active scan, actual address/advertisement/RSSI, bounded core dedup | Physical active scan pending |
+| BLE Remote ID signal | Observed service-data UUID `0xFFFA` only; no aircraft identity or location decoded | Build only; protocol and physical validation pending |
+| GNSS/location | No receiver or reserved UART pins in supplied board profiles; records carry `no_fix` | Unavailable |
+| SD export | On-demand CSV of observed Wi-Fi and BLE records; no timestamp or coordinates are invented | Build only; card test pending |
+| SD logging | Core log messages appended with monotonic milliseconds when SD mounted | Build only; card test pending |
+| Config | Wi-Fi/BLE enable toggles persisted in NVS | Build only; power-cycle test pending |
+| Touch calibration | Two targets on first boot and Settings; bounds saved in NVS | Build only; physical alignment test pending |
+| Diagnostics | Hold BOOT during reset to run the original BSP smoke dashboard | Existing code; physical test pending |
+| PCAP, WiGLE export, decoded Remote ID, Wi-Fi frame/probe/station capture | No native production input/export path | Incomplete |
+| Disruptive TX, impersonation, forced disconnection | Native adapters return `Unsupported`; no production UI controls | Disabled |
 
-If the panel shows mirrored/odd colors, the board is likely the other panel
-controller; try the sibling environment. Some clones mix revisions, so treat
-the profile as a starting point rather than a fuse.
+The classic ESP32 CYD radio supports 2.4 GHz Wi-Fi. These profiles do not include 5 GHz, Wi-Fi 6, NRF24, CC1101, or GNSS hardware. The `-c` board's CST820 touch is declared but the BSP has no driver, so touch navigation and calibration are unavailable on that variant. Its display and radio build still target the profile.
 
-## Pin map (all variants unless noted)
+## Board profiles
 
-| Signal | GPIO |
-| --- | --- |
-| Display SCK / MOSI / MISO | 14 / 13 / 12 |
-| Display CS / DC / RST | 15 / 2 / none (tied to EN) |
-| Display backlight | 21 (27 on `-c`) |
-| Touch CLK / MOSI / MISO / CS / IRQ | 25 / 32 / 39 / 33 / 36 |
-| microSD SCK / MOSI / MISO / CS | 18 / 23 / 19 / 5 |
-| RGB LED R / G / B (active low) | 4 / 16 / 17 |
-| LDR (ADC1 channel 6) | 34 |
-| BOOT button | 0 |
-| Speaker | 26 |
+| Environment | Display | Touch | Backlight |
+| --- | --- | --- | --- |
+| `cyd-2432s028r` | ILI9341 | XPT2046 | GPIO21 |
+| `cyd-2432s028-dualusb` (default) | ST7789, inverted | XPT2046 | GPIO21 |
+| `cyd-2432s028c` | ST7789, inverted | CST820, unsupported | GPIO27 |
 
-The display owns SPI2, the SD card owns SPI3. The CYD exposes touch on a
-third pin set, so the XPT2046 is clocked in software instead of sharing a
-controller.
+`cyd-2432s028-dualusb-noninverted` is an alternative for dual-USB panels whose
+colors appear inverted with the default profile.
 
-## Build, flash, monitor
+`cyd-2432s028-dualusb-lab` uses the same CYD2USB hardware profile with a 128-event queue and 128 unique-record window per observation type, twice the production defaults. The limits are compile-time settings (`FIGLICIOUS_EVENT_QUEUE_CAPACITY` and `FIGLICIOUS_OBSERVATION_CAPACITY`, accepted range 16–256). Queue drops are shown on screen; when a record window fills, its oldest entry is evicted. These are RAM limits, not radio capability restrictions. The lab image retains passive scanning and disabled disruptive modes.
 
-The default environment is the dual-USB-C revision.
+All existing board profile GPIO assignments are preserved. Display uses SPI2 (GPIO14/13/12, CS15, DC2), SD uses SPI3 (18/23/19, CS5), XPT2046 uses software SPI (25/32/39, CS33, IRQ36), RGB LED uses 4/16/17, LDR 34, BOOT 0, speaker 26. See `src/board/board_profile.hpp` for the exact per-profile maps.
+
+## Build and use
 
 ```sh
-pio run -d firmware                                  # build default env
-pio run -d firmware -t upload                        # flash over USB
-pio device monitor -d firmware -b 115200             # serial log
-```
-
-Other boards:
-
-```sh
-pio run -d firmware -e cyd-2432s028r -t upload
-pio run -d firmware -e cyd-2432s028c -t upload
-```
-
-The first build downloads the ESP-IDF framework and toolchain. `sdkconfig.*`
-files are generated per environment and are git-ignored.
-
-## What the smoke test covers
-
-On reset: backlight ramps to 100%, the RGB LED flashes red/green/blue, the boot
-screen appears, then the dashboard replaces it.
-
-Dashboard status rows:
-
-| Row | Pass condition |
-| --- | --- |
-| `DISPLAY` | panel initialized and the dashboard rendered |
-| `TOUCH` | XPT2046 software-SPI init succeeded |
-| `SD CARD` | card mounted and `figlicious_bringup.txt` written and read back |
-| `RGB LED` | all three LEDC channels configured |
-| `LDR` | ADC1 channel 6 configured |
-
-Live fields:
-
-- `TX` / `TY`: raw 12-bit touch values; `PRESS YES/NO` follows the IRQ line.
-- A yellow crosshair tracks touches inside the touch pad.
-- `BL`: current backlight duty in percent.
-- `LDR RAW` / `LDR MV`: raw ADC counts and an uncalibrated millivolt estimate.
-- Bottom strip: red, green, blue, white, black, yellow, cyan, magenta bars.
-
-The BOOT button (GPIO0) cycles the backlight 100 → 50 → 10 → 0 → 100%. The
-serial log mirrors every check at 115200 baud, including touch coordinates and
-the SD read-back line.
-
-Expected serial highlights:
-
-```
-I (xxx) CYD: board       : ESP32-2432S028 CYD2USB (ST7789) (esp32-2432s028-dualusb)
-I (xxx) CYD-DISP: display ready: ST7789 320x240 rotation=1
-I (xxx) CYD-SD: SD mounted at /sdcard: ...
-I (xxx) CYD-SD: wrote and read back: FIGLICIOUS2 CYD BRINGUP ...
-I (xxx) CYD: smoke dashboard ready: display=1 touch=1 sd=1 led=1 ldr=1
-```
-
-## Tests
-
-The pure BSP logic runs on the host, no board required:
-
-```sh
+pio run -d firmware -e cyd-2432s028-dualusb
+pio run -d firmware -e cyd-2432s028r
+pio run -d firmware -e cyd-2432s028c
+pio run -d firmware -e cyd-2432s028-dualusb-lab
 ./firmware/test/run_host_tests.sh
 ```
 
-It covers board-profile validation (duplicate and input-only pins), RGB565
-byte order, touch calibration/clamping, and the embedded font.
+The custom `partitions.csv` reserves a 3 MiB factory application in the 4 MiB flash. This is a single-image layout with no OTA slot. No build command flashes a device.
 
-To build every variant and prove the selected profile landed in each image:
+On first boot, tap the two displayed calibration targets on XPT2046 boards. Calibration detects reversed touch axes; upgrading from the older calibration format requests two new taps. The Settings page can repeat calibration, toggle either passive scanner, and request CSV export. Insert a FAT-formatted SD card before reset. The CSV is `/sdcard/figlicious_observations.csv`; it is overwritten on each export. The log is `/sdcard/figlicious.log`. Hold BOOT during reset to enter the original diagnostics screen.
 
-```sh
-./firmware/test/verify_builds.sh
-```
+The main interface adjusts its layout and touch targets to the display dimensions
+(minimum 240x240), including both 320x240 and 240x320 orientations. The Good
+Karma page is an informational placeholder; opening it does not change the
+background scanners. The separate BOOT diagnostics dashboard retains its
+original fixed layout.
 
-The on-device checklist above still needs the actual panel, touch digitizer,
-card, and light sensor.
+The Tracker tab shows the last observed Wi-Fi and BLE RSSI values. Longer lines
+represent stronger signals; their fixed angles are illustrative and do not
+indicate direction or location. Values can be stale when scanning stops.
 
-## Known limits
+The Wi-Fi page lists observed AP SSIDs and BSSIDs, two at a time; use the arrow
+buttons to scroll. Tap a row to toggle its visibility in Tracker: `[X]` marks an
+excluded AP, which remains in the list and exports. This filter lasts until
+reboot; station-client capture is not supported.
 
-- XPT2046 raw bounds (`rawMin`/`rawMax`, axis swap, inversion) are per-panel
-  guesses in `board_profile.hpp`. The raw `TX`/`TY` values are authoritative;
-  tune the mapping if the crosshair is clipped or mirrored.
-- `CST820` capacitive touch is declared but returns `ESP_ERR_NOT_SUPPORTED`, so
-  the `TOUCH` row shows `FAIL` on the `-c` variant.
-- The SD test runs at boot. Insert a FAT-formatted card before reset; there is
-  no hot-plug remount.
-- Backlight polarity is active-high by default. If the firmware runs but the
-  panel stays dark, build with `-DFIGLICIOUS_BACKLIGHT_ACTIVE_LOW=1`.
-- Panel init sequences are in-tree, not from a managed component; they follow
-  the common ILI9341/ST7789 register sets and may need tweaks for rare clones.
-- Nothing in `src/core/` or the host CMake build is used or modified by this
-  application.
+Scanning is passive by default. Settings > SCAN TX enables active Wi-Fi and BLE
+discovery, which transmits requests. The setting resets to passive on reboot.
+
+The UI uses the Fig & Cream palette, with a banner header and a one-second logo
+splash at startup. Colors are approximated by the panels' RGB565 format.
+The embedded artwork is generated from the images in `../assets/`; on macOS,
+regenerate it with `node firmware/tools/generate_brand_assets.js` from the
+repository root.
+
+## Physical verification checklist
+
+1. Confirm the selected panel and touch controller match the actual board; check orientation and calibration after a power cycle.
+2. Verify passive Wi-Fi observations against a known AP and confirm BLE addresses/RSSI against a nearby known device.
+3. Check simultaneous Wi-Fi/BLE scanning, queue drops, heap, and stack readouts over a sustained run.
+4. Insert SD, export, inspect records for actual addresses and `no_fix`, then repeat with SD absent.
+5. Turn Wi-Fi and BLE off and on in Settings, power-cycle, and check NVS persistence and task recovery.
+6. Hold BOOT at reset and exercise the diagnostic display/touch/SD/LDR/LED paths.
+
+Compilation and host tests do not establish physical verification. No board was flashed during this integration.

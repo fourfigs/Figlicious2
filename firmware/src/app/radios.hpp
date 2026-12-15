@@ -1,0 +1,90 @@
+#pragma once
+
+#include <cstdint>
+#include <atomic>
+#include <functional>
+
+#include "core/ble/ble_radio.hpp"
+#include "core/wifi/wifi_radio.hpp"
+#include "esp_gap_ble_api.h"
+#include "esp_netif.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+
+namespace figlicious::app {
+
+// Fixed-size records cross the controller callback boundary. No core objects,
+// allocation, filesystem I/O or display work runs in a radio callback.
+struct RadioEvent {
+  enum class Kind : std::uint8_t { WifiAp, BleAdvertisement } kind{};
+  std::uint8_t address[6]{};
+  std::int8_t rssi{0};
+  std::uint8_t channel{0};
+  std::uint8_t auth{0};
+  std::uint8_t addressType{0};
+  std::uint8_t length{0};
+  std::uint8_t data[64]{};
+};
+
+class WifiRadio final : public core::IWifiRadio {
+ public:
+  explicit WifiRadio(QueueHandle_t queue) : queue_(queue) {}
+  core::Status init(const core::RadioInitPolicy&) override;
+  core::Status start() override;
+  core::Status stop() override;
+  core::Status setChannel(std::uint8_t) override;
+  core::Status startScan(const core::WifiScanRequest&) override;
+  core::Status stopScan() override;
+  core::Status startStationScan(const core::WifiStationScanConfig&) override;
+  core::Status stopStationScan() override;
+  core::Status startBeaconSpam(const core::BeaconSpamConfig&) override;
+  core::Status stopBeaconSpam() override;
+  core::Status startDeauth(const core::WifiDeauthConfig&) override;
+  core::Status stopDeauth() override;
+  core::WifiRadioStatus status() const override;
+  // Called only from the application worker. Scan results are copied to queue.
+  core::Status poll();
+  bool scanning() const { return scanning_; }
+  std::uint32_t drops() const { return drops_; }
+ private:
+  QueueHandle_t queue_{};
+  esp_netif_t* netif_{nullptr};
+  bool initialized_{false};
+  bool started_{false};
+  bool scanning_{false};
+  bool activeScan_{false};
+  std::uint32_t drops_{0};
+};
+
+class BleRadio final : public core::IBleRadio {
+ public:
+  explicit BleRadio(QueueHandle_t queue) : queue_(queue) {}
+  core::Status init(const core::RadioInitPolicy&) override;
+  core::Status start() override;
+  core::Status stop() override;
+  core::Status startScan(const core::BleScanRequest&) override;
+  core::Status stopScan() override;
+  core::Status startBeacon(const core::BleBeaconConfig&) override;
+  core::Status stopBeacon() override;
+  core::Status startSpoofer(const core::BleSpooferConfig&) override;
+  core::Status stopSpoofer() override;
+  core::Status startPredator(const core::BlePredatorConfig&) override;
+  core::Status stopPredator() override;
+  core::Status startJammer(const core::BleJammerConfig&) override;
+  core::Status stopJammer() override;
+  core::BleRadioStatus status() const override;
+  bool scanning() const { return scanning_; }
+  std::uint32_t drops() const { return drops_.load(std::memory_order_relaxed); }
+ private:
+  static void gapCallback(esp_gap_ble_cb_event_t event,
+                          esp_ble_gap_cb_param_t* param);
+  void onGap(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t* param);
+  QueueHandle_t queue_{};
+  bool initialized_{false};
+  bool started_{false};
+  std::atomic<bool> scanning_{false};
+  std::atomic<std::uint32_t> drops_{0};
+  static BleRadio* instance_;
+};
+
+}  // namespace figlicious::app

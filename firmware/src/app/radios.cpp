@@ -1,0 +1,239 @@
+#include "app/radios.hpp"
+
+#include <algorithm>
+#include <cstring>
+
+#include "esp_bt.h"
+#include "esp_bt_main.h"
+#include "esp_err.h"
+#include "esp_event.h"
+#include "esp_log.h"
+#include "esp_netif.h"
+#include "esp_system.h"
+#include "esp_wifi.h"
+#include "esp_wifi_default.h"
+
+namespace figlicious::app {
+namespace {
+core::Status failure(esp_err_t error) {
+  return core::Status::fail(core::ErrorCode::RadioFailure, esp_err_to_name(error));
+}
+core::Status disabled() {
+  return core::Status::fail(core::ErrorCode::Unsupported,
+                            "transmission and disruptive modes disabled");
+}
+}  // namespace
+
+core::Status WifiRadio::init(const core::RadioInitPolicy&) {
+  if (initialized_) return core::Status::ok();
+  esp_err_t err = esp_netif_init();
+  if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) return failure(err);
+  err = esp_event_loop_create_default();
+  if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) return failure(err);
+  netif_ = esp_netif_create_default_wifi_sta();
+  if (!netif_) return core::Status::fail(core::ErrorCode::AllocationFailed,
+                                        "Wi-Fi netif allocation failed");
+  wifi_init_config_t config = WIFI_INIT_CONFIG_DEFAULT();
+  err = esp_wifi_init(&config);
+  if (err != ESP_OK) {
+    esp_netif_destroy_default_wifi(netif_);
+    netif_ = nullptr;
+    return failure(err);
+  }
+  err = esp_wifi_set_storage(WIFI_STORAGE_RAM);
+  if (err == ESP_OK) err = esp_wifi_set_mode(WIFI_MODE_STA);
+  if (err != ESP_OK) {
+    esp_wifi_deinit();
+    esp_netif_destroy_default_wifi(netif_);
+    netif_ = nullptr;
+    return failure(err);
+  }
+  initialized_ = true;
+  return core::Status::ok();
+}
+core::Status WifiRadio::start() {
+  if (!initialized_) return core::Status::fail(core::ErrorCode::NotReady);
+  if (started_) return core::Status::ok();
+  const esp_err_t err = esp_wifi_start();
+  if (err != ESP_OK) return failure(err);
+  started_ = true;
+  return core::Status::ok();
+}
+core::Status WifiRadio::stop() {
+  scanning_ = false;
+  if (started_) esp_wifi_stop();
+  started_ = false;
+  if (initialized_) esp_wifi_deinit();
+  if (netif_) esp_netif_destroy_default_wifi(netif_);
+  netif_ = nullptr;
+  initialized_ = false;
+  return core::Status::ok();
+}
+core::Status WifiRadio::setChannel(std::uint8_t) { return disabled(); }
+core::Status WifiRadio::startScan(const core::WifiScanRequest& request) {
+  if (!started_) return core::Status::fail(core::ErrorCode::NotReady);
+  activeScan_ = !request.passive;
+  scanning_ = true;
+  return core::Status::ok();
+}
+core::Status WifiRadio::stopScan() { scanning_ = false; return core::Status::ok(); }
+core::Status WifiRadio::startStationScan(const core::WifiStationScanConfig&) { return disabled(); }
+core::Status WifiRadio::stopStationScan() { return core::Status::ok(); }
+core::Status WifiRadio::startBeaconSpam(const core::BeaconSpamConfig&) { return disabled(); }
+core::Status WifiRadio::stopBeaconSpam() { return core::Status::ok(); }
+core::Status WifiRadio::startDeauth(const core::WifiDeauthConfig&) { return disabled(); }
+core::Status WifiRadio::stopDeauth() { return core::Status::ok(); }
+core::WifiRadioStatus WifiRadio::status() const {
+  core::WifiRadioStatus out;
+  out.initialized = initialized_;
+  out.freeHeap = esp_get_free_heap_size();
+  return out;
+}
+core::Status WifiRadio::poll() {
+  if (!started_ || !scanning_) return core::Status::ok();
+  wifi_scan_config_t config{};
+  config.scan_type = activeScan_ ? WIFI_SCAN_TYPE_ACTIVE : WIFI_SCAN_TYPE_PASSIVE;
+  if (!activeScan_) config.scan_time.passive = 120;
+  config.show_hidden = true;
+  esp_err_t err = esp_wifi_scan_start(&config, true);
+  if (err != ESP_OK) return failure(err);
+  std::uint16_t count = 0;
+  err = esp_wifi_scan_get_ap_num(&count);
+  if (err != ESP_OK) return failure(err);
+  constexpr std::uint16_t kMaxResults = 48;
+  wifi_ap_record_t records[kMaxResults]{};
+  count = std::min(count, kMaxResults);
+  err = esp_wifi_scan_get_ap_records(&count, records);
+  if (err != ESP_OK) return failure(err);
+  for (std::uint16_t i = 0; i < count; ++i) {
+    RadioEvent event;
+    event.kind = RadioEvent::Kind::WifiAp;
+    std::memcpy(event.address, records[i].bssid, 6);
+    event.rssi = records[i].rssi;
+    event.channel = records[i].primary;
+    event.auth = static_cast<std::uint8_t>(records[i].authmode);
+    event.length = static_cast<std::uint8_t>(strnlen(
+        reinterpret_cast<const char*>(records[i].ssid), 32));
+    std::memcpy(event.data, records[i].ssid, event.length);
+    if (xQueueSend(queue_, &event, 0) != pdTRUE) ++drops_;
+  }
+  return core::Status::ok();
+}
+
+BleRadio* BleRadio::instance_ = nullptr;
+core::Status BleRadio::init(const core::RadioInitPolicy&) {
+  if (initialized_) return core::Status::ok();
+  if (instance_ && instance_ != this) return core::Status::fail(core::ErrorCode::Busy);
+  (void)esp_bt_controller_mem_release(ESP_BT_MODE_CLASSIC_BT);
+  esp_bt_controller_config_t config = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
+  esp_err_t err = esp_bt_controller_init(&config);
+  if (err != ESP_OK) return failure(err);
+  err = esp_bt_controller_enable(ESP_BT_MODE_BLE);
+  if (err != ESP_OK) { esp_bt_controller_deinit(); return failure(err); }
+  err = esp_bluedroid_init();
+  if (err == ESP_OK) err = esp_bluedroid_enable();
+  if (err != ESP_OK) {
+    esp_bluedroid_deinit();
+    esp_bt_controller_disable();
+    esp_bt_controller_deinit();
+    return failure(err);
+  }
+  instance_ = this;
+  initialized_ = true;
+  err = esp_ble_gap_register_callback(gapCallback);
+  if (err != ESP_OK) { stop(); return failure(err); }
+  return core::Status::ok();
+}
+core::Status BleRadio::start() {
+  if (!initialized_) return core::Status::fail(core::ErrorCode::NotReady);
+  started_ = true;
+  return core::Status::ok();
+}
+core::Status BleRadio::stop() {
+  scanning_ = false;
+  if (started_) esp_ble_gap_stop_scanning();
+  started_ = false;
+  instance_ = nullptr;
+  if (initialized_) {
+    esp_bluedroid_disable();
+    esp_bluedroid_deinit();
+    esp_bt_controller_disable();
+    esp_bt_controller_deinit();
+  }
+  initialized_ = false;
+  return core::Status::ok();
+}
+core::Status BleRadio::startScan(const core::BleScanRequest& request) {
+  if (!started_) return core::Status::fail(core::ErrorCode::NotReady);
+  esp_ble_scan_params_t params{};
+  params.scan_type = request.active ? BLE_SCAN_TYPE_ACTIVE : BLE_SCAN_TYPE_PASSIVE;
+  params.own_addr_type = BLE_ADDR_TYPE_PUBLIC;
+  params.scan_filter_policy = BLE_SCAN_FILTER_ALLOW_ALL;
+  params.scan_interval = 0x80;
+  params.scan_window = 0x40;
+  params.scan_duplicate = BLE_SCAN_DUPLICATE_DISABLE;
+  scanning_ = true;
+  esp_err_t err = esp_ble_gap_set_scan_params(&params);
+  if (err != ESP_OK) { scanning_ = false; return failure(err); }
+  return core::Status::ok();
+}
+core::Status BleRadio::stopScan() {
+  scanning_ = false;
+  if (started_) esp_ble_gap_stop_scanning();
+  return core::Status::ok();
+}
+core::Status BleRadio::startBeacon(const core::BleBeaconConfig&) { return disabled(); }
+core::Status BleRadio::stopBeacon() { return core::Status::ok(); }
+core::Status BleRadio::startSpoofer(const core::BleSpooferConfig&) { return disabled(); }
+core::Status BleRadio::stopSpoofer() { return core::Status::ok(); }
+core::Status BleRadio::startPredator(const core::BlePredatorConfig&) { return disabled(); }
+core::Status BleRadio::stopPredator() { return core::Status::ok(); }
+core::Status BleRadio::startJammer(const core::BleJammerConfig&) { return disabled(); }
+core::Status BleRadio::stopJammer() { return core::Status::ok(); }
+core::BleRadioStatus BleRadio::status() const {
+  core::BleRadioStatus out;
+  out.initialized = initialized_;
+  out.hostUp = started_;
+  out.freeHeap = esp_get_free_heap_size();
+  return out;
+}
+void BleRadio::gapCallback(esp_gap_ble_cb_event_t event,
+                           esp_ble_gap_cb_param_t* param) {
+  if (instance_) instance_->onGap(event, param);
+}
+void BleRadio::onGap(esp_gap_ble_cb_event_t event,
+                     esp_ble_gap_cb_param_t* param) {
+  if (event == ESP_GAP_BLE_SCAN_PARAM_SET_COMPLETE_EVT && scanning_) {
+    if (param->scan_param_cmpl.status == ESP_BT_STATUS_SUCCESS) {
+      const auto err = esp_ble_gap_start_scanning(0);
+      if (err != ESP_OK) {
+        scanning_ = false;
+        ESP_LOGE("FIG2-BLE", "Starting scan failed: %s", esp_err_to_name(err));
+      }
+    } else {
+      scanning_ = false;
+      ESP_LOGE("FIG2-BLE", "Setting scan parameters failed: %d",
+               static_cast<int>(param->scan_param_cmpl.status));
+    }
+  }
+  if (event == ESP_GAP_BLE_SCAN_START_COMPLETE_EVT &&
+      param->scan_start_cmpl.status != ESP_BT_STATUS_SUCCESS) {
+    scanning_ = false;
+    ESP_LOGE("FIG2-BLE", "Scan start failed: %d",
+             static_cast<int>(param->scan_start_cmpl.status));
+  }
+  if (event != ESP_GAP_BLE_SCAN_RESULT_EVT || !scanning_ ||
+      param->scan_rst.search_evt != ESP_GAP_SEARCH_INQ_RES_EVT) return;
+  RadioEvent out;
+  out.kind = RadioEvent::Kind::BleAdvertisement;
+  std::memcpy(out.address, param->scan_rst.bda, 6);
+  out.rssi = static_cast<std::int8_t>(param->scan_rst.rssi);
+  out.addressType = static_cast<std::uint8_t>(param->scan_rst.ble_addr_type);
+  const int length = param->scan_rst.adv_data_len + param->scan_rst.scan_rsp_len;
+  out.length = static_cast<std::uint8_t>(std::min<int>(length, sizeof(out.data)));
+  std::memcpy(out.data, param->scan_rst.ble_adv, out.length);
+  if (xQueueSend(queue_, &out, 0) != pdTRUE)
+    drops_.fetch_add(1, std::memory_order_relaxed);
+}
+
+}  // namespace figlicious::app

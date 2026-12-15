@@ -22,6 +22,10 @@
 
 namespace figlicious::board {
 
+#ifndef FIGLICIOUS_CYD_INVERT_COLORS
+#define FIGLICIOUS_CYD_INVERT_COLORS 1
+#endif
+
 inline constexpr int kNoPin = -1;
 
 enum class BoardVariant : std::uint8_t {
@@ -151,7 +155,7 @@ inline constexpr BoardProfile kEsp32_2432S028DualUsb{
         240,
         320,
         PanelController::St7789,
-        true,
+        FIGLICIOUS_CYD_INVERT_COLORS != 0,
         1,
     },
     TouchPins{
