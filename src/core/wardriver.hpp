@@ -10,7 +10,7 @@
 // Evidence:
 //   0x62128 WiGLE-shaped Wi-Fi CSV header (see export.hpp)
 //   0x620ad "%s/%s%04d%02d%02d_%02d%02d%02d.csv"
-//   0x620de "/wardriving/halehound_overflow.csv"
+//   0x620de "/wardriving/figlicious_overflow.csv"
 //   0x61fbf "[WARDRIVING] Session stopped. WiFi networks: %lu"
 //   0x621ac "[WARDRIVING] Session started: "
 //   0x62088 "[WARDRIVING] seenBSSIDs alloc failed"
@@ -642,7 +642,7 @@ class WardriverEngine final {
     // [INFERRED] No manifest format appears in the provided slices.
     manifest.notes.push_back(
         "manifest schema is inferred; no manifest format is present in the "
-        "HaleHound-CYD v3.9.4 slices");
+        "Figlicious2 v3.9.4 slices");
     return manifest;
   }
 

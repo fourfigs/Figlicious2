@@ -1,5 +1,5 @@
   11821 [CC1101] PA module disabled - standard mode
-  1184d HALEHOUND
+  1184d FIGLICIOUS
   11857 ARMED:
   1185e > WiFi
   11865 > Bluetooth
@@ -12,7 +12,7 @@
   118a8 SYSTEM:
   118b0 Heap: %d bytes
   118bf CPU: %dMHz  Flash: %dMB
-  118d7 By: JMFH (HaleHound)
+  118d7 By: JMFH (FIGlicious)
   118ec I built this.
   118fe Enter 4-digit PIN
   11910 VERIFY
@@ -62,8 +62,8 @@
   11c22 TASK_WDT
   11c2b POWER_ON
   11c34 OTHER
-  11c3a         HaleHound-CYD v3.9.4
-  11c57         HaleHound-CYD 2.8"
+  11c3a         Figlicious2 v3.9.4
+  11c57         Figlicious2 2.8"
   11c72 MAC: %02x:%02x:%02x:%02x:%02x:%02x
   11c96 [BOOT] Reset reason: %d (%s)
   11cb4 [INIT] WiFi RF-cal warm-up complete (pristine-heap)
@@ -80,9 +80,9 @@
   11e22 Flashed: %s
   11e2e NRF24 pins: CE=%d CSN=%d
   11e47 Flash the correct binary:
-  11e61 HaleHound-E32R28T.bin
+  11e61 FIGlicious-E32R28T.bin
   11e77 (if you have a QDtech E32R28T)
-  11e96 HaleHound-CYD-HAT.bin
+  11e96 Figlicious2-HAT.bin
   11eac (if you have the NM-RF-Hat)
   11ec8 Or: no NRF24 wired yet
   11edf Touch screen to continue
@@ -256,7 +256,7 @@
   12c69 File write failed!
   12c7c   AIROHA RACE INTEL REPORT
   12c97   CVE-2025-20700/20701/20702
-  12cb4   HaleHound Edition
+  12cb4   FIGlicious Edition
   12cc8 Target:  %s
   12cd5 BLE MAC: %s
   12ce2 RSSI:    %d dBm

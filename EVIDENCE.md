@@ -1,6 +1,6 @@
 # Evidence Matrix
 
-Source: the supplied HaleHound-CYD v3.9.4 radare2 slices in `slices/`.
+Source: the supplied Figlicious2 v3.9.4 radare2 slices in `slices/`.
 Offsets below are **string-table/file offsets printed by radare2**, not core
 memory addresses and not hardware addresses. They are cited only to make each
 claim traceable to a slice.
@@ -23,11 +23,11 @@ Conventions used in the headers and this file:
 | `MAC,SSID,AuthMode,FirstSeen,Channel,Frequency,RSSI,CurrentLatitude,CurrentLongitude,AltitudeMeters,AccuracyMeters,RCOIs,MfgrId,Type` | 0x62128 | `kWigleCsvHeader`, `wigleCsvRow` (exact header) |
 | `%s/%s%04d%02d%02d_%02d%02d%02d.csv` | 0x620ad | `makeWardriveCsvPath` |
 | `%s/%s%03d.csv` | 0x620d0 | `makeSequenceCsvPath` |
-| `/wardriving/halehound_overflow.csv` | 0x620de | `makeOverflowCsvPath` (stem caller-supplied) |
+| `/wardriving/figlicious_overflow.csv` | 0x620de | `makeOverflowCsvPath` (stem caller-supplied) |
 | `%s/%s_%d.pcap` | 0x3dc16 | `makePcapPath` |
 | `VALID PCAP  \|  ~%lu FRAMES`; `FORMAT: PCAP (IEEE 802.11)` | 0x5980d; 0x599b3 | `ExportFormat::PcapIeee80211`, `PcapGlobalHeader`/`PcapPacketHeader`, manifest artifact naming |
 | `INVALID PCAP MAGIC` | 0x59828 | confirms a magic check; byte value is `[INFERRED]` (libpcap `0xa1b2c3d4`) |
-| `[WARDRIVING] Session started: ` | 0x621ac | `WardriverEngine::start` log |
+| `"[WARDRIVING] Session started: "` | 0x621ac | `WardriverEngine::start` log |
 | `[WARDRIVING] Session stopped. WiFi networks: %lu` | 0x61fbf | `WardriverEngine::stop` log |
 | `[WARDRIVING] seenBSSIDs alloc failed` | 0x62088 | `InMemoryDedupIndex` capacity failure path (`DedupOverflowPolicy::Fail`) |
 | `[WARDRIVING] SD card initialized OK`; `[WARDRIVING] PA module pins restored to OUTPUT LOW` | 0x61f80; 0x62390 | storage/RF lifecycle comments and config |
@@ -72,7 +72,7 @@ exact fix.
 | `Flock You`, `SubGHz Sentinel`, `2.4GHz Watchdog`, `Full Spectrum` | 0x121c1, 0x121d9, 0x121e9, 0x121f9 | sibling menu entries beside WiFi Guardian; not merged into it |
 | `[STATION] Scanning started (MGMT+DATA)` / `stopped` | 0x63715 / 0x6373c | `WifiStationScanConfig::managementAndData` |
 | `[STATION] Initializing Station Scanner...`; `[STATION] esp_wifi_init failed (0x%x), retry %d`; `[STATION] FATAL: WiFi init failed after 3 attempts` | 0x64041; 0x6406b; 0x6409c | station lifecycle, `RadioInitPolicy::maxInitAttempts = 3` |
-| `[BEACON] Ready on channel `; `[BEACON] esp_wifi_init failed (0x%x), retry %d` | 0x63b96; 0x63b66 | beacon lifecycle and retry |
+| `"[BEACON] Ready on channel "`; `[BEACON] esp_wifi_init failed (0x%x), retry %d` | 0x63b96; 0x63b66 | beacon lifecycle and retry |
 | `[BEACON] DUAL-CORE Started - CH: %d, Core 0 TX task launched`; `[BEACON] Core 0 TX task stopped`; `[BEACON] Core 0: NUKE TX task started - MAXIMUM CHAOS` | 0x62b9d; 0x62c71; 0x62d3b | dual-core beacon/NUKE lifecycle comments |
 | `[DEAUTH] ====== scanNetworks BEGIN ======`; `[DEAUTH] WiFi.scanNetworks found %d networks`; `[DEAUTH] Scan complete: %d networks` | 0x63c06; 0x63c30; 0x63c5e | deauth target discovery evidence; core takes caller-supplied targets |
 | `Probe Sniffer`, `Auth Flood`, `Jam Detect` | 0x123e5, 0x12410, 0x12420 | adjacent Wi-Fi menu entries; behavior `[UNKNOWN]`, not modeled |
@@ -129,7 +129,7 @@ passphrase into status or log output.
 | `BLE Jammer`; `[BLEJAM] Initializing BLE Jammer...`; `[BLEJAM] NRF24 initialized - BLE Jammer ready` | 0x12357; 0x39c08; 0x39cd5 | `BleMode::Jammer`, lifecycle comments |
 | `WhisperPair`, `Airoha RACE`, `Lunatic Fringe`, `SkeletonKey`, `Packet Monitor` | 0x12386, 0x12392, 0x1239e, 0x123ad, 0x123b9 | adjacent BLE menu entries; behavior `[UNKNOWN]`, not modeled |
 | `BLE Predator`; `[PREDATOR] Initializing BLE Predator...` | 0x12379; 0x38893 | `BlePredatorConfig` |
-| `HaleHound BLE Predator - GATT DUMP` | 0x395e0 | predator GATT mode comment |
+| `FIGlicious BLE Predator - GATT DUMP` | 0x395e0 | predator GATT mode comment |
 | `/wp_loot/ble_hp_%lu.txt` | 0x39714 | `BlePredatorConfig::lootDir` |
 | `Scanning for AirTags`; `[*] Scanning for AirTags...` | 0x37573; 0x378fe | scan workflow comments |
 | `[BEACON] Started - Mode: %s (Core 0)` | 0x37441 | `BleBeaconConfig::modeName` |
@@ -144,7 +144,7 @@ passphrase into status or log output.
 | `[BLEJAM] NRF24 INIT OK - isPVariant: %d, chipConnected: %d` | 0x39c5c | RF status fields |
 | `[BLEJAM] CE=GPIO%d, CSN=GPIO%d, SPI: SCK=%d MISO=%d MOSI=%d` | 0x39c98 | `Nrf24PinConfig` (existence only) |
 | `[BLEJAM] Core 0: SPI + NRF24 initialized, CW carrier active, isPVariant=%d` | 0x368b9 | `BleJammerConfig::cwCarrier` |
-| `/ble_custom.db`; ` (+ /ble_custom.db)`; `embedded`; `NO EMBEDDED DB`; `[BLENUM] %s: %u companies, %u UUIDs%s`; `HHBN` | 0x1328f; 0x1327b; 0x13263; 0x1326c; 0x1329e; 0x132cc | `BleCustomDbInfo`, `IBleCustomDb`, `kBleDbMarker` |
+| `/ble_custom.db`; `" (+ /ble_custom.db)"`; `embedded`; `NO EMBEDDED DB`; `[BLENUM] %s: %u companies, %u UUIDs%s`; `HHBN` | 0x1328f; 0x1327b; 0x13263; 0x1326c; 0x1329e; 0x132cc | `BleCustomDbInfo`, `IBleCustomDb`, `kBleDbMarker` |
 
 `/ble_custom.db` is confirmed at 0x1328f and inside `" (+ /ble_custom.db)"`
 at 0x1327b (path substring at 0x1327d); a search for the bare path therefore

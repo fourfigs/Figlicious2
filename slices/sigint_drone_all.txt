@@ -108,7 +108,7 @@
   61fa4 [WARDRIVING] SD card ready
   61fbf [WARDRIVING] Session stopped. WiFi networks: %lu
   62088 [WARDRIVING] seenBSSIDs alloc failed
-  620de /wardriving/halehound_overflow.csv
+  620de /wardriving/figlicious_overflow.csv
   62101 [WARDRIVING] Failed to create log file
   62128 MAC,SSID,AuthMode,FirstSeen,Channel,Frequency,RSSI,CurrentLatitude,CurrentLongitude,AltitudeMeters,AccuracyMeters,RCOIs,MfgrId,Type
   621ac [WARDRIVING] Session started: 

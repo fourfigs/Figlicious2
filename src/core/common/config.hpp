@@ -12,7 +12,7 @@
 namespace figlicious::core {
 
 struct PathConfig {
-  // Evidence: "/wardriving" (0x52b82), "/wardriving/halehound_overflow.csv"
+  // Evidence: "/wardriving" (0x52b82), "/wardriving/figlicious_overflow.csv"
   // (0x620de), "/ble_custom.db" (0x1328f), "/wp_loot/ble_hp_%lu.txt" (0x39714),
   // "/race_loot" (0x12c48), "/race_loot/%s_%lu.txt" (0x12c53).
   std::string wardrivingDir{"/wardriving"};

@@ -26,9 +26,11 @@ implementation notes below identify the missing integration and verification;
 they are not estimates or claims that a feature can never be implemented.
 
 All legacy ports also share a build-context and framework gap: the original
-manifest and entry point are missing, cached SDK paths are stale, and the
-Arduino libraries and shared menu globals differ from the current ESP-IDF
-application. The reasons below identify the additional blocker for each item.
+manifest and entry point are missing, cached SDK paths are stale, and legacy
+libraries and shared menu globals differ from the current application. An
+[experimental native ESP-IDF build](../firmware/README.md#experimental-arduino-component)
+now includes Arduino, but does not integrate the legacy modules or establish
+hardware compatibility. The reasons below identify additional blockers.
 See [board profiles](../firmware/src/board/board_profile.hpp) before assigning
 external hardware pins, and do not treat core interfaces or cached artifacts
 as proof of working device support.
@@ -82,7 +84,7 @@ as proof of working device support.
 | --- | --- | --- |
 | Wardriving | Partial | Bounded observations and CSV export code exist, but no GNSS receiver is integrated and SD initialization failed in earlier testing. |
 | EAPOL Capture | Not available | Core parsing code has no production frame source or integrated capture/export workflow. |
-| Good Karma (legacy Karma) | Not available | The current screen is a placeholder; the legacy Arduino network and UI workflow is not integrated. |
+| Good Karma (legacy Karma) | Partial | A native ESP-IDF workflow captures probe requests, keeps a bounded SSID/client pool, and starts an open SoftAP cloned to a selected SSID. The legacy captive portal, credential capture, and Arduino UI are not integrated. |
 | Saved Captures | Not available | The legacy browser and file workflow are absent, and SD access has not been verified. |
 | IoT Recon | Not available | The Arduino network, storage, and UI workflow is not integrated into the current application. |
 | Loot | Not available | The legacy storage browser is absent and SD access has not been verified. |
@@ -110,8 +112,8 @@ as proof of working device support.
 
 These are integration considerations, not commitments or proof of
 compatibility. First restore and document the legacy build configuration,
-verify third-party dependencies and licenses, and choose either a supported
-Arduino compatibility approach or an ESP-IDF rewrite for each module. Preserve
+verify third-party dependencies and licenses, and evaluate the experimental
+Arduino foundation or an ESP-IDF rewrite for each module. Preserve
 the current app's bounded queues, separate UI and radio work, explicit error
 reporting, and disabled-by-default disruptive operations.
 
@@ -138,7 +140,7 @@ reporting, and disabled-by-default disruptive operations.
 | Set PIN | No current boot-lock workflow or credential design. | Define recovery, secure storage, and lockout behavior before adding a PIN screen. |
 | CC1101 Module setting | No production CC1101 hardware backend or verified module configuration. | Add the hardware backend and validated board profiles first, then expose only supported selections. |
 | Legacy safety-mode selection | Legacy state is tied to Arduino globals and EEPROM; the current app has no equivalent mode workflow. | Define and test explicit mode and persistence semantics separately; do not imply that a UI toggle enables unsupported operations. |
-| Beacon Spammer, Wi-Fi Deauther, Captive Portal, Auth Flood, Good Karma, BLE Beacon/Spoofer/Predator/Jammer, WhisperPair, Airoha RACE, Phantom Flood, AirTag Replay, MouseJack, WLAN Jammer, Proto Kill, SubGHz Replay/Brute Force/Jammer, Tesla Charge, card modification/emulation, and IoT Recon | These legacy workflows are not integrated; some are explicitly unsupported by the production adapters or lack hardware backends. | Their implementation is outside this inventory. Any future consideration requires separate authorization, safety, and legal review; do not enable them merely by connecting menu items. |
+| Beacon Spammer, Wi-Fi Deauther, Captive Portal, Auth Flood, BLE Beacon/Spoofer/Predator/Jammer, WhisperPair, Airoha RACE, Phantom Flood, AirTag Replay, MouseJack, WLAN Jammer, Proto Kill, SubGHz Replay/Brute Force/Jammer, Tesla Charge, card modification/emulation, and IoT Recon | These legacy workflows are not integrated; some are explicitly unsupported by the production adapters or lack hardware backends. | Their implementation is outside this inventory. Any future consideration requires separate authorization, safety, and legal review; do not enable them merely by connecting menu items. |
 | Saved Profile and .Sub Read | The legacy file workflow and CC1101 backend are absent; SD access is unverified. | Review file-format compatibility and storage separately from any radio operation; validate parsing and error handling before exposing files in the UI. |
 
 ## Current functionality beyond the legacy menu

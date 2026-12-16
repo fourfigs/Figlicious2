@@ -2,6 +2,7 @@ idf_component_register(
   SRCS
     "main.cpp"
     "diagnostics.cpp"
+    "app/good_karma.cpp"
     "app/radios.cpp"
     "bsp/backlight.cpp"
     "bsp/display.cpp"
@@ -28,3 +29,12 @@ idf_component_register(
     sdmmc
     vfs
 )
+
+if(FIGLICIOUS_ARDUINO_COMPAT)
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE
+    FIGLICIOUS_ARDUINO_COMPAT=1
+    FIGLICIOUS_CYD_VARIANT=2
+    FIGLICIOUS_CYD_INVERT_COLORS=0
+  )
+  target_link_libraries(${COMPONENT_LIB} PRIVATE idf::arduino_foundation)
+endif()

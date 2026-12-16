@@ -80,3 +80,6 @@ build/
 firmware/sdkconfig.cyd-*
 firmware/sdkconfig.old
 firmware/dependencies.lock
+firmware/managed_components/
+firmware/sdkconfig.arduino
+firmware/sdkconfig.arduino.old

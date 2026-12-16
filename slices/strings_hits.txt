@@ -231,7 +231,7 @@
 39292 Not connectable (beacon/spam)
 39310 Target not connectable
 39327 Rescan or use REPLAY
-395e0 HaleHound BLE Predator - GATT DUMP
+395e0 FIGlicious BLE Predator - GATT DUMP
 39714 /wp_loot/ble_hp_%lu.txt
 3972c   BLE PREDATOR - HONEYPOT LOOT
 397a2 --- GATT TABLE ---
@@ -496,7 +496,7 @@
 61fbf [WARDRIVING] Session stopped. WiFi networks: %lu
 620ad %s/%s%04d%02d%02d_%02d%02d%02d.csv
 620d0 %s/%s%03d.csv
-620de /wardriving/halehound_overflow.csv
+620de /wardriving/figlicious_overflow.csv
 62128 MAC,SSID,AuthMode,FirstSeen,Channel,Frequency,RSSI,CurrentLatitude,CurrentLongitude,AltitudeMeters,AccuracyMeters,RCOIs,MfgrId,Type
 622ac WIFI_SCAN
 62340 SCANS

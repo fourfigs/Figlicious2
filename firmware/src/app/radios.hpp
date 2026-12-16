@@ -1,13 +1,15 @@
 #pragma once
 
-#include <cstdint>
 #include <atomic>
+#include <cstdint>
 #include <functional>
+#include <string_view>
 
 #include "core/ble/ble_radio.hpp"
 #include "core/wifi/wifi_radio.hpp"
 #include "esp_gap_ble_api.h"
 #include "esp_netif.h"
+#include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 
@@ -16,7 +18,11 @@ namespace figlicious::app {
 // Fixed-size records cross the controller callback boundary. No core objects,
 // allocation, filesystem I/O or display work runs in a radio callback.
 struct RadioEvent {
-  enum class Kind : std::uint8_t { WifiAp, BleAdvertisement } kind{};
+  enum class Kind : std::uint8_t {
+    WifiAp,
+    WifiProbe,
+    BleAdvertisement
+  } kind{};
   std::uint8_t address[6]{};
   std::int8_t rssi{0};
   std::uint8_t channel{0};
@@ -45,15 +51,31 @@ class WifiRadio final : public core::IWifiRadio {
   // Called only from the application worker. Scan results are copied to queue.
   core::Status poll();
   bool scanning() const { return scanning_; }
-  std::uint32_t drops() const { return drops_; }
+  std::uint32_t drops() const { return drops_.load(std::memory_order_relaxed); }
+
+  // Good Karma support. Probe capture and the rogue AP are mutually exclusive
+  // with the discovery scanner; the application worker owns the transitions.
+  core::Status startProbeCapture();
+  core::Status stopProbeCapture();
+  core::Status startRogueAp(std::string_view ssid, std::uint8_t channel);
+  core::Status stopRogueAp();
+  bool probeCapturing() const { return capturing_; }
+  bool rogueApActive() const { return apActive_; }
+
  private:
+  static void promiscuousCallback(void* buf, wifi_promiscuous_pkt_type_t type);
+  static WifiRadio* probeInstance_;
+
   QueueHandle_t queue_{};
   esp_netif_t* netif_{nullptr};
+  esp_netif_t* apNetif_{nullptr};
   bool initialized_{false};
   bool started_{false};
   bool scanning_{false};
   bool activeScan_{false};
-  std::uint32_t drops_{0};
+  bool capturing_{false};
+  bool apActive_{false};
+  std::atomic<std::uint32_t> drops_{0};
 };
 
 class BleRadio final : public core::IBleRadio {

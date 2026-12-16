@@ -17,8 +17,9 @@ See [ARCHITECTURE_MATRIX.md](ARCHITECTURE_MATRIX.md) for the before/after servic
 | Config | Wi-Fi/BLE enable toggles persisted in NVS | Build only; power-cycle test pending |
 | Touch calibration | Two targets on first boot and Settings; bounds saved in NVS | Build only; physical alignment test pending |
 | Diagnostics | Hold BOOT during reset to run the original BSP smoke dashboard | Existing code; physical test pending |
-| PCAP, WiGLE export, decoded Remote ID, Wi-Fi frame/probe/station capture | No native production input/export path | Incomplete |
-| Disruptive TX, impersonation, forced disconnection | Native adapters return `Unsupported`; no production UI controls | Disabled |
+| Good Karma | Promiscuous probe-request capture with a bounded SSID/client pool, channel hopping, and an open SoftAP cloned to a selected probed SSID; no captive portal or credential capture | Build and host tests only; physical validation pending |
+| PCAP, WiGLE export, decoded Remote ID, Wi-Fi frame/station capture | No native production input/export path | Incomplete |
+| Beacon spam, deauthentication, other disruptive TX or impersonation | Native adapters return `Unsupported`; no production UI controls | Disabled |
 
 The classic ESP32 CYD radio supports 2.4 GHz Wi-Fi. These profiles do not include 5 GHz, Wi-Fi 6, NRF24, CC1101, or GNSS hardware. The `-c` board's CST820 touch is declared but the BSP has no driver, so touch navigation and calibration are unavailable on that variant. Its display and radio build still target the profile.
 
@@ -33,7 +34,7 @@ The classic ESP32 CYD radio supports 2.4 GHz Wi-Fi. These profiles do not includ
 `cyd-2432s028-dualusb-noninverted` is an alternative for dual-USB panels whose
 colors appear inverted with the default profile.
 
-`cyd-2432s028-dualusb-lab` uses the same CYD2USB hardware profile with a 128-event queue and 128 unique-record window per observation type, twice the production defaults. The limits are compile-time settings (`FIGLICIOUS_EVENT_QUEUE_CAPACITY` and `FIGLICIOUS_OBSERVATION_CAPACITY`, accepted range 16–256). Queue drops are shown on screen; when a record window fills, its oldest entry is evicted. These are RAM limits, not radio capability restrictions. The lab image retains passive scanning and disabled disruptive modes.
+`cyd-2432s028-dualusb-lab` uses the same CYD2USB hardware profile with a 128-event queue and 128 unique-record window per observation type, twice the production defaults. The limits are compile-time settings (`FIGLICIOUS_EVENT_QUEUE_CAPACITY` and `FIGLICIOUS_OBSERVATION_CAPACITY`, accepted range 16–256). Queue drops are shown on screen; when a record window fills, its oldest entry is evicted. These are RAM limits, not radio capability restrictions. The lab image retains passive scanning and the same Good Karma workflow; other disruptive modes remain disabled.
 
 All existing board profile GPIO assignments are preserved. Display uses SPI2 (GPIO14/13/12, CS15, DC2), SD uses SPI3 (18/23/19, CS5), XPT2046 uses software SPI (25/32/39, CS33, IRQ36), RGB LED uses 4/16/17, LDR 34, BOOT 0, speaker 26. See `src/board/board_profile.hpp` for the exact per-profile maps.
 
@@ -49,31 +50,102 @@ pio run -d firmware -e cyd-2432s028-dualusb-lab
 
 The custom `partitions.csv` reserves a 3 MiB factory application in the 4 MiB flash. This is a single-image layout with no OTA slot. No build command flashes a device.
 
-On first boot, tap the two displayed calibration targets on XPT2046 boards. Calibration detects reversed touch axes; upgrading from the older calibration format requests two new taps. The Settings page can repeat calibration, toggle either passive scanner, and request CSV export. Insert a FAT-formatted SD card before reset. The CSV is `/sdcard/figlicious_observations.csv`; it is overwritten on each export. The log is `/sdcard/figlicious.log`. Hold BOOT during reset to enter the original diagnostics screen.
+### Experimental Arduino component
 
-The main interface adjusts its layout and touch targets to the display dimensions
-(minimum 240x240), including both 320x240 and 240x320 orientations. The Good
-Karma page is an informational placeholder; opening it does not change the
-background scanners. The separate BOOT diagnostics dashboard retains its
+The optional native ESP-IDF build adds Arduino-ESP32 3.3.7 while retaining the
+existing ESP-IDF application entry point. Use a fully installed ESP-IDF 5.5.3
+environment and run from this directory:
+
+```sh
+idf.py -B build-arduino -D IDF_TARGET=esp32 \
+  -D FIGLICIOUS_ARDUINO_COMPAT=ON \
+  -D SDKCONFIG=sdkconfig.arduino \
+  -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.arduino.defaults' build
+```
+
+The first build downloads managed components. This opt-in build uses the
+dual-USB, non-inverted display profile and the existing 3 MiB partition
+layout. Its configuration and output are separate from the PlatformIO builds.
+Arduino initialization preserves Bluetooth controller memory for the
+application's ESP-IDF BLE adapter. This is a compatibility foundation only:
+legacy modules and libraries are not automatically integrated, and
+Arduino/ESP-IDF resource sharing still requires per-feature review. The build
+has not been flashed or verified on hardware.
+
+On first boot, tap the two displayed calibration targets on XPT2046 boards. Calibration detects reversed touch axes and is stored per portrait rotation; upgrading from the older calibration format requests two new taps. The touch UI is designed for the rotated 240x320 portrait panel (rotation 0). Insert a FAT-formatted SD card before reset. CSV export writes `/sdcard/figlicious_observations.csv` and overwrites it on each export; logs append to `/sdcard/figlicious.log`. Hold BOOT during reset to enter the original diagnostics screen.
+
+The main interface follows the Figlicious2 design system: the original banner in
+the header, a compact status strip (`WIFI`/`BLE` counts and `GPS N/A`), a
+scrollable content area with drag-to-scroll, and a persistent 44 px bottom
+navigation bar with five destinations: `Overview`, `Map`, `Devices`, `Logs`,
+and `Settings`. The active tab uses an amber icon, cream label, and amber
+underline; there is no hamburger menu. Actions fire on touch release when the
+gesture was not a drag. The layout still scales for larger displays and other
+orientations, while the CYD profile targets the 240x320 portrait screen.
+
+The five pages show:
+
+- **Overview** — live Wi-Fi/BLE totals, session uptime/heap/stack/drops, radio
+  state, quick `WI-FI`, `BLE`, and `PASSIVE`/`ACTIVE` mode buttons, latest
+  discovery, and hardware availability (`SD`, `GNSS N/A`, `BATTERY MONITOR N/A`).
+- **Map** — an explicitly labelled illustrative `DEMO` map with `ALL`, `WIFI`,
+  `BLE`, and `OPEN` marker filters, plus `NOT DETECTED` GNSS, `UNAVAILABLE`
+  route, and `NOT IMPLEMENTED` offline-map notes. It is not live position data.
+- **Devices** — one combined single-line Wi-Fi/BLE discovery list with `ALL`,
+  `WIFI`, and `BLE` filter chips and `<`/`>` paging. Long Wi-Fi lists remain
+  available as paged single-line AP entries. Tap a Wi-Fi row to toggle its
+  Overview latest-signal visibility marker (`X` = excluded); BLE rows are not
+  toggled. The marker stays in the list and exports, and the filter lasts until
+  reboot; station-client capture is not supported.
+- **Logs** — session/storage summary and the on-demand `EXPORT WiGLE CSV`
+  control. Export is disabled with `SD UNAVAILABLE - EXPORT OFF` when no card is
+  mounted.
+- **Settings** — a fixed `GOOD KARMA >` entry followed by 13 independently
+  collapsible categories, all collapsed by default with a one-line summary.
+  `API integrations` nests the `WiGLE`, `WDGWars`, and `Wardrift` accordions.
+  Interactive controls are limited to what the firmware supports: Wi-Fi/BLE
+  scanner toggles, passive/active scan mode, Light/Dark theme, SD export when
+  ready, touch calibration, and a confirmed restart dialog. Unsupported or
+  unavailable features (GNSS, 5 GHz, OLED, buzzer, battery, uploads, config
+  server, offline maps, etc.) are shown as `N/A`/`NOT SUPPORTED`/`DISABLED` and
+  have no fake interactive controls.
+
+Good Karma is reached from Settings. It listens for probe requests while hopping
+channels, lists probed SSIDs two at a time with `<`/`>` paging, and `GO`/`STOP`
+starts or stops an open rogue AP cloned to the selected probed SSID. Leaving the
+subpage stops the rogue AP and restores the background Wi-Fi scanner when Wi-Fi
+is enabled. Good Karma does not run a captive portal, collect credentials, or
+deauthenticate clients. The fixed footer remains visible on the subpage with
+Settings highlighted, and the separate BOOT diagnostics dashboard retains its
 original fixed layout.
 
-The Tracker tab shows the last observed Wi-Fi and BLE RSSI values. Longer lines
-represent stronger signals; their fixed angles are illustrative and do not
-indicate direction or location. Values can be stale when scanning stops.
+Scanning is passive by default. `Settings > Survey & scan > Scan mode` (or the
+Overview `PASSIVE` button) enables active Wi-Fi and BLE discovery, which
+transmits requests; it resets to passive on reboot. Wi-Fi/BLE enable toggles are
+persisted in NVS.
 
-The Wi-Fi page lists observed AP SSIDs and BSSIDs, two at a time; use the arrow
-buttons to scroll. Tap a row to toggle its visibility in Tracker: `[X]` marks an
-excluded AP, which remains in the list and exports. This filter lasts until
-reboot; station-client capture is not supported.
+The embedded UI uses the Fig & Cream palette by default and a Dark Fig palette
+when `Settings > Display > Theme` is toggled. The theme choice is persisted in
+NVS and survives a power cycle. Colors are approximated by the panels' RGB565
+format. A one-second logo splash is shown at startup. Embedded artwork is
+generated from `../assets/FigliciousBANNER.svg`,
+`../assets/FigliciousBANNER_Dark.svg`, and `../assets/FigliciousLOGO.svg`; on
+macOS, regenerate `src/ui/brand_assets.hpp` from the repository root with
+`node firmware/tools/generate_brand_assets.js` (uses `sips` to rasterize the
+SVGs and composite light/dark backgrounds). The SVG artwork is authoritative.
 
-Scanning is passive by default. Settings > SCAN TX enables active Wi-Fi and BLE
-discovery, which transmits requests. The setting resets to passive on reboot.
+## Static WebUI handoff
 
-The UI uses the Fig & Cream palette, with a banner header and a one-second logo
-splash at startup. Colors are approximated by the panels' RGB565 format.
-The embedded artwork is generated from the images in `../assets/`; on macOS,
-regenerate it with `node firmware/tools/generate_brand_assets.js` from the
-repository root.
+The `web/` directory contains a standalone, local-first WebUI SPA
+(`index.html`, `styles.css`, `app.js`, and local SVG assets) that implements the
+same five-tab design, responsive layout, 13 settings categories with nested API
+integrations, unsaved-change handling, validation, secret masking, and
+device/map/logs views. It is a static handoff surface: it does not connect to
+live firmware telemetry or API endpoints, uses an explicitly labelled `DEMO`
+dataset, and masks/unavailable-labels unsupported hardware controls. The
+firmware does not currently serve these files over HTTP. To inspect it locally
+from the repository root, run `python3 -m http.server 8765 --directory web` and
+open `http://127.0.0.1:8765/`.
 
 ## Physical verification checklist
 
@@ -82,6 +154,8 @@ repository root.
 3. Check simultaneous Wi-Fi/BLE scanning, queue drops, heap, and stack readouts over a sustained run.
 4. Insert SD, export, inspect records for actual addresses and `no_fix`, then repeat with SD absent.
 5. Turn Wi-Fi and BLE off and on in Settings, power-cycle, and check NVS persistence and task recovery.
-6. Hold BOOT at reset and exercise the diagnostic display/touch/SD/LDR/LED paths.
+6. Toggle Light/Dark theme, power-cycle, and confirm the palette, banner, and persisted preference; check drag-scroll, footer navigation, Settings accordions/nested APIs, and the restart confirm/cancel dialog on touch.
+7. Verify Good Karma in a controlled environment: probe capture, two-row SSID paging, `GO`/`STOP`, leaving the subpage stops the rogue AP and restores scanning, and no captive portal/credential flow exists.
+8. Hold BOOT at reset and exercise the diagnostic display/touch/SD/LDR/LED paths.
 
 Compilation and host tests do not establish physical verification. No board was flashed during this integration.

@@ -1,0 +1,1785 @@
+/* Figlicious2 WebUI — static, local-first handoff surface.
+ * No live device is connected: telemetry is explicitly marked DEMO and
+ * hardware-dependent controls are disabled with a reason.
+ */
+(function () {
+  'use strict';
+
+  const $ = (selector, root) => (root || document).querySelector(selector);
+  const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
+
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function clone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  const THEME_LABELS = {
+    light: 'Fig & Cream (Light)',
+    dark: 'Dark Fig (Dark)',
+    system: 'System (WebUI)'
+  };
+  const LABEL_TO_THEME = {
+    'Fig & Cream (Light)': 'light',
+    'Dark Fig (Dark)': 'dark',
+    'System (WebUI)': 'system'
+  };
+  const STORAGE_SETTINGS = 'figlicious2.settings';
+  const STORAGE_THEME = 'figlicious2.theme';
+
+  function readStorage(key) {
+    try { return window.localStorage.getItem(key); } catch (_) { return null; }
+  }
+  function writeStorage(key, value) {
+    try { window.localStorage.setItem(key, value); } catch (_) { /* private mode */ }
+  }
+  function removeStorage(key) {
+    try { window.localStorage.removeItem(key); } catch (_) { /* ignore */ }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Settings schema (13 categories, collapsed by default)
+  // ---------------------------------------------------------------------------
+
+  const NO_BUZZER = 'No buzzer output is available on this CYD build.';
+  const NO_GNSS = 'No GNSS receiver is detected on this board profile.';
+  const NO_BATTERY = 'No battery monitor is detected on this board.';
+  const NO_UPLOAD = 'Uploads are not implemented in the current firmware.';
+
+  const SETTINGS_SCHEMA = [
+    {
+      id: 'survey',
+      title: 'Survey & scanning',
+      summary: (v) => `${v.surveyMode} / Wi-Fi${v.wifi24 ? '' : ' off'}${v.ble ? ' + BLE' : ' / BLE off'}`,
+      fields: [
+        { id: 'surveyMode', label: 'Survey mode', type: 'select', default: 'Passive', options: ['Passive', 'Standard discovery'], help: 'Passive listens without transmitting. Standard discovery may send probe requests.' },
+        { id: 'wifi24', label: '2.4 GHz Wi-Fi', type: 'toggle', default: true },
+        { id: 'wifi5', label: '5 GHz Wi-Fi', type: 'toggle', default: false, help: 'Radio capability', disabled: 'Not supported: the ESP32 CYD radio is 2.4 GHz only.' },
+        { id: 'ble', label: 'Bluetooth LE', type: 'toggle', default: true },
+        { id: 'scanInterval', label: 'Scan interval', type: 'select', default: 'Continuous', options: ['Continuous', '1 s', '5 s', '10 s'] },
+        { id: 'channelDwell', label: 'Channel dwell', type: 'number', default: 120, min: 20, max: 1000, step: 10, unit: 'ms', help: 'Time spent listening on each channel.' },
+        { id: 'minRssi', label: 'Minimum RSSI', type: 'number', default: -95, min: -100, max: -20, step: 1, unit: 'dBm', help: 'Observations weaker than this value are ignored.' },
+        { id: 'includeHidden', label: 'Include hidden SSIDs', type: 'toggle', default: true },
+        { id: 'filterDuplicates', label: 'Filter duplicates', type: 'toggle', default: true },
+        { id: 'channelUtilization', label: 'Channel utilization', type: 'toggle', default: false, disabled: 'Not available in the current firmware adapter.' }
+      ]
+    },
+    {
+      id: 'gnss',
+      title: 'GNSS & location',
+      summary: () => 'Not detected / GPS disabled',
+      fields: [
+        { id: 'gnssEnable', label: 'Enable GNSS', type: 'toggle', default: false, disabled: NO_GNSS },
+        { id: 'gnssReceiver', label: 'Receiver', type: 'select', default: 'ATGM336H', options: ['ATGM336H', 'L76K', 'Generic NMEA'], disabled: NO_GNSS },
+        { id: 'gnssBaud', label: 'UART baud rate', type: 'select', default: '9600', options: ['9600', '38400', '115200'], disabled: NO_GNSS },
+        { id: 'gnssRate', label: 'Position update rate', type: 'select', default: '1 Hz', options: ['1 Hz', '5 Hz', '10 Hz'], disabled: NO_GNSS },
+        { id: 'maxHdop', label: 'Maximum HDOP', type: 'number', default: 2.5, min: 0.5, max: 50, step: 0.1, disabled: NO_GNSS },
+        { id: 'requireFix', label: 'Require fix for logging', type: 'toggle', default: true, disabled: NO_GNSS },
+        { id: 'recordAltitude', label: 'Record altitude', type: 'toggle', default: true, disabled: NO_GNSS },
+        { id: 'recordSpeed', label: 'Record speed and heading', type: 'toggle', default: true, disabled: NO_GNSS },
+        { id: 'distanceUnits', label: 'Distance units', type: 'select', default: 'Metric', options: ['Metric', 'Imperial'] }
+      ]
+    },
+    {
+      id: 'storage',
+      title: 'Storage & logging',
+      summary: (v) => `${v.logFormat} / ${v.sdLogging ? 'SD logging' : 'logging off'}`,
+      fields: [
+        { id: 'sdLogging', label: 'Enable SD logging', type: 'toggle', default: true },
+        { id: 'logFormat', label: 'Log format', type: 'select', default: 'WiGLE CSV', options: ['WiGLE CSV', 'JSONL', 'CSV'] },
+        { id: 'logWifi', label: 'Log Wi-Fi', type: 'toggle', default: true },
+        { id: 'logBt', label: 'Log Bluetooth', type: 'toggle', default: true },
+        { id: 'recordRoute', label: 'Record survey route', type: 'toggle', default: false, disabled: 'Requires GNSS position data, which is unavailable on this profile.' },
+        { id: 'sessionRotation', label: 'Automatic session rotation', type: 'toggle', default: true },
+        { id: 'sessionPrefix', label: 'Session prefix', type: 'text', default: 'figlicious', pattern: /^[A-Za-z0-9_-]{1,32}$/, error: 'Use 1–32 letters, digits, hyphens or underscores.' },
+        { id: 'writeInterval', label: 'Write interval', type: 'select', default: '10 seconds', options: ['5 seconds', '10 seconds', '30 seconds'] },
+        { id: 'lowStorageWarning', label: 'Low storage warning', type: 'number', default: 10, min: 1, max: 50, step: 1, unit: '%' }
+      ]
+    },
+    {
+      id: 'api',
+      title: 'API integrations',
+      summary: (v) => {
+        const on = ['wigleEnable', 'wdgwarsEnable', 'wardriftEnable'].filter((k) => v[k]).length;
+        return `WiGLE / WDGWars / Wardrift${on ? ` — ${on} enabled` : ''}`;
+      },
+      fields: [
+        { id: 'syncInterval', label: 'Synchronization interval', type: 'select', default: 'Manual only', options: ['Manual only', 'End of session', 'Every 5 min', 'Every 15 min', 'Every 30 min'] },
+        { id: 'retryFailedUploads', label: 'Retry failed uploads', type: 'toggle', default: true },
+        { id: 'retainLocalCopies', label: 'Retain local SD copies', type: 'toggle', default: true },
+        { id: 'uploadWifi', label: 'Upload Wi-Fi discoveries', type: 'toggle', default: true, disabled: (v) => !v.allowExternalUploads ? 'Requires Privacy & security → Allow external data uploads.' : null },
+        { id: 'uploadBle', label: 'Upload BLE discoveries', type: 'toggle', default: false, disabled: (v) => !v.allowExternalUploads ? 'Requires Privacy & security → Allow external data uploads.' : null }
+      ],
+      apis: [
+        {
+          id: 'wigle',
+          title: 'WiGLE',
+          subtitle: 'Wireless Geographic Logging Engine',
+          fields: [
+            { id: 'wigleEnable', label: 'Enable WiGLE integration', type: 'toggle', default: false },
+            { id: 'wigleAutoUpload', label: 'Automatic uploads', type: 'toggle', default: false, disabled: (v) => !v.wigleEnable ? 'Enable the WiGLE integration first.' : null },
+            { id: 'wigleApiName', label: 'API name', type: 'text', default: '', placeholder: 'WiGLE API name', validate: (v, vals) => vals.wigleEnable && !String(v).trim() ? 'API name is required when WiGLE is enabled.' : '' },
+            { id: 'wigleToken', label: 'API token', type: 'password', default: '', placeholder: 'Enter API token', secret: true, validate: (v, vals) => vals.wigleEnable && !String(v).trim() ? 'API token is required when WiGLE is enabled.' : '' }
+          ]
+        },
+        {
+          id: 'wdgwars',
+          title: 'WDGWars',
+          subtitle: 'Wardriving competition',
+          fields: [
+            { id: 'wdgwarsEnable', label: 'Enable WDGWars integration', type: 'toggle', default: false },
+            { id: 'wdgwarsAutoUpload', label: 'Automatic uploads', type: 'toggle', default: false, disabled: (v) => !v.wdgwarsEnable ? 'Enable the WDGWars integration first.' : null },
+            { id: 'wdgwarsKey', label: 'API key', type: 'password', default: '', placeholder: 'Enter API key', secret: true, validate: (v, vals) => vals.wdgwarsEnable && !String(v).trim() ? 'API key is required when WDGWars is enabled.' : '' }
+          ]
+        },
+        {
+          id: 'wardrift',
+          title: 'Wardrift',
+          subtitle: 'External survey integration',
+          fields: [
+            { id: 'wardriftEnable', label: 'Enable Wardrift integration', type: 'toggle', default: false },
+            { id: 'wardriftAutoUpload', label: 'Automatic uploads', type: 'toggle', default: false, disabled: (v) => !v.wardriftEnable ? 'Enable the Wardrift integration first.' : null },
+            { id: 'wardriftKey', label: 'API key', type: 'password', default: '', placeholder: 'Enter API key', secret: true, validate: (v, vals) => vals.wardriftEnable && !String(v).trim() ? 'API key is required when Wardrift is enabled.' : '' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'network',
+      title: 'Network & connectivity',
+      summary: () => 'Local only / not configured',
+      fields: [
+        { id: 'networkMode', label: 'Network mode', type: 'select', default: 'Access point', options: ['Access point', 'Station', 'AP + Station'], disabled: 'The current firmware does not run a configuration web server or station link.' },
+        { id: 'hotspotSsid', label: 'Hotspot SSID', type: 'text', default: 'Figlicious-Setup', disabled: 'The current firmware does not run a configuration web server.' },
+        { id: 'hotspotPassword', label: 'Hotspot password', type: 'password', default: '', placeholder: 'Masked', secret: true, disabled: 'The current firmware does not run a configuration web server.' },
+        { id: 'hotspotChannel', label: 'Hotspot channel', type: 'select', default: 'Auto', options: ['Auto', '1', '6', '11'], disabled: 'The current firmware does not run a configuration web server.' },
+        { id: 'stationSsid', label: 'Station SSID', type: 'text', default: '', placeholder: 'Not set', disabled: 'The current firmware does not join a station network.' },
+        { id: 'stationPassword', label: 'Station password', type: 'password', default: '', placeholder: 'Masked', secret: true, disabled: 'The current firmware does not join a station network.' },
+        { id: 'hostname', label: 'Device hostname', type: 'text', default: 'figlicious', disabled: 'Hostname configuration is not implemented in the current firmware.' },
+        { id: 'mdnsEnable', label: 'Enable mDNS', type: 'toggle', default: true, disabled: 'mDNS is not implemented in the current firmware.' }
+      ]
+    },
+    {
+      id: 'display',
+      title: 'Display & appearance',
+      summary: (v) => `${v.theme} / ${v.screenBrightness}%`,
+      fields: [
+        { id: 'theme', label: 'Theme', type: 'select', default: 'Fig & Cream (Light)', options: ['Fig & Cream (Light)', 'Dark Fig (Dark)', 'System (WebUI)'], help: 'Applied immediately and saved on this device without discarding other edits.' },
+        { id: 'screenBrightness', label: 'Screen brightness', type: 'range', default: 80, min: 0, max: 100, step: 5, unit: '%' },
+        { id: 'displayTimeout', label: 'Display timeout', type: 'select', default: 'Never', options: ['Never', '30 s', '1 min', '5 min'] },
+        { id: 'oledDisplay', label: 'OLED display', type: 'toggle', default: false, disabled: 'No OLED panel exists on the CYD board profile.' },
+        { id: 'orientation', label: 'Display orientation', type: 'select', default: 'Portrait', options: ['Automatic', 'Portrait', 'Landscape'], disabled: 'Panel rotation is fixed at 240 × 320 portrait for this build.' },
+        { id: 'compactDashboard', label: 'Compact dashboard', type: 'toggle', default: false },
+        { id: 'reducedMotion', label: 'Reduced motion', type: 'toggle', default: false, help: 'Disables accordion and map transitions.' },
+        { id: 'textSize', label: 'Text size', type: 'select', default: 'Default', options: ['Default', 'Large', 'Extra large'] }
+      ]
+    },
+    {
+      id: 'map',
+      title: 'Map & visualization',
+      summary: (v) => `${v.mapStyle} map / ${v.showSurveyRoute ? 'survey trail' : 'trail hidden'}`,
+      fields: [
+        { id: 'mapStyle', label: 'Map style', type: 'select', default: 'Street', options: ['Street', 'Terrain', 'Satellite', 'Offline'], disabled: 'Map rendering is illustrative in this handoff; offline basemaps are not implemented.' },
+        { id: 'showWifiMarkers', label: 'Show Wi-Fi markers', type: 'toggle', default: true },
+        { id: 'showBleMarkers', label: 'Show BLE markers', type: 'toggle', default: true },
+        { id: 'showSurveyRoute', label: 'Show survey route', type: 'toggle', default: true },
+        { id: 'clusterMarkers', label: 'Cluster markers', type: 'toggle', default: true },
+        { id: 'followLocation', label: 'Follow current location', type: 'toggle', default: false, disabled: 'Requires a GNSS fix; no receiver is detected.' },
+        { id: 'markerColor', label: 'Color markers by', type: 'select', default: 'Device type', options: ['Device type', 'Signal strength', 'Security', 'Frequency'] },
+        { id: 'offlineCaching', label: 'Offline map caching', type: 'toggle', default: false, disabled: 'Offline map caching is not implemented in the current firmware.' }
+      ]
+    },
+    {
+      id: 'sounds',
+      title: 'Sounds & notifications',
+      summary: () => 'Unavailable / no buzzer output',
+      fields: [
+        { id: 'audibleAlerts', label: 'Audible alerts', type: 'toggle', default: true, disabled: NO_BUZZER },
+        { id: 'discoverySound', label: 'Discovery sound', type: 'toggle', default: true, disabled: NO_BUZZER },
+        { id: 'newNetworkAlert', label: 'New network alert', type: 'toggle', default: true, disabled: NO_BUZZER },
+        { id: 'gpsFixAlert', label: 'GPS fix alert', type: 'toggle', default: true, disabled: NO_GNSS },
+        { id: 'storageWarning', label: 'Storage warning', type: 'toggle', default: true, disabled: NO_BUZZER },
+        { id: 'batteryWarning', label: 'Battery warning', type: 'toggle', default: true, disabled: NO_BATTERY },
+        { id: 'uploadNotification', label: 'Upload notification', type: 'toggle', default: false, disabled: NO_UPLOAD },
+        { id: 'alertFrequency', label: 'Alert frequency', type: 'select', default: 'New devices only', options: ['Every discovery', 'New devices only', 'Periodic summary'], disabled: NO_BUZZER }
+      ]
+    },
+    {
+      id: 'power',
+      title: 'Power management',
+      summary: (v) => `${v.powerProfile} / display sleep ${v.autoDisplaySleep ? 'on' : 'off'}`,
+      fields: [
+        { id: 'powerProfile', label: 'Power profile', type: 'select', default: 'Performance', options: ['Performance', 'Balanced', 'Battery saver'] },
+        { id: 'autoDisplaySleep', label: 'Automatic display sleep', type: 'toggle', default: false },
+        { id: 'lowBatteryThreshold', label: 'Low battery threshold', type: 'number', default: 15, min: 1, max: 100, step: 1, unit: '%', disabled: NO_BATTERY },
+        { id: 'reduceScanningWhenIdle', label: 'Reduce scanning when idle', type: 'toggle', default: false }
+      ]
+    },
+    {
+      id: 'hardware',
+      title: 'Hardware & peripherals',
+      summary: () => 'CYD / hardware profile',
+      fields: [
+        { id: 'deviceProfile', label: 'Device profile', type: 'select', default: 'CYD', options: ['One Fig', 'Big Pig', 'Little Pig', 'CYD'], disabled: 'The board profile is selected at compile time (ESP32 CYD).' },
+        { id: 'gpsReceiverEnabled', label: 'GPS receiver enabled', type: 'toggle', default: false, disabled: NO_GNSS },
+        { id: 'microSdEnabled', label: 'MicroSD enabled', type: 'toggle', default: true, disabled: 'MicroSD presence is detected at boot by the firmware.' },
+        { id: 'buzzerEnabled', label: 'Buzzer enabled', type: 'toggle', default: false, disabled: NO_BUZZER },
+        { id: 'multifunctionButton', label: 'Multifunction button', type: 'select', default: 'Cycle display', options: ['Cycle display', 'Toggle scanning', 'Mark waypoint'], disabled: 'BOOT is reserved for the diagnostic dashboard on this build.' },
+        { id: 'serialDiagnostics', label: 'Serial diagnostics', type: 'toggle', default: false, disabled: 'Serial diagnostics are entered by holding BOOT during reset.' }
+      ]
+    },
+    {
+      id: 'privacy',
+      title: 'Privacy & security',
+      summary: () => 'Local-first configuration',
+      fields: [
+        { id: 'requireDashboardAuth', label: 'Require dashboard authentication', type: 'toggle', default: true },
+        { id: 'maskIdentifiers', label: 'Mask identifiers on screen', type: 'toggle', default: false },
+        { id: 'excludePrivateNetworks', label: 'Exclude private networks from exports', type: 'toggle', default: false },
+        { id: 'allowExternalDataUploads', label: 'Allow external data uploads', type: 'toggle', default: false, help: 'Explicit opt-in. Uploads still require an enabled integration and are never sent by this static handoff.' },
+        { id: 'autoLockDashboard', label: 'Automatically lock dashboard', type: 'toggle', default: false }
+      ]
+    },
+    {
+      id: 'system',
+      title: 'System & maintenance',
+      summary: () => 'Firmware / Backup / Diagnostics',
+      fields: [
+        { id: 'deviceName', label: 'Device name', type: 'text', default: 'Figlicious2', pattern: /^[A-Za-z0-9 _.-]{1,32}$/, error: 'Use 1–32 letters, digits, spaces, dots, dashes or underscores.' },
+        { id: 'timeZone', label: 'Time zone', type: 'select', default: 'UTC', options: ['UTC', 'Local time'] },
+        { id: 'timeSync', label: 'Time synchronization', type: 'toggle', default: true },
+        { id: 'diagnosticLogLevel', label: 'Diagnostic log level', type: 'select', default: 'Warning', options: ['Warning', 'Error', 'Info', 'Debug'] },
+        { id: 'checkFirmwareUpdates', label: 'Check firmware updates', type: 'toggle', default: false, disabled: 'No OTA partition exists in the current 4 MB flash layout.' },
+        { id: 'exportConfig', label: 'Configuration backup', type: 'action', action: 'exportConfig', buttonLabel: 'Export configuration' },
+        { id: 'importConfig', label: 'Restore configuration', type: 'action', action: 'importConfig', buttonLabel: 'Import configuration' },
+        { id: 'viewLogs', label: 'Diagnostics', type: 'action', action: 'viewLogs', buttonLabel: 'View diagnostic logs' },
+        { id: 'restartDevice', label: 'Restart device', type: 'action', action: 'restartDevice', buttonLabel: 'Restart device', danger: true },
+        { id: 'factoryReset', label: 'Factory reset', type: 'action', action: 'factoryReset', buttonLabel: 'Factory reset', danger: true }
+      ]
+    },
+    {
+      id: 'about',
+      title: 'About Figlicious',
+      summary: () => 'Firmware and project information',
+      fields: [
+        { id: 'aboutFirmware', label: 'Firmware', type: 'readonly', value: 'Development' },
+        { id: 'aboutHardware', label: 'Hardware', type: 'readonly', value: 'ESP32 CYD (ESP32-2432S028, dual-USB profile)' },
+        { id: 'aboutWebui', label: 'WebUI', type: 'readonly', value: 'Bundled static handoff — not connected to live hardware' },
+        { id: 'aboutRepo', label: 'Project repository', type: 'link', href: 'https://github.com/fourfigs/Codename-FigLicious', linkText: 'Open link' },
+        { id: 'aboutCredits', label: 'Credits & licenses', type: 'action', action: 'credits', buttonLabel: 'View' }
+      ]
+    }
+  ];
+
+  const FIELD_BY_ID = {};
+  const CATEGORY_BY_ID = {};
+  const API_BY_ID = {};
+  const ALL_FIELDS = [];
+  SETTINGS_SCHEMA.forEach((category) => {
+    CATEGORY_BY_ID[category.id] = category;
+    category.fields.forEach((field) => {
+      field.categoryId = category.id;
+      FIELD_BY_ID[field.id] = field;
+      ALL_FIELDS.push(field);
+    });
+    (category.apis || []).forEach((api) => {
+      API_BY_ID[api.id] = api;
+      api.categoryId = category.id;
+      api.fields.forEach((field) => {
+        field.categoryId = category.id;
+        field.apiId = api.id;
+        FIELD_BY_ID[field.id] = field;
+        ALL_FIELDS.push(field);
+      });
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // State and defaults
+  // ---------------------------------------------------------------------------
+
+  function defaultSettings() {
+    const out = {};
+    ALL_FIELDS.forEach((field) => {
+      if (field.type === 'action' || field.type === 'readonly' || field.type === 'link') return;
+      out[field.id] = field.default;
+    });
+    return out;
+  }
+
+  function isSecretField(field) {
+    return Boolean(field.secret || field.type === 'password');
+  }
+
+  function initialThemePreference() {
+    const stored = readStorage(STORAGE_THEME);
+    if (stored && THEME_LABELS[stored]) return stored;
+    return 'light';
+  }
+
+  function loadSavedSettings(themePref) {
+    const values = defaultSettings();
+    const raw = readStorage(STORAGE_SETTINGS);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          ALL_FIELDS.forEach((field) => {
+            if (field.type === 'action' || field.type === 'readonly' || field.type === 'link') return;
+            if (isSecretField(field)) return;
+            if (!Object.prototype.hasOwnProperty.call(parsed, field.id)) return;
+            const value = parsed[field.id];
+            if (field.type === 'toggle' && typeof value !== 'boolean') return;
+            if (field.type === 'number' || field.type === 'range') {
+              const n = Number(value);
+              if (!Number.isFinite(n)) return;
+              values[field.id] = n;
+              return;
+            }
+            if (typeof value === 'string' || typeof value === 'number') {
+              values[field.id] = String(value);
+            }
+          });
+        }
+      } catch (_) { /* ignore malformed storage */ }
+    }
+    values.theme = THEME_LABELS[themePref];
+    return values;
+  }
+
+  const state = {
+    activeTab: 'overview',
+    tabScroll: {},
+    themePref: initialThemePreference(),
+    settings: {},
+    draft: {},
+    touched: new Set(),
+    openCategories: new Set(),
+    openApis: new Set(),
+    settingsSearch: '',
+    apiStatus: {},
+    deviceFilter: 'all',
+    deviceSearch: '',
+    deviceVisibleCount: 40,
+    devices: [],
+    filteredDevices: [],
+    mapFilter: 'all',
+    mapZoom: {},
+    schema: SETTINGS_SCHEMA
+  };
+  state.settings = loadSavedSettings(state.themePref);
+  state.draft = clone(state.settings);
+
+  // ---------------------------------------------------------------------------
+  // Validation / settings rendering
+  // ---------------------------------------------------------------------------
+
+  function disabledReason(field, values) {
+    const d = field.disabled;
+    if (!d) return null;
+    if (typeof d === 'function') {
+      const reason = d(values);
+      return reason || null;
+    }
+    return d;
+  }
+
+  function validateField(field, values) {
+    if (disabledReason(field, values)) return '';
+    const value = values[field.id];
+    if (field.validate) {
+      const msg = field.validate(value, values);
+      return msg || '';
+    }
+    if (field.type === 'number' || field.type === 'range') {
+      if (value === '' || value == null || Number.isNaN(Number(value))) return 'Enter a numeric value.';
+      const n = Number(value);
+      if (field.min != null && n < field.min) return `Value must be at least ${field.min}${field.unit ? ' ' + field.unit : ''}.`;
+      if (field.max != null && n > field.max) return `Value must be at most ${field.max}${field.unit ? ' ' + field.unit : ''}.`;
+      return '';
+    }
+    if (field.pattern && !field.pattern.test(String(value == null ? '' : value))) {
+      return field.error || 'Enter a valid value.';
+    }
+    return '';
+  }
+
+  function summarizeCategory(category, values) {
+    try { return category.summary(values); } catch (_) { return ''; }
+  }
+
+  function fieldHelpHtml(field, reason) {
+    const parts = [];
+    if (field.help) parts.push(esc(field.help));
+    parts.push(`<span class="field-reason" data-reason ${reason ? '' : 'hidden'}>${reason ? esc(reason) : ''}</span>`);
+    return parts.join(' ');
+  }
+
+  function renderField(field, values) {
+    const value = values[field.id];
+    const reason = disabledReason(field, values);
+    const disabledAttr = reason ? ' disabled' : '';
+    const describedBy = `help-${field.id} err-${field.id}`;
+    if (field.type === 'toggle') {
+      return `<div class="field" data-field-wrap="${field.id}">
+        <label class="switch-row">
+          <span class="field-label">${esc(field.label)}</span>
+          <input type="checkbox" data-setting="${field.id}" ${value ? 'checked' : ''}${disabledAttr} aria-describedby="${describedBy}">
+          <i aria-hidden="true"></i>
+        </label>
+        <p class="field-help" id="help-${field.id}">${fieldHelpHtml(field, reason)}</p>
+        <p class="field-error" id="err-${field.id}" role="alert" hidden></p>
+      </div>`;
+    }
+    if (field.type === 'select') {
+      const options = (field.options || []).map((opt) =>
+        `<option value="${esc(opt)}"${String(value) === String(opt) ? ' selected' : ''}>${esc(opt)}</option>`).join('');
+      return `<div class="field" data-field-wrap="${field.id}">
+        <label class="field-label" for="in-${field.id}">${esc(field.label)}</label>
+        <div class="field-control">
+          <select id="in-${field.id}" data-setting="${field.id}"${disabledAttr} aria-describedby="${describedBy}">${options}</select>
+        </div>
+        <p class="field-help" id="help-${field.id}">${fieldHelpHtml(field, reason)}</p>
+        <p class="field-error" id="err-${field.id}" role="alert" hidden></p>
+      </div>`;
+    }
+    if (field.type === 'number') {
+      const attrs = [
+        field.min != null ? `min="${field.min}"` : '',
+        field.max != null ? `max="${field.max}"` : '',
+        field.step != null ? `step="${field.step}"` : ''
+      ].filter(Boolean).join(' ');
+      return `<div class="field" data-field-wrap="${field.id}">
+        <label class="field-label" for="in-${field.id}">${esc(field.label)}</label>
+        <div class="field-control">
+          <input id="in-${field.id}" type="number" inputmode="decimal" data-setting="${field.id}" value="${esc(value)}" ${attrs}${disabledAttr} aria-describedby="${describedBy}">
+          ${field.unit ? `<span class="field-unit">${esc(field.unit)}</span>` : ''}
+        </div>
+        <p class="field-help" id="help-${field.id}">${fieldHelpHtml(field, reason)}</p>
+        <p class="field-error" id="err-${field.id}" role="alert" hidden></p>
+      </div>`;
+    }
+    if (field.type === 'range') {
+      return `<div class="field" data-field-wrap="${field.id}">
+        <label class="field-label" for="in-${field.id}">${esc(field.label)}</label>
+        <div class="range-row">
+          <input id="in-${field.id}" type="range" data-setting="${field.id}" min="${field.min}" max="${field.max}" step="${field.step}" value="${esc(value)}"${disabledAttr} aria-describedby="${describedBy}">
+          <output for="in-${field.id}" data-output-for="${field.id}">${esc(value)}${field.unit || ''}</output>
+        </div>
+        <p class="field-help" id="help-${field.id}">${fieldHelpHtml(field, reason)}</p>
+        <p class="field-error" id="err-${field.id}" role="alert" hidden></p>
+      </div>`;
+    }
+    if (field.type === 'password') {
+      return `<div class="field" data-field-wrap="${field.id}">
+        <label class="field-label" for="in-${field.id}">${esc(field.label)}</label>
+        <div class="field-control">
+          <div class="password-wrap">
+            <input id="in-${field.id}" type="password" data-setting="${field.id}" value="${esc(value == null ? '' : value)}" placeholder="${esc(field.placeholder || '')}" autocomplete="new-password" autocapitalize="off" spellcheck="false"${disabledAttr} aria-describedby="${describedBy}">
+            <button type="button" class="show-secret" data-show-secret="${field.id}" aria-pressed="false" aria-label="Show ${esc(field.label)}"${reason ? ' disabled' : ''}>Show</button>
+          </div>
+        </div>
+        <p class="field-help" id="help-${field.id}">${fieldHelpHtml(field, reason)}</p>
+        <p class="field-error" id="err-${field.id}" role="alert" hidden></p>
+      </div>`;
+    }
+    if (field.type === 'text') {
+      return `<div class="field" data-field-wrap="${field.id}">
+        <label class="field-label" for="in-${field.id}">${esc(field.label)}</label>
+        <div class="field-control">
+          <input id="in-${field.id}" type="text" data-setting="${field.id}" value="${esc(value == null ? '' : value)}" placeholder="${esc(field.placeholder || '')}" autocomplete="off" spellcheck="false"${disabledAttr} aria-describedby="${describedBy}">
+        </div>
+        <p class="field-help" id="help-${field.id}">${fieldHelpHtml(field, reason)}</p>
+        <p class="field-error" id="err-${field.id}" role="alert" hidden></p>
+      </div>`;
+    }
+    if (field.type === 'readonly') {
+      return `<div class="field" data-field-wrap="${field.id}">
+        <span class="field-label">${esc(field.label)}</span>
+        <div class="readonly-value">${esc(field.value)}</div>
+      </div>`;
+    }
+    if (field.type === 'link') {
+      return `<div class="field" data-field-wrap="${field.id}">
+        <span class="field-label">${esc(field.label)}</span>
+        <div><a class="button ghost" href="${esc(field.href)}" target="_blank" rel="noopener noreferrer">${esc(field.linkText || 'Open link')}</a></div>
+      </div>`;
+    }
+    if (field.type === 'action') {
+      return `<div class="field" data-field-wrap="${field.id}">
+        <span class="field-label">${esc(field.label)}</span>
+        <div class="action-row">
+          <button type="button" class="button ${field.danger ? 'danger' : 'ghost'}" data-action="${field.action}">${esc(field.buttonLabel || field.label)}</button>
+        </div>
+        <p class="action-result" data-result-for="${field.id}" aria-live="polite"></p>
+      </div>`;
+    }
+    return '';
+  }
+
+  function apiCredsPresent(api, values) {
+    if (api.id === 'wigle') return Boolean(String(values.wigleApiName || '').trim() && String(values.wigleToken || '').trim());
+    if (api.id === 'wdgwars') return Boolean(String(values.wdgwarsKey || '').trim());
+    if (api.id === 'wardrift') return Boolean(String(values.wardriftKey || '').trim());
+    return false;
+  }
+
+  function apiTestBlockReason(api, values) {
+    if (!values[api.id + 'Enable']) return `Enable the ${api.title} integration first.`;
+    if (!apiCredsPresent(api, values)) return `Enter the required ${api.title} credentials first.`;
+    return '';
+  }
+
+  function renderApi(api, values, query, isOpen, forceOpen) {
+    const open = forceOpen || isOpen;
+    const fieldsHtml = api.fields.map((field) => renderField(field, values)).join('');
+    const reason = apiTestBlockReason(api, values);
+    const status = state.apiStatus[api.id] || '';
+    return `<div class="api-item${open ? ' is-open' : ''}${forceOpen ? ' is-search-open' : ''}" data-api-item="${api.id}">
+      <button class="accordion-trigger" type="button" data-api-toggle="${api.id}" aria-expanded="${open ? 'true' : 'false'}" aria-controls="api-panel-${api.id}">
+        <span class="accordion-copy">
+          <b>${esc(api.title)}</b>
+          <span>${esc(api.subtitle)}</span>
+        </span>
+        <svg class="icon accordion-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+      </button>
+      <div class="accordion-panel" id="api-panel-${api.id}" aria-hidden="${open ? 'false' : 'true'}"${open ? '' : ' inert'}>
+        <div class="accordion-inner">
+          <div class="settings-body">
+            ${fieldsHtml}
+            <div class="action-row">
+              <button type="button" class="button ghost" data-api-test="${api.id}"${reason ? ' disabled' : ''} title="${reason ? esc(reason) : ''}">Test connection</button>
+            </div>
+            <p class="action-result" data-api-result="${api.id}" aria-live="polite">${esc(status)}</p>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function renderSettings() {
+    const list = $('#settings-list');
+    if (!list) return;
+    const query = state.settingsSearch.trim().toLowerCase();
+    const values = state.draft;
+    let html = '';
+    let visibleCount = 0;
+
+    SETTINGS_SCHEMA.forEach((category, index) => {
+      const titleMatch = !query || category.title.toLowerCase().includes(query);
+      const matchedFields = query && !titleMatch
+        ? category.fields.filter((field) => field.label.toLowerCase().includes(query))
+        : category.fields;
+
+      const apiMatches = [];
+      (category.apis || []).forEach((api) => {
+        if (!query || titleMatch) {
+          apiMatches.push({ api, fields: api.fields, forceOpen: false, visible: true });
+          return;
+        }
+        const apiTitleMatch = api.title.toLowerCase().includes(query) || api.subtitle.toLowerCase().includes(query);
+        const fields = apiTitleMatch
+          ? api.fields
+          : api.fields.filter((field) => field.label.toLowerCase().includes(query));
+        if (apiTitleMatch || fields.length > 0) {
+          apiMatches.push({ api, fields, forceOpen: true, visible: true });
+        }
+      });
+
+      const hasVisibleFields = matchedFields.length > 0;
+      const hasVisibleApis = apiMatches.length > 0;
+      if (query && !titleMatch && !hasVisibleFields && !hasVisibleApis) return;
+
+      visibleCount += 1;
+      const forceOpen = Boolean(query);
+      const open = forceOpen || state.openCategories.has(category.id);
+      const fieldsHtml = matchedFields.map((field) => renderField(field, values)).join('');
+      const apisHtml = apiMatches.map((entry) => renderApi(
+        entry.api, values, query,
+        state.openApis.has(entry.api.id),
+        forceOpen && (query ? (titleMatch || entry.forceOpen) : false)
+      )).join('');
+      const apisBlock = apisHtml ? `<div class="api-group">${apisHtml}</div>` : '';
+      const summary = summarizeCategory(category, values);
+
+      html += `<article class="settings-item${open ? ' is-open' : ''}${forceOpen ? ' is-search-open' : ''}" data-category="${category.id}">
+        <button class="accordion-trigger" type="button" data-category-toggle="${category.id}" aria-expanded="${open ? 'true' : 'false'}" aria-controls="panel-${category.id}">
+          <span class="accordion-index" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
+          <span class="accordion-copy">
+            <b>${esc(category.title)}</b>
+            <span data-summary="${category.id}">${esc(summary)}</span>
+          </span>
+          <svg class="icon accordion-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </button>
+        <div class="accordion-panel" id="panel-${category.id}" aria-hidden="${open ? 'false' : 'true'}"${open ? '' : ' inert'}>
+          <div class="accordion-inner">
+            <div class="settings-body">
+              ${fieldsHtml}
+              ${apisBlock}
+            </div>
+          </div>
+        </div>
+      </article>`;
+    });
+
+    list.innerHTML = html;
+    const empty = $('#settings-empty');
+    if (empty) empty.hidden = visibleCount !== 0;
+    refreshFieldStates();
+    updateSummaries();
+    updateExpandAllLabel();
+  }
+
+  function updateSummaries() {
+    SETTINGS_SCHEMA.forEach((category) => {
+      const target = $(`[data-summary="${category.id}"]`);
+      if (target) target.textContent = summarizeCategory(category, state.draft);
+    });
+    const outputs = $$('[data-output-for]');
+    outputs.forEach((output) => {
+      const id = output.dataset.outputFor;
+      const field = FIELD_BY_ID[id];
+      if (!field) return;
+      output.textContent = `${state.draft[id]}${field.unit || ''}`;
+    });
+  }
+
+  function updateExpandAllLabel() {
+    const button = $('#expand-all');
+    if (!button) return;
+    const allOpen = SETTINGS_SCHEMA.every((c) => state.openCategories.has(c.id));
+    button.textContent = allOpen ? 'Collapse all' : 'Expand all';
+    button.disabled = Boolean(state.settingsSearch.trim());
+    button.setAttribute('aria-label', allOpen ? 'Collapse all settings categories' : 'Expand all settings categories');
+  }
+
+  function updateFieldError(field) {
+    const wrap = $(`[data-field-wrap="${field.id}"]`);
+    if (!wrap) return;
+    const errEl = $(`#err-${field.id}`);
+    const control = wrap.querySelector('[data-setting]');
+    if (!errEl || !control) return;
+    const reason = disabledReason(field, state.draft);
+    const message = (reason || !state.touched.has(field.id)) ? '' : validateField(field, state.draft);
+    if (message) {
+      errEl.textContent = message;
+      errEl.hidden = false;
+      control.setAttribute('aria-invalid', 'true');
+    } else {
+      errEl.textContent = '';
+      errEl.hidden = true;
+      control.removeAttribute('aria-invalid');
+    }
+  }
+
+  function refreshFieldStates() {
+    $$('[data-field-wrap]').forEach((wrap) => {
+      const field = FIELD_BY_ID[wrap.dataset.fieldWrap];
+      if (!field) return;
+      const reason = disabledReason(field, state.draft);
+      const control = wrap.querySelector('[data-setting]');
+      if (control) {
+        control.disabled = Boolean(reason);
+        if (reason) control.setAttribute('title', reason);
+        else control.removeAttribute('title');
+      }
+      const reasonEl = wrap.querySelector('.field-reason');
+      if (reasonEl) {
+        reasonEl.textContent = reason || '';
+        reasonEl.hidden = !reason;
+      }
+      const showBtn = wrap.querySelector('[data-show-secret]');
+      if (showBtn) showBtn.disabled = Boolean(reason);
+      updateFieldError(field);
+    });
+    $$('[data-api-test]').forEach((button) => {
+      const api = API_BY_ID[button.dataset.apiTest];
+      if (!api) return;
+      const reason = apiTestBlockReason(api, state.draft);
+      button.disabled = Boolean(reason);
+      button.title = reason || '';
+    });
+  }
+
+  function fieldIdsEqual(a, b) {
+    if (typeof a === 'number' || typeof b === 'number') return Number(a) === Number(b);
+    return a === b;
+  }
+
+  function hasPendingChanges() {
+    return ALL_FIELDS.some((field) => {
+      if (field.type === 'action' || field.type === 'readonly' || field.type === 'link') return false;
+      if (field.id === 'theme') return false;
+      return !fieldIdsEqual(state.draft[field.id], state.settings[field.id]);
+    });
+  }
+
+  function updatePending() {
+    const pending = hasPendingChanges();
+    const bar = $('#save-bar');
+    if (bar) bar.hidden = !pending;
+    const shell = $('.app-shell');
+    if (shell) shell.classList.toggle('has-pending', pending);
+    document.body.classList.toggle('has-pending', pending);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Persistence, theme and presentation
+  // ---------------------------------------------------------------------------
+
+  function persistSettings() {
+    const payload = {};
+    ALL_FIELDS.forEach((field) => {
+      if (field.type === 'action' || field.type === 'readonly' || field.type === 'link') return;
+      if (isSecretField(field)) return; // never store credentials in browser storage
+      if (field.id === 'theme') return;
+      payload[field.id] = state.settings[field.id];
+    });
+    writeStorage(STORAGE_SETTINGS, JSON.stringify(payload));
+  }
+
+  function resolveTheme(pref) {
+    if (pref === 'system') {
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    return pref === 'dark' ? 'dark' : 'light';
+  }
+
+  function applyTheme() {
+    const resolved = resolveTheme(state.themePref);
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.dataset.themePreference = state.themePref;
+    const meta = $('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#1B101B' : '#4A154B');
+  }
+
+  function applyPresentation() {
+    const reduced = Boolean(state.draft.reducedMotion);
+    document.documentElement.dataset.reducedMotion = reduced ? 'true' : 'false';
+    document.documentElement.dataset.textSize = state.draft.textSize === 'Extra large'
+      ? 'xlarge'
+      : state.draft.textSize === 'Large' ? 'large' : 'default';
+  }
+
+  function updateStatusBar() {
+    const setField = (name, value, title) => {
+      const el = $(`[data-field="${name}"]`);
+      if (!el) return;
+      el.textContent = value;
+      if (title) el.title = title;
+    };
+    setField('gps', 'N/A', 'No GNSS receiver detected');
+    setField('sd', 'N/A', 'No live device connected — DEMO dataset');
+    setField('mode', state.settings.surveyMode === 'Passive' ? 'Passive' : 'Active', 'Applied survey mode');
+    setField('battery', 'N/A', 'No battery monitor detected');
+    const demo = $('.status-demo');
+    if (demo) demo.title = 'Illustrative values; no live device is connected';
+    updatePageContext();
+  }
+
+  function updatePageContext() {
+    const context = $('.page-context');
+    if (!context) return;
+    const mode = state.settings.surveyMode === 'Passive' ? 'PASSIVE SURVEY' : 'ACTIVE SURVEY';
+    const map = {
+      overview: `DEMO / ${mode}`,
+      map: 'DEMO / SURVEY ROUTE',
+      devices: 'DEMO / WIRELESS DISCOVERIES',
+      logs: 'DEMO / SURVEY ARCHIVE',
+      settings: 'DEMO / CONFIGURATION'
+    };
+    context.textContent = map[state.activeTab] || 'DEMO';
+  }
+
+  function applyAllPresentation() {
+    applyTheme();
+    applyPresentation();
+    applyMapLayers();
+    updateStatusBar();
+    renderDevices();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Dialogs, toast, downloads
+  // ---------------------------------------------------------------------------
+
+  let toastTimer = null;
+  function toast(message) {
+    const el = $('#toast');
+    if (!el) return;
+    el.textContent = message;
+    el.hidden = false;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 3600);
+  }
+
+  function confirmDialog(options) {
+    return new Promise((resolve) => {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'modal';
+      const titleId = 'dlg-title-' + Date.now();
+      dialog.setAttribute('aria-labelledby', titleId);
+      dialog.innerHTML = `<h2 id="${titleId}">${esc(options.title)}</h2>
+        <p>${esc(options.message)}</p>
+        <div class="modal-actions">
+          <button type="button" class="button ghost" data-dialog-cancel>${esc(options.cancelLabel || 'Cancel')}</button>
+          <button type="button" class="button ${options.danger ? 'danger' : 'primary'}" data-dialog-confirm>${esc(options.confirmLabel || 'Confirm')}</button>
+        </div>`;
+      document.body.appendChild(dialog);
+      let finished = false;
+      const finish = (result) => {
+        if (finished) return;
+        finished = true;
+        if (dialog.open) dialog.close();
+        dialog.remove();
+        resolve(result);
+      };
+      dialog.querySelector('[data-dialog-cancel]').addEventListener('click', () => finish(false));
+      dialog.querySelector('[data-dialog-confirm]').addEventListener('click', () => finish(true));
+      dialog.addEventListener('cancel', (event) => { event.preventDefault(); finish(false); });
+      dialog.addEventListener('click', (event) => { if (event.target === dialog) finish(false); });
+      dialog.showModal();
+      const focusTarget = options.danger ? dialog.querySelector('[data-dialog-cancel]') : dialog.querySelector('[data-dialog-confirm]');
+      if (focusTarget) focusTarget.focus();
+    });
+  }
+
+  function showInfoDialog(title, bodyHtml, closeLabel) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'modal';
+    const titleId = 'info-title-' + Date.now();
+    dialog.setAttribute('aria-labelledby', titleId);
+    dialog.innerHTML = `<h2 id="${titleId}">${esc(title)}</h2>${bodyHtml}
+      <div class="modal-actions">
+        <button type="button" class="button primary" data-dialog-close>${esc(closeLabel || 'Close')}</button>
+      </div>`;
+    document.body.appendChild(dialog);
+    const close = () => { if (dialog.open) dialog.close(); dialog.remove(); };
+    dialog.querySelector('[data-dialog-close]').addEventListener('click', close);
+    dialog.addEventListener('cancel', (event) => { event.preventDefault(); close(); });
+    dialog.addEventListener('click', (event) => { if (event.target === dialog) close(); });
+    dialog.showModal();
+    dialog.querySelector('[data-dialog-close]').focus();
+  }
+
+  function downloadText(filename, text, mime) {
+    try {
+      const blob = new Blob([text], { type: mime || 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (_) {
+      toast('Download unavailable in this browser.');
+    }
+  }
+
+  function sanitizedConfig() {
+    const out = {};
+    ALL_FIELDS.forEach((field) => {
+      if (field.type === 'action' || field.type === 'readonly' || field.type === 'link') return;
+      if (isSecretField(field)) return;
+      out[field.id] = state.draft[field.id];
+    });
+    return {
+      application: 'Figlicious2 WebUI (demo)',
+      note: 'Credentials and secrets are intentionally omitted from this export.',
+      settings: out
+    };
+  }
+
+  function importConfigFlow() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'application/json,.json';
+    input.style.display = 'none';
+    document.body.appendChild(input);
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      input.remove();
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onerror = () => toast('Import failed: could not read the file.');
+      reader.onload = async () => {
+        let parsed;
+        try { parsed = JSON.parse(String(reader.result)); } catch (_) { toast('Import failed: invalid JSON.'); return; }
+        const values = parsed && typeof parsed === 'object' && parsed.settings && typeof parsed.settings === 'object'
+          ? parsed.settings : parsed;
+        if (!values || typeof values !== 'object' || Array.isArray(values)) { toast('Import failed: unrecognised format.'); return; }
+        const ok = await confirmDialog({
+          title: 'Import configuration?',
+          message: 'Non-secret values from the file will replace matching draft fields. Review the result and Apply when ready.',
+          confirmLabel: 'Import into draft'
+        });
+        if (!ok) return;
+        let count = 0;
+        ALL_FIELDS.forEach((field) => {
+          if (field.type === 'action' || field.type === 'readonly' || field.type === 'link' || isSecretField(field)) return;
+          if (!Object.prototype.hasOwnProperty.call(values, field.id)) return;
+          const value = values[field.id];
+          if (field.type === 'toggle') {
+            if (typeof value === 'boolean') { state.draft[field.id] = value; count += 1; }
+          } else if (field.type === 'number' || field.type === 'range') {
+            const n = Number(value);
+            if (Number.isFinite(n)) { state.draft[field.id] = n; count += 1; }
+          } else if (typeof value === 'string') {
+            state.draft[field.id] = value;
+            if (field.id === 'theme' && LABEL_TO_THEME[value]) {
+              state.themePref = LABEL_TO_THEME[value];
+              state.settings.theme = value;
+              writeStorage(STORAGE_THEME, state.themePref);
+            }
+            count += 1;
+          }
+        });
+        state.touched.clear();
+        applyAllPresentation();
+        renderSettings();
+        syncMapControls();
+        updatePending();
+        toast(count ? `Loaded ${count} values into draft — review and Apply.` : 'No matching non-secret settings found.');
+      };
+      reader.readAsText(file);
+    });
+    input.click();
+  }
+
+  async function runAction(action, fieldId) {
+    if (action === 'exportConfig') {
+      downloadText('figlicious2-settings.json', JSON.stringify(sanitizedConfig(), null, 2), 'application/json');
+      const msg = 'Configuration exported (secrets omitted).';
+      const result = $(`[data-result-for="${fieldId}"]`);
+      if (result) result.textContent = msg;
+      toast(msg);
+      return;
+    }
+    if (action === 'importConfig') { importConfigFlow(); return; }
+    if (action === 'viewLogs') {
+      const lines = [
+        'DEMO LOG — no live device connected',
+        '00:00.000  FIG2  boot: board profile esp32-2432s028-dualusb',
+        '00:00.120  FIG2  nvs: configuration namespace opened',
+        '00:00.460  FIG2  display: ST7789 240x320 portrait',
+        '00:00.980  FIG2  touch: calibration loaded (rotation 0)',
+        '00:01.240  FIG2  wifi: passive scanner started',
+        '00:01.300  FIG2  ble: passive GAP scan started',
+        '00:01.420  FIG2  storage: /sdcard/figlicious.log unavailable (demo)',
+        '00:02.010  FIG2  wardriver: session boot-session active',
+        '00:02.310  FIG2  Good Karma: idle, probe capture disabled',
+        '00:02.500  FIG2  demo: this log is illustrative; no hardware or API is connected'
+      ];
+      showInfoDialog('Diagnostic logs', `<p>Illustrative sample. Logs on hardware stay local unless explicitly exported.</p><pre class="log-view">${esc(lines.join('\n'))}</pre>`);
+      return;
+    }
+    if (action === 'restartDevice') {
+      const ok = await confirmDialog({
+        title: 'Restart device?',
+        message: 'The firmware will restart and scanning will pause briefly. This static handoff is not connected to a live device.',
+        confirmLabel: 'Restart',
+        danger: true
+      });
+      if (ok) {
+        const result = $(`[data-result-for="${fieldId}"]`);
+        const msg = 'Restart unavailable — no live device is connected.';
+        if (result) result.textContent = msg;
+        toast(msg);
+      }
+      return;
+    }
+    if (action === 'factoryReset') {
+      const ok = await confirmDialog({
+        title: 'Factory reset?',
+        message: 'All non-secret settings return to defaults, local preferences are cleared, and in-memory credentials are removed. This cannot be undone.',
+        confirmLabel: 'Reset settings',
+        danger: true
+      });
+      if (!ok) return;
+      removeStorage(STORAGE_SETTINGS);
+      removeStorage(STORAGE_THEME);
+      state.themePref = 'light';
+      state.settings = defaultSettings();
+      state.settings.theme = THEME_LABELS.light;
+      state.draft = clone(state.settings);
+      state.touched.clear();
+      state.openCategories.clear();
+      state.openApis.clear();
+      state.settingsSearch = '';
+      const searchInput = $('#settings-search');
+      if (searchInput) searchInput.value = '';
+      applyAllPresentation();
+      renderSettings();
+      syncMapControls();
+      updatePending();
+      toast('Settings reset to defaults.');
+      return;
+    }
+    if (action === 'credits') {
+      showInfoDialog('Credits & licenses', `
+        <p>Figlicious2 bundled WebUI handoff.</p>
+        <dl class="detail-grid-modal">
+          <dt>Brand artwork</dt><dd>Original FigliciousBANNER.svg, FigliciousBANNER_Dark.svg and FigliciousLOGO.svg — geometry and proportions preserved.</dd>
+          <dt>UI type</dt><dd>Inter with native system sans-serif fallbacks.</dd>
+          <dt>Telemetry type</dt><dd>JetBrains Mono with native system monospace fallbacks.</dd>
+          <dt>Platform</dt><dd>ESP-IDF / FreeRTOS firmware; local-first static WebUI.</dd>
+          <dt>GoodKarma</dt><dd>Passive probe-request capture and open cloned-SSID rogue AP; no captive portal, credential capture or deauthentication.</dd>
+        </dl>
+        <p>Third-party trademarks and service names (WiGLE, WDGWars, Wardrift) belong to their respective owners. No network integration is connected in this static handoff.</p>`);
+      return;
+    }
+  }
+
+  async function onApiTest(apiId) {
+    const api = API_BY_ID[apiId];
+    if (!api) return;
+    const reason = apiTestBlockReason(api, state.draft);
+    if (reason) return;
+    const result = $(`[data-api-result="${apiId}"]`);
+    state.apiStatus[apiId] = 'Testing…';
+    if (result) result.textContent = 'Testing…';
+    setTimeout(() => {
+      const msg = `Unavailable: the ${api.title} connection test requires a live device and a verified API scheme. No credentials were sent.`;
+      state.apiStatus[apiId] = msg;
+      const target = $(`[data-api-result="${apiId}"]`);
+      if (target) target.textContent = msg;
+    }, 450);
+  }
+
+  function revealField(field) {
+    if (!field) return;
+    let changed = false;
+    if (field.apiId && !state.openApis.has(field.apiId)) { state.openApis.add(field.apiId); changed = true; }
+    if (!state.openCategories.has(field.categoryId)) { state.openCategories.add(field.categoryId); changed = true; }
+    if (state.settingsSearch.trim()) { state.settingsSearch = ''; const si = $('#settings-search'); if (si) si.value = ''; changed = true; }
+    if (changed) renderSettings();
+    const control = $(`#in-${field.id}`) || $(`[data-field-wrap="${field.id}"] [data-setting]`);
+    if (control) {
+      const details = control.closest('.settings-item');
+      if (details && !details.classList.contains('is-open')) {
+        state.openCategories.add(field.categoryId);
+        renderSettings();
+        const again = $(`#in-${field.id}`) || $(`[data-field-wrap="${field.id}"] [data-setting]`);
+        if (again) { again.scrollIntoView({ block: 'center' }); again.focus(); }
+        return;
+      }
+      control.scrollIntoView({ block: 'center' });
+      control.focus();
+    }
+  }
+
+  function applySettings() {
+    ALL_FIELDS.forEach((field) => {
+      if (field.type === 'action' || field.type === 'readonly' || field.type === 'link') return;
+      state.touched.add(field.id);
+    });
+    const invalid = ALL_FIELDS.filter((field) => validateField(field, state.draft));
+    if (invalid.length) {
+      const first = invalid[0];
+      renderSettings();
+      refreshFieldStates();
+      revealField(first);
+      const wrap = $(`[data-field-wrap="${first.id}"]`);
+      if (wrap) wrap.scrollIntoView({ block: 'center' });
+      toast(`Fix ${invalid.length === 1 ? '1 highlighted field' : invalid.length + ' highlighted fields'} before applying.`);
+      return;
+    }
+    state.settings = clone(state.draft);
+    persistSettings();
+    state.touched.clear();
+    applyAllPresentation();
+    renderSettings();
+    syncMapControls();
+    updatePending();
+    toast('Settings applied locally (no live device connected).');
+  }
+
+  function discardChanges() {
+    state.draft = clone(state.settings);
+    state.touched.clear();
+    applyPresentation();
+    applyMapLayers();
+    renderSettings();
+    syncMapControls();
+    updatePending();
+    toast('Changes discarded — restored the last applied values.');
+  }
+
+  async function onSettingInput(event) {
+    const input = event.target.closest('[data-setting]');
+    if (!input || input.disabled) return;
+    const field = FIELD_BY_ID[input.dataset.setting];
+    if (!field) return;
+    let value;
+    if (field.type === 'toggle') value = input.checked;
+    else if (field.type === 'number' || field.type === 'range') value = input.value === '' ? '' : Number(input.value);
+    else value = input.value;
+
+    if (field.id === 'theme') {
+      const pref = LABEL_TO_THEME[value] || 'light';
+      state.themePref = pref;
+      state.settings.theme = value;
+      state.draft.theme = value;
+      writeStorage(STORAGE_THEME, pref);
+      applyTheme();
+      updateSummaries();
+      return;
+    }
+    if (field.id === 'allowExternalDataUploads' && value === true) {
+      const ok = await confirmDialog({
+        title: 'Allow external data uploads?',
+        message: 'Explicit opt-in is required before any survey data could be sent to an external service. This handoff never performs network transfers; enabling this only allows configured integrations to request uploads.',
+        confirmLabel: 'Allow uploads'
+      });
+      if (!ok) {
+        input.checked = false;
+        return;
+      }
+    }
+    state.draft[field.id] = value;
+    state.touched.add(field.id);
+    refreshFieldStates();
+    updateSummaries();
+    applyPresentation();
+    applyMapLayers();
+    syncMapControls();
+    updatePending();
+    if (field.id === 'maskIdentifiers') renderDevices();
+    if (field.id === 'deviceName' || field.id === 'sessionPrefix') updateFieldError(field);
+    if (field.id === 'theme') applyTheme();
+  }
+
+  function onSettingsClick(event) {
+    const showBtn = event.target.closest('[data-show-secret]');
+    if (showBtn) {
+      const id = showBtn.dataset.showSecret;
+      const input = $(`#in-${id}`);
+      if (!input || input.disabled) return;
+      const reveal = input.type === 'password';
+      input.type = reveal ? 'text' : 'password';
+      showBtn.textContent = reveal ? 'Hide' : 'Show';
+      showBtn.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+      const field = FIELD_BY_ID[id];
+      showBtn.setAttribute('aria-label', `${reveal ? 'Hide' : 'Show'} ${field ? field.label : 'value'}`);
+      return;
+    }
+    const categoryToggle = event.target.closest('[data-category-toggle]');
+    if (categoryToggle) {
+      const id = categoryToggle.dataset.categoryToggle;
+      if (state.openCategories.has(id)) state.openCategories.delete(id);
+      else state.openCategories.add(id);
+      renderSettings();
+      return;
+    }
+    const apiToggle = event.target.closest('[data-api-toggle]');
+    if (apiToggle) {
+      const id = apiToggle.dataset.apiToggle;
+      if (state.openApis.has(id)) state.openApis.delete(id);
+      else state.openApis.add(id);
+      renderSettings();
+      return;
+    }
+    const apiTest = event.target.closest('[data-api-test]');
+    if (apiTest) {
+      if (!apiTest.disabled) onApiTest(apiTest.dataset.apiTest);
+      return;
+    }
+    const actionBtn = event.target.closest('[data-action]');
+    if (actionBtn) {
+      const wrap = actionBtn.closest('[data-field-wrap]');
+      runAction(actionBtn.dataset.action, wrap ? wrap.dataset.fieldWrap : '');
+      return;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Illustrative DEMO dataset (clearly labelled; no live device)
+  // ---------------------------------------------------------------------------
+
+  function createDemoDevices() {
+    const WIFI_COUNT = 1284;
+    const BLE_COUNT = 367;
+    let seed = 0x1f2e3d4c;
+    const rnd = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const wifiPrefixes = ['HomeNet', 'FigTree', 'Cafe', 'NETGEAR', 'Office', 'Guest', 'Lab', 'Casa', 'Studio', 'Library', 'Hotel', 'Airport', 'Garage', 'Kitchen', 'Workshop'];
+    const vendors = ['TP-Link', 'NETGEAR', 'Ubiquiti', 'Cisco', 'Aruba', 'ASUS', 'eero', 'Amazon', 'Espressif', 'Raspberry Pi', 'Apple', 'Samsung', 'GL.iNet', 'D-Link', 'MikroTik'];
+    const bleNames = ['BLE peripheral', 'Nordic UART', 'Tile Mate', 'EnvLogger', 'SensorTag', 'Mi Band', 'Smart Tag', 'Heart Monitor', 'IoT Gateway', 'Beacon'];
+    const bleVendors = ['Nordic', 'Apple', 'Samsung', 'Tile', 'Espressif', 'Garmin', 'Xiaomi', 'Generic'];
+    const ch24 = [1, 6, 11, 2, 3, 4, 5, 7, 8, 9, 10, 12, 13];
+    const ch5 = [36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 149, 153, 157, 161, 165];
+    const devices = [];
+    const wpa2Max = Math.round(WIFI_COUNT * 0.65);
+    const wpa3Max = wpa2Max + Math.round(WIFI_COUNT * 0.24);
+    const band24Max = Math.round(WIFI_COUNT * 0.62);
+    const historyFor = (base) => {
+      const out = [];
+      for (let j = 0; j < 12; j += 1) {
+        out.push(Math.max(-98, Math.min(-28, base + Math.round((rnd() - 0.5) * 10))));
+      }
+      return out;
+    };
+    for (let i = 0; i < WIFI_COUNT; i += 1) {
+      const band = i < band24Max ? '2.4 GHz' : '5 GHz';
+      const security = i < wpa2Max ? 'WPA2' : (i < wpa3Max ? 'WPA3' : 'Open');
+      const channel = band === '2.4 GHz' ? ch24[i % ch24.length] : ch5[i % ch5.length];
+      let ssid = wifiPrefixes[i % wifiPrefixes.length];
+      const suffix = Math.floor(i / wifiPrefixes.length);
+      if (suffix > 0) ssid += i % 3 === 0 ? ' ' + suffix : '_' + suffix;
+      if (band === '5 GHz' && i % 2 === 0) ssid += '_5G';
+      if (security === 'Open' && i % 4 === 0) ssid = 'FreeWiFi_' + (i % 97);
+      if (i % 53 === 0) ssid = '<hidden>';
+      const rssi = -(34 + Math.floor(rnd() * 57));
+      devices.push({
+        id: 'w' + i,
+        type: 'wifi',
+        name: ssid,
+        address: [0x02, (i >> 16) & 0xFF, (i >> 8) & 0xFF, i & 0xFF, (i * 7) & 0xFF, (0x40 + i * 13) & 0xFF]
+          .map((x) => x.toString(16).padStart(2, '0').toUpperCase()).join(':'),
+        vendor: vendors[i % vendors.length],
+        band,
+        channel,
+        security,
+        open: security === 'Open',
+        rssi,
+        seen: `${(1 + (i % 45))} min ago`,
+        history: historyFor(rssi)
+      });
+    }
+    for (let i = 0; i < BLE_COUNT; i += 1) {
+      const name = bleNames[i % bleNames.length] + (i >= bleNames.length ? ' #' + (i + 1) : '');
+      const rssi = -(40 + Math.floor(rnd() * 57));
+      devices.push({
+        id: 'b' + i,
+        type: 'ble',
+        name,
+        address: [0xE4, (i * 11) & 0xFF, (i >> 2) & 0xFF, (i * 5) & 0xFF, (i * 3) & 0xFF, i & 0xFF]
+          .map((x) => x.toString(16).padStart(2, '0').toUpperCase()).join(':'),
+        vendor: bleVendors[i % bleVendors.length],
+        band: 'BLE',
+        channel: null,
+        security: '',
+        open: false,
+        rssi,
+        seen: `${(1 + (i % 30))} min ago`,
+        history: historyFor(rssi)
+      });
+    }
+    return devices;
+  }
+
+  function formatNumber(n) {
+    return Number(n).toLocaleString('en-US');
+  }
+
+  function signalPercent(rssi) {
+    return Math.max(4, Math.min(100, Math.round(((rssi + 95) / 60) * 100)));
+  }
+
+  function maskedAddress(device) {
+    if (!state.settings.maskIdentifiers) return device.address;
+    return device.address.slice(0, 5) + ':••:••:••:••';
+  }
+
+  function wifiCount() { return state.devices.filter((d) => d.type === 'wifi').length; }
+  function bleCount() { return state.devices.filter((d) => d.type === 'ble').length; }
+
+  function updateOverview() {
+    const total = state.devices.length;
+    const setCount = (key, value) => {
+      $$(`[data-count="${key}"]`).forEach((el) => { el.textContent = formatNumber(value); });
+    };
+    setCount('wifi', wifiCount());
+    setCount('ble', bleCount());
+    setCount('all', total);
+    setCount('wifiChip', wifiCount());
+    setCount('bleChip', bleCount());
+
+    const wifiDevices = state.devices.filter((d) => d.type === 'wifi');
+    const bands = {
+      '2.4 GHz': wifiDevices.filter((d) => d.band === '2.4 GHz').length,
+      '5 GHz': wifiDevices.filter((d) => d.band === '5 GHz').length
+    };
+    const security = {
+      WPA2: wifiDevices.filter((d) => d.security === 'WPA2').length,
+      WPA3: wifiDevices.filter((d) => d.security === 'WPA3').length,
+      Open: wifiDevices.filter((d) => d.security === 'Open').length
+    };
+    const updateBarCard = (heading, map) => {
+      const cards = $$('#page-overview .distribution-grid .card');
+      const card = cards.find((c) => (c.querySelector('h2') || {}).textContent === heading);
+      if (!card) return;
+      $$('.bar-row', card).forEach((row) => {
+        const label = row.querySelector('span').textContent.trim();
+        if (!Object.prototype.hasOwnProperty.call(map, label)) return;
+        const pct = Math.round((map[label] / wifiDevices.length) * 100);
+        const bar = row.querySelector('.bar i');
+        const num = row.querySelector('b');
+        if (bar) bar.style.width = pct + '%';
+        if (num) num.textContent = pct + '%';
+      });
+    };
+    updateBarCard('Band distribution', bands);
+    updateBarCard('Network security', security);
+
+    const recent = state.devices.slice().sort((a, b) => b.rssi - a.rssi).filter((d, i) => i < 2 || d.type === 'ble').slice(0, 3);
+    const list = $('#page-overview .discovery-list');
+    if (list) {
+      list.innerHTML = recent.map((d) => {
+        const icon = d.type === 'wifi' ? '#i-wifi' : '#i-bluetooth';
+        const meta = d.type === 'wifi'
+          ? `${d.band} / CH ${d.channel} / ${d.security}`
+          : 'BLE / advertising';
+        return `<li>
+          <svg class="icon" aria-hidden="true"><use href="${icon}"/></svg>
+          <div class="discovery-name"><b>${esc(d.name)}</b><span>${esc(meta)}</span></div>
+          <div class="discovery-rssi"><b>${d.rssi} dBm</b><span class="signal" aria-hidden="true"><i style="width:${signalPercent(d.rssi)}%"></i></span></div>
+        </li>`;
+      }).join('');
+    }
+    const sessionLine = $('#page-logs .session-row span');
+    if (sessionLine) sessionLine.textContent = `${formatNumber(total)} devices / 284 KB`;
+  }
+
+  function deviceRowHtml(device) {
+    const icon = device.type === 'wifi' ? '#i-wifi' : '#i-bluetooth';
+    const metaParts = [];
+    if (device.type === 'wifi') {
+      metaParts.push(device.band, `CH ${device.channel}`, device.security);
+    } else {
+      metaParts.push('BLE', 'advertising');
+    }
+    metaParts.push(maskedAddress(device));
+    const openBadge = device.open ? '<span class="device-open-badge">OPEN</span>' : '';
+    const typeLabel = device.type === 'wifi' ? 'Wi-Fi' : 'BLE';
+    return `<li class="device-row">
+      <button type="button" class="device-button" data-device-id="${esc(device.id)}" aria-label="${esc(`${device.name}, ${typeLabel}, ${device.rssi} dBm. Open details`)}">
+        <svg class="icon" aria-hidden="true"><use href="${icon}"/></svg>
+        <span class="device-main">
+          <span class="device-name">${esc(device.name)}${openBadge}</span>
+          <span class="device-meta">${esc(metaParts.join(' · '))}</span>
+        </span>
+        <span class="device-rssi">
+          <span>${device.rssi} dBm</span>
+          <span class="signal" aria-hidden="true"><i style="width:${signalPercent(device.rssi)}%"></i></span>
+        </span>
+      </button>
+    </li>`;
+  }
+
+  function renderDevices() {
+    const list = $('#device-list');
+    if (!list) return;
+    const query = state.deviceSearch.trim().toLowerCase();
+    const filtered = state.devices.filter((device) => {
+      if (state.deviceFilter === 'wifi' && device.type !== 'wifi') return false;
+      if (state.deviceFilter === 'ble' && device.type !== 'ble') return false;
+      if (!query) return true;
+      const haystack = [device.name, device.address, device.vendor, device.security, device.band, device.type].join(' ').toLowerCase();
+      return haystack.includes(query);
+    }).sort((a, b) => b.rssi - a.rssi);
+    state.filteredDevices = filtered;
+    const visible = filtered.slice(0, state.deviceVisibleCount);
+    list.innerHTML = visible.map(deviceRowHtml).join('');
+    const empty = $('#device-empty');
+    if (empty) empty.hidden = filtered.length !== 0;
+    const moreRow = $('#device-more-row');
+    const moreButton = $('#load-more');
+    if (moreRow && moreButton) {
+      moreRow.hidden = filtered.length <= state.deviceVisibleCount;
+      const remaining = Math.max(0, filtered.length - state.deviceVisibleCount);
+      moreButton.textContent = remaining > 0 ? `Load ${Math.min(40, remaining)} more (${formatNumber(remaining)} remaining)` : 'Load more devices';
+    }
+  }
+
+  function openDeviceInspector(deviceId) {
+    const device = state.devices.find((d) => d.id === deviceId);
+    if (!device) return;
+    const history = device.history || [];
+    const points = history.map((value, index) => {
+      const x = 10 + (index * 280) / Math.max(1, history.length - 1);
+      const clamped = Math.max(-100, Math.min(-30, value));
+      const y = 10 + ((clamped + 30) / -70) * 80;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    const typeLabel = device.type === 'wifi' ? 'Wi-Fi' : 'Bluetooth LE';
+    const body = `
+      <p>Illustrative passive metadata from the DEMO dataset. No live device is connected.</p>
+      <dl class="detail-grid-modal">
+        <dt>Type</dt><dd>${esc(typeLabel)}</dd>
+        <dt>Address</dt><dd>${esc(maskedAddress(device))}</dd>
+        <dt>Vendor</dt><dd>${esc(device.vendor)}</dd>
+        <dt>Band / channel</dt><dd>${esc(device.band)}${device.channel ? ' / CH ' + device.channel : ' / advertising'}</dd>
+        <dt>Security</dt><dd>${esc(device.security || 'Not applicable')}</dd>
+        <dt>RSSI</dt><dd>${device.rssi} dBm</dd>
+        <dt>Last seen</dt><dd>${esc(device.seen)}</dd>
+      </dl>
+      <p class="field-label">Illustrative signal history (12 samples)</p>
+      <svg class="signal-history" viewBox="0 0 300 100" role="img" aria-label="Illustrative signal history for ${esc(device.name)}">
+        <line class="axis" x1="10" y1="50" x2="290" y2="50"/>
+        <polyline class="trace" points="${points}"/>
+      </svg>`;
+    showInfoDialog(device.name, body);
+  }
+
+  function createDeviceLoadMore() {
+    const list = $('#device-list');
+    if (!list || $('#device-more-row')) return;
+    const row = document.createElement('div');
+    row.className = 'load-more-row';
+    row.id = 'device-more-row';
+    row.hidden = true;
+    row.innerHTML = '<button type="button" class="button ghost" id="load-more">Load more devices</button>';
+    list.insertAdjacentElement('afterend', row);
+    $('#load-more').addEventListener('click', () => {
+      state.deviceVisibleCount += 40;
+      renderDevices();
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Map interaction
+  // ---------------------------------------------------------------------------
+
+  function zoomMap(preview, delta) {
+    const svg = $('.map-svg', preview);
+    if (!svg) return;
+    const current = Number(svg.dataset.zoom || '1');
+    const next = Math.max(1, Math.min(2.25, Math.round((current + delta * 0.25) * 100) / 100));
+    svg.dataset.zoom = String(next);
+    svg.style.transform = next > 1 ? `scale(${next})` : '';
+    const buttons = $$('.map-controls button', preview);
+    if (buttons[0]) buttons[0].disabled = next >= 2.25;
+    if (buttons[1]) buttons[1].disabled = next <= 1;
+  }
+
+  function setupMaps() {
+    $$('.map-preview').forEach((preview) => {
+      $$('.map-markers circle', preview).forEach((circle) => {
+        if (!circle.classList.contains('marker-ble') && !circle.classList.contains('marker-open')) {
+          circle.classList.add('marker-wifi');
+        }
+      });
+      const controls = $('.map-controls', preview);
+      if (!controls) return;
+      controls.removeAttribute('aria-hidden');
+      const buttons = $$('button', controls);
+      buttons.forEach((button, index) => {
+        button.removeAttribute('tabindex');
+        button.type = 'button';
+        button.setAttribute('aria-label', index === 0 ? 'Zoom in' : 'Zoom out');
+        button.addEventListener('click', () => zoomMap(preview, index === 0 ? 1 : -1));
+      });
+      if (buttons[1]) buttons[1].disabled = true;
+    });
+    const mapCheckboxes = $$('#page-map .toggle-grid .switch-row input');
+    const ids = ['showWifiMarkers', 'showBleMarkers', 'showSurveyRoute', 'clusterMarkers', 'followLocation', 'offlineCaching'];
+    mapCheckboxes.forEach((input, index) => {
+      const id = ids[index];
+      if (!id) return;
+      input.dataset.setting = id;
+      input.id = `map-${id}`;
+      const label = input.closest('.switch-row');
+      if (label) label.htmlFor = `map-${id}`;
+    });
+    const grid = $('#page-map .toggle-grid');
+    if (grid) grid.addEventListener('input', (event) => {
+      if (event.target.closest('[data-setting]')) onSettingInput(event);
+    });
+  }
+
+  function applyMapFilter() {
+    $$('[data-map-filter]').forEach((button) => {
+      const active = button.dataset.mapFilter === state.mapFilter;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    const preview = $('#page-map .map-preview');
+    if (preview) preview.setAttribute('data-filter', state.mapFilter);
+  }
+
+  function syncMapControls() {
+    const ids = ['showWifiMarkers', 'showBleMarkers', 'showSurveyRoute', 'clusterMarkers', 'followLocation', 'offlineCaching'];
+    ids.forEach((id) => {
+      const input = $(`#map-${id}`);
+      if (!input) return;
+      const field = FIELD_BY_ID[id];
+      const reason = field ? disabledReason(field, state.draft) : null;
+      input.checked = Boolean(state.draft[id]);
+      input.disabled = Boolean(reason);
+      input.title = reason || '';
+    });
+  }
+
+  function applyMapLayers() {
+    $$('.map-preview').forEach((preview) => {
+      preview.classList.toggle('hide-wifi', !state.draft.showWifiMarkers);
+      preview.classList.toggle('hide-ble', !state.draft.showBleMarkers);
+      preview.classList.toggle('hide-route', !state.draft.showSurveyRoute);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Logs export (illustrative DEMO data only)
+  // ---------------------------------------------------------------------------
+
+  function demoWigleCsv() {
+    const lines = ['MAC,SSID,AuthMode,FirstSeen,Channel,RSSI,Latitude,Longitude,Altitude,Accuracy,Type'];
+    state.devices.filter((d) => d.type === 'wifi').slice(0, 25).forEach((d) => {
+      const auth = d.security === 'Open' ? '[ESS]' : (d.security === 'WPA3' ? '[WPA3-PSK-CCMP][ESS]' : '[WPA2-PSK-CCMP][ESS]');
+      lines.push([d.address, `"${d.name.replace(/"/g, '""')}"`, auth, '', d.channel, d.rssi, '', '', '', '', 'WIFI'].join(','));
+    });
+    return lines.join('\n');
+  }
+
+  function demoGeoJson() {
+    const features = state.devices.slice(0, 25).map((d) => ({
+      type: 'Feature',
+      geometry: null,
+      properties: {
+        name: d.name,
+        type: d.type,
+        address: d.address,
+        vendor: d.vendor,
+        rssi_dbm: d.rssi,
+        band: d.band,
+        channel: d.channel,
+        security: d.security || null,
+        location_status: 'no_fix'
+      }
+    }));
+    return JSON.stringify({
+      type: 'FeatureCollection',
+      note: 'Illustrative DEMO export. No GNSS fix was available, so geometries are null.',
+      features
+    }, null, 2);
+  }
+
+  function demoGpx() {
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Figlicious2 DEMO export" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>Figlicious2 DEMO survey</name><desc>No GNSS fix available: track points omitted. Illustrative demo data only.</desc></metadata>
+  <trk><name>figlicious2-demo</name><trkseg/></trk>
+</gpx>`;
+  }
+
+  function demoKml() {
+    const placemarks = state.devices.slice(0, 25).map((d) =>
+      `    <Placemark><name>${esc(d.name)}</name><description>${esc(`${d.type.toUpperCase()} ${d.address} · ${d.rssi} dBm · no GNSS fix`)}</description></Placemark>`).join('\n');
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Figlicious2 DEMO survey</name>
+${placemarks}
+  </Document>
+</kml>`;
+  }
+
+  function bindLogs() {
+    $$('.format-button').forEach((button) => {
+      button.addEventListener('click', () => {
+        const label = button.textContent.trim();
+        if (label.includes('WiGLE')) {
+          downloadText('figlicious2-demo-wigle.csv', demoWigleCsv(), 'text/csv;charset=utf-8');
+        } else if (label.includes('GeoJSON')) {
+          downloadText('figlicious2-demo.geojson', demoGeoJson(), 'application/geo+json;charset=utf-8');
+        } else {
+          downloadText('figlicious2-demo.gpx', demoGpx(), 'application/gpx+xml;charset=utf-8');
+          downloadText('figlicious2-demo.kml', demoKml(), 'application/vnd.google-earth.kml+xml;charset=utf-8');
+        }
+        toast(`Exported illustrative DEMO ${label} data — no live device connected.`);
+      });
+    });
+    $$('.session-list .text-button').forEach((button) => {
+      button.addEventListener('click', (event) => {
+        event.preventDefault();
+        const row = button.closest('.session-row');
+        const filename = row && row.querySelector('b') ? row.querySelector('b').textContent.trim() : 'session.csv';
+        const content = demoWigleCsv();
+        downloadText(filename.endsWith('.csv') ? filename : filename + '.csv', content, 'text/csv;charset=utf-8');
+        toast('Downloaded illustrative DEMO session — no live device connected.');
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Navigation
+  // ---------------------------------------------------------------------------
+
+  const TABS = ['overview', 'map', 'devices', 'logs', 'settings'];
+  const TAB_TITLES = {
+    overview: 'Overview',
+    map: 'Map',
+    devices: 'Devices',
+    logs: 'Logs',
+    settings: 'Settings'
+  };
+
+  function activateTab(tab, options) {
+    const opts = options || {};
+    if (!TABS.includes(tab)) tab = 'overview';
+    if (state.activeTab && state.activeTab !== tab) {
+      state.tabScroll[state.activeTab] = window.scrollY || 0;
+    }
+    state.activeTab = tab;
+    $$('#main .page').forEach((section) => {
+      section.hidden = section.dataset.page !== tab;
+    });
+    $$('.app-nav .nav-item').forEach((button) => {
+      const active = button.dataset.tab === tab;
+      button.classList.toggle('is-active', active);
+      if (active) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
+    const title = $('#page-title');
+    if (title) title.textContent = TAB_TITLES[tab];
+    document.title = `${TAB_TITLES[tab]} — Figlicious2`;
+    updatePageContext();
+    if (opts.updateHash !== false) {
+      const hash = '#' + tab;
+      if (window.location.hash !== hash) {
+        try { window.history.replaceState(null, '', hash); } catch (_) { window.location.hash = tab; }
+      }
+    }
+    const targetScroll = opts.focusMain === false ? 0 : (state.tabScroll[tab] || 0);
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: targetScroll, behavior: 'auto' });
+      if (opts.focusMain !== false) {
+        const main = $('#main');
+        if (main) main.focus({ preventScroll: true });
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Initialization
+  // ---------------------------------------------------------------------------
+
+  function bindGlobalEvents() {
+    const nav = $('.app-nav');
+    if (nav) {
+      nav.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-tab]');
+        if (button) activateTab(button.dataset.tab);
+      });
+    }
+    $$('[data-go]').forEach((button) => {
+      button.addEventListener('click', () => activateTab(button.dataset.go));
+    });
+
+    const settingsSearch = $('#settings-search');
+    if (settingsSearch) {
+      settingsSearch.addEventListener('input', () => {
+        state.settingsSearch = settingsSearch.value;
+        renderSettings();
+      });
+      settingsSearch.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && settingsSearch.value) {
+          settingsSearch.value = '';
+          state.settingsSearch = '';
+          renderSettings();
+        }
+      });
+    }
+    const expandAll = $('#expand-all');
+    if (expandAll) {
+      expandAll.addEventListener('click', () => {
+        const allOpen = SETTINGS_SCHEMA.every((c) => state.openCategories.has(c.id));
+        if (allOpen) state.openCategories.clear();
+        else SETTINGS_SCHEMA.forEach((c) => state.openCategories.add(c.id));
+        renderSettings();
+      });
+    }
+    const settingsList = $('#settings-list');
+    if (settingsList) {
+      settingsList.addEventListener('input', onSettingInput);
+      settingsList.addEventListener('click', onSettingsClick);
+    }
+    const apply = $('#apply');
+    if (apply) apply.addEventListener('click', applySettings);
+    const discard = $('#discard');
+    if (discard) discard.addEventListener('click', discardChanges);
+
+    const deviceSearch = $('#device-search');
+    if (deviceSearch) {
+      deviceSearch.addEventListener('input', () => {
+        state.deviceSearch = deviceSearch.value;
+        state.deviceVisibleCount = 40;
+        renderDevices();
+      });
+    }
+    $$('[data-device-filter]').forEach((button) => {
+      button.addEventListener('click', () => {
+        state.deviceFilter = button.dataset.deviceFilter;
+        state.deviceVisibleCount = 40;
+        $$('[data-device-filter]').forEach((b) => {
+          const active = b.dataset.deviceFilter === state.deviceFilter;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        renderDevices();
+      });
+    });
+    const deviceList = $('#device-list');
+    if (deviceList) {
+      deviceList.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-device-id]');
+        if (button) openDeviceInspector(button.dataset.deviceId);
+      });
+    }
+
+    $$('[data-map-filter]').forEach((button) => {
+      button.addEventListener('click', () => {
+        state.mapFilter = button.dataset.mapFilter;
+        applyMapFilter();
+      });
+    });
+
+    bindLogs();
+
+    if (window.matchMedia) {
+      const media = window.matchMedia('(prefers-color-scheme: dark)');
+      const listener = () => { if (state.themePref === 'system') applyTheme(); };
+      if (media.addEventListener) media.addEventListener('change', listener);
+      else if (media.addListener) media.addListener(listener);
+    }
+
+    window.addEventListener('hashchange', () => {
+      const tab = (window.location.hash || '').replace(/^#/, '');
+      if (TABS.includes(tab) && tab !== state.activeTab) activateTab(tab, { updateHash: false });
+    });
+  }
+
+  function init() {
+    state.devices = createDemoDevices();
+    applyTheme();
+    createDeviceLoadMore();
+    setupMaps();
+    renderSettings();
+    syncMapControls();
+    applyMapLayers();
+    applyMapFilter();
+    applyPresentation();
+    updateOverview();
+    renderDevices();
+    updatePending();
+    updateStatusBar();
+    bindGlobalEvents();
+    const hashTab = (window.location.hash || '').replace(/^#/, '');
+    activateTab(TABS.includes(hashTab) ? hashTab : 'overview', { updateHash: false, focusMain: false });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

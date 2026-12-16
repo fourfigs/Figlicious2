@@ -14,7 +14,7 @@ header-only C++17.
 | Total | | 12,731 |
 
 Evidence markers used throughout: **grounded** = string/offset present in the
-supplied HaleHound-CYD v3.9.4 slices; **[INFERRED]** = structural choice;
+supplied Figlicious2 v3.9.4 slices; **[INFERRED]** = structural choice;
 **[UNKNOWN]** = not present in the slices.
 
 The method tables enumerate every public type and entry point; private helpers
@@ -25,7 +25,7 @@ are named where they implement a distinct workflow (for example `stopAll`,
 
 ## 1. Program shape
 
-```
+```text
 src/core/                     headless core library (header-only, platform-free)
   common/                     time, errors, logging, alerts, config, guard
   wifi/                       Wi-Fi radio boundary, types, subsystem, EAPOL

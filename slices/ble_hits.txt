@@ -122,7 +122,7 @@
 39237 blePred
 39292 Not connectable (beacon/spam)
 39310 Target not connectable
-395e0 HaleHound BLE Predator - GATT DUMP
+395e0 FIGlicious BLE Predator - GATT DUMP
 39714 /wp_loot/ble_hp_%lu.txt
 3972c   BLE PREDATOR - HONEYPOT LOOT
 397a2 --- GATT TABLE ---

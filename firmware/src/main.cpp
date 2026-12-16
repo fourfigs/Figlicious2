@@ -5,6 +5,7 @@
 #include <cstring>
 #include <ctime>
 
+#include "app/good_karma.hpp"
 #include "app/radios.hpp"
 #include "app/ble_fields.hpp"
 #include "board/board_profile.hpp"
@@ -24,6 +25,10 @@
 #include "freertos/task.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+
+#ifdef FIGLICIOUS_ARDUINO_COMPAT
+#include "arduino_foundation.hpp"
+#endif
 
 void runDiagnostics(void);
 
@@ -74,10 +79,15 @@ class Log final : public core::ILogSink {
   bool sdReady_{false};
 };
 using View = ui::Snapshot;
-enum class Command : std::uint8_t { Wifi, Ble, Active, Previous, Next, Visibility, Export };
+enum class Command : std::uint8_t {
+  Wifi, Ble, Active, Visibility, Export, DeviceFilter, DevicePrevious,
+  DeviceNext, Theme, KarmaEnter, KarmaLeave, KarmaPrevious, KarmaNext,
+  KarmaAttack, KarmaFirst, KarmaSecond
+};
 struct QueuedCommand {
   Command command{};
   core::MacAddress address{};
+  int value{0};
 };
 
 class Runtime final {
@@ -90,6 +100,7 @@ class Runtime final {
                 message(alert.detail.empty() ? alert.subject.c_str() : alert.detail.c_str());
               }),
               wifiRadio_(queue_), bleRadio_(queue_),
+              karma_(wifiRadio_),
               wifi_(&wifiRadio_, nullptr, &log_, &alerts_, &clock_),
               ble_(&bleRadio_, nullptr, nullptr, &log_, &alerts_, &clock_),
               wardriver_(clock_, &log_, &alerts_),
@@ -99,6 +110,7 @@ class Runtime final {
       std::uint8_t value;
       if (nvs_get_u8(nvs, "wifi", &value) == ESP_OK) view_.wifiEnabled = value;
       if (nvs_get_u8(nvs, "ble", &value) == ESP_OK) view_.bleEnabled = value;
+      if (nvs_get_u8(nvs, "dark", &value) == ESP_OK) view_.darkTheme = value != 0;
       nvs_close(nvs);
     }
     wardriver_.setWifiSubsystem(&wifi_);
@@ -115,8 +127,9 @@ class Runtime final {
   }
   bool ready() const { return queue_ && commands_ && mutex_; }
   void setSd(bool value) { sdReady_ = value; view_.sdUp = value; log_.setSd(value); }
-  void send(Command value, core::MacAddress address = {}) {
-    const QueuedCommand command{value, address};
+  void setScreen(int width, int height) { screenW_ = width; screenH_ = height; }
+  void send(Command value, core::MacAddress address = {}, int arg = 0) {
+    const QueuedCommand command{value, address, arg};
     if (xQueueSend(commands_, &command, 0) != pdTRUE)
       ESP_LOGW(kTag, "UI command queue full");
   }
@@ -165,22 +178,92 @@ class Runtime final {
       view_.drops = status.counters.dropped + wifiRadio_.drops() + bleRadio_.drops();
       view_.heap = esp_get_free_heap_size();
       view_.stack = uxTaskGetStackHighWaterMark(nullptr);
-      const auto& records = wardriver_.wifiRecords();
-      if (wifiOffset_ >= records.size()) wifiOffset_ = records.empty() ? 0 : (records.size() - 1) / 2 * 2;
-      view_.wifiOffset = static_cast<unsigned>(wifiOffset_);
-      view_.wifiRecords = static_cast<unsigned>(records.size());
-      for (std::size_t i = 0; i < 2; ++i) {
-        auto& item = view_.wifiItems[i];
+      view_.uptimeSeconds =
+          static_cast<std::uint32_t>(esp_timer_get_time() / 1000000LL);
+      const auto& wifiRecords = wardriver_.wifiRecords();
+      const auto& bleRecords = wardriver_.bleRecords();
+      const std::size_t wifiCount = wifiRecords.size();
+      const std::size_t bleCount = bleRecords.size();
+      const std::size_t total = deviceFilter_ == 1
+                                    ? wifiCount
+                                    : (deviceFilter_ == 2 ? bleCount
+                                                          : wifiCount + bleCount);
+      const int visible = ui::ScreenLayout(screenW_, screenH_).deviceVisibleRows();
+      const std::size_t step =
+          static_cast<std::size_t>(visible > 0 ? visible : 1);
+      if (deviceOffset_ >= total)
+        deviceOffset_ = total == 0 ? 0 : (total - 1) / step * step;
+      view_.deviceFilter = deviceFilter_;
+      view_.deviceOffset = static_cast<unsigned>(deviceOffset_);
+      view_.deviceRecords = static_cast<unsigned>(total);
+      view_.wifiRecords = static_cast<unsigned>(wifiCount);
+      view_.bleRecords = static_cast<unsigned>(bleCount);
+      for (int i = 0; i < visible && i < ui::kMaxDeviceRows; ++i) {
+        auto& item = view_.deviceItems[i];
         item = {};
-        if (wifiOffset_ + i >= records.size()) continue;
-        const auto& ap = records[wifiOffset_ + i].ap;
-        std::snprintf(item.ssid, sizeof(item.ssid), "%.32s",
-                      ap.ssid.empty() ? "<hidden>" : ap.ssid.c_str());
-        for (char& ch : item.ssid)
-          if (ch != '\0' && (static_cast<unsigned char>(ch) < 32 ||
-                             static_cast<unsigned char>(ch) > 126)) ch = '?';
-        std::snprintf(item.bssid, sizeof(item.bssid), "%s", ap.bssid.toString().c_str());
-        item.hidden = std::find(hiddenWifi_.begin(), hiddenWifi_.end(), ap.bssid) != hiddenWifi_.end();
+        const std::size_t index = deviceOffset_ + static_cast<std::size_t>(i);
+        if (index >= total) continue;
+        const bool isWifi = deviceFilter_ == 1 ||
+                            (deviceFilter_ == 0 && index < wifiCount);
+        if (isWifi) {
+          const auto& ap = wifiRecords[index].ap;
+          std::snprintf(item.name, sizeof(item.name), "%.32s",
+                        ap.ssid.empty() ? "<hidden>" : ap.ssid.c_str());
+          for (char& ch : item.name)
+            if (ch != '\0' && (static_cast<unsigned char>(ch) < 32 ||
+                               static_cast<unsigned char>(ch) > 126)) ch = '?';
+          std::snprintf(item.address, sizeof(item.address), "%s",
+                        ap.bssid.toString().c_str());
+          item.rssi = ap.rssiDbm;
+          item.channel = ap.channel;
+          item.hidden =
+              std::find(hiddenWifi_.begin(), hiddenWifi_.end(), ap.bssid) !=
+              hiddenWifi_.end();
+          item.ble = false;
+          item.open = ap.authMode == core::WifiAuthMode::Open;
+        } else {
+          const std::size_t bleIndex =
+              deviceFilter_ == 2 ? index : index - wifiCount;
+          const auto& device = bleRecords[bleIndex].device;
+          std::snprintf(item.name, sizeof(item.name), "%.32s",
+                        device.name.empty() ? device.address.toString().c_str()
+                                            : device.name.c_str());
+          for (char& ch : item.name)
+            if (ch != '\0' && (static_cast<unsigned char>(ch) < 32 ||
+                               static_cast<unsigned char>(ch) > 126)) ch = '?';
+          std::snprintf(item.address, sizeof(item.address), "%s",
+                        device.address.toString().c_str());
+          item.rssi = device.rssiDbm;
+          item.channel = 0;
+          item.hidden = false;
+          item.ble = true;
+          item.open = false;
+        }
+      }
+      const auto karmaStatus = karma_.engine().status();
+      if (karmaOffset_ >= karmaStatus.ssidCount)
+        karmaOffset_ = karmaStatus.ssidCount == 0
+                           ? 0
+                           : (karmaStatus.ssidCount - 1) / 2 * 2;
+      view_.karmaCount = static_cast<unsigned>(karmaStatus.ssidCount);
+      view_.karmaProbes = karmaStatus.probes;
+      view_.karmaClients = static_cast<unsigned>(karmaStatus.clients);
+      view_.karmaOffset = static_cast<unsigned>(karmaOffset_);
+      view_.karmaSelected = karmaStatus.selected;
+      view_.karmaCollecting = karma_.collecting();
+      view_.karmaApUp = karma_.attacking();
+      std::snprintf(view_.karmaTarget, sizeof(view_.karmaTarget), "%.32s",
+                    karmaStatus.selectedSsid.c_str());
+      const auto& karmaEntries = karma_.engine().entries();
+      for (std::size_t i = 0; i < 2; ++i) {
+        auto& item = view_.karmaItems[i];
+        item = {};
+        const std::size_t index = karmaOffset_ + i;
+        if (index >= karmaStatus.ssidCount) continue;
+        const auto& entry = karmaEntries[index];
+        std::snprintf(item.ssid, sizeof(item.ssid), "%.32s", entry.ssid.c_str());
+        item.probes = entry.probes;
+        item.selected = static_cast<int>(index) == karmaStatus.selected;
       }
       xSemaphoreGive(mutex_);
     }
@@ -210,10 +293,116 @@ class Runtime final {
       }
       return;
     }
-    if (cmd == Command::Previous || cmd == Command::Next) {
-      if (cmd == Command::Previous && wifiOffset_ >= 2) wifiOffset_ -= 2;
-      if (cmd == Command::Next && wifiOffset_ + 2 < wardriver_.wifiRecords().size())
-        wifiOffset_ += 2;
+    if (cmd == Command::Theme) {
+      bool next = false;
+      if (xSemaphoreTake(mutex_, portMAX_DELAY) == pdTRUE) {
+        view_.darkTheme = !view_.darkTheme;
+        next = view_.darkTheme;
+        xSemaphoreGive(mutex_);
+      }
+      nvs_handle_t nvs;
+      if (nvs_open("figlicious", NVS_READWRITE, &nvs) == ESP_OK) {
+        nvs_set_u8(nvs, "dark", next ? 1 : 0);
+        nvs_commit(nvs);
+        nvs_close(nvs);
+      }
+      ESP_LOGI(kTag, "Theme %s", next ? "Dark Fig" : "Fig & Cream");
+      return;
+    }
+    if (cmd == Command::DeviceFilter) {
+      if (queued.value >= 0 && queued.value <= 2) {
+        deviceFilter_ = static_cast<std::uint8_t>(queued.value);
+        deviceOffset_ = 0;
+      }
+      return;
+    }
+    if (cmd == Command::DevicePrevious || cmd == Command::DeviceNext) {
+      const std::size_t wifiCount = wardriver_.wifiRecords().size();
+      const std::size_t bleCount = wardriver_.bleRecords().size();
+      const std::size_t total = deviceFilter_ == 1
+                                    ? wifiCount
+                                    : (deviceFilter_ == 2 ? bleCount
+                                                          : wifiCount + bleCount);
+      const int visible = ui::ScreenLayout(screenW_, screenH_).deviceVisibleRows();
+      const std::size_t step =
+          static_cast<std::size_t>(visible > 0 ? visible : 1);
+      if (cmd == Command::DevicePrevious && deviceOffset_ >= step)
+        deviceOffset_ -= step;
+      if (cmd == Command::DeviceNext && deviceOffset_ + step < total)
+        deviceOffset_ += step;
+      return;
+    }
+    if (cmd == Command::KarmaEnter) {
+      if (wifi_.status().mode == core::WifiMode::Scanner) {
+        const auto stop = wifi_.stopScanner();
+        if (!stop.isOk()) { message(stop.error.detail.c_str()); return; }
+      }
+      if (!wifi_.status().started) {
+        const auto start = wifi_.start({});
+        if (!start.isOk()) { message(start.error.detail.c_str()); return; }
+      }
+      const auto started = karma_.start();
+      if (started.isOk()) {
+        lastKarmaProbeLog_ = 0;
+        ESP_LOGI("FIG2", "Good Karma: collection started");
+        message("Listening for probe requests");
+      } else {
+        ESP_LOGW("FIG2", "Good Karma: start failed: %s",
+                 started.error.detail.c_str());
+        message(started.error.detail.c_str());
+      }
+      return;
+    }
+    if (cmd == Command::KarmaLeave) {
+      const auto stopped = karma_.stop();
+      karmaOffset_ = 0;
+      ESP_LOGI("FIG2", "Good Karma: stopped");
+      if (!stopped.isOk()) message(stopped.error.detail.c_str());
+      if (!snapshot().wifiEnabled) {
+        if (wifi_.status().started) wifi_.stop();
+      } else if (wifi_.status().started &&
+                 wifi_.status().mode == core::WifiMode::Idle) {
+        const auto scanner = wifi_.startScanner(wifiRequest());
+        if (!scanner.isOk()) message(scanner.error.detail.c_str());
+      }
+      return;
+    }
+    if (cmd == Command::KarmaPrevious || cmd == Command::KarmaNext) {
+      const std::size_t count = karma_.engine().ssidCount();
+      if (cmd == Command::KarmaPrevious) {
+        if (karmaOffset_ >= 2) karmaOffset_ -= 2;
+      } else if (karmaOffset_ + 2 < count) {
+        karmaOffset_ += 2;
+      }
+      return;
+    }
+    if (cmd == Command::KarmaFirst || cmd == Command::KarmaSecond) {
+      const std::size_t index =
+          karmaOffset_ + (cmd == Command::KarmaSecond ? 1 : 0);
+      const auto selected = karma_.select(index);
+      if (!selected.isOk()) message("No probed SSID selected");
+      else {
+        const auto* entry = karma_.engine().selectedEntry();
+        ESP_LOGI("FIG2", "Good Karma: selected %s",
+                 entry ? entry->ssid.c_str() : "?");
+      }
+      return;
+    }
+    if (cmd == Command::KarmaAttack) {
+      const auto status = karma_.toggleAttack();
+      if (!status.isOk()) {
+        ESP_LOGW("FIG2", "Good Karma: attack toggle failed: %s",
+                 status.error.detail.c_str());
+        message(status.error.detail.c_str());
+      } else if (karma_.attacking()) {
+        const auto* entry = karma_.engine().selectedEntry();
+        ESP_LOGI("FIG2", "Good Karma: rogue AP up on %.32s",
+                 entry ? entry->ssid.c_str() : "?");
+        message("Rogue AP active");
+      } else {
+        ESP_LOGI("FIG2", "Good Karma: rogue AP stopped, collecting again");
+        message("Listening for probe requests");
+      }
       return;
     }
     if (cmd == Command::Active) {
@@ -264,6 +453,34 @@ class Runtime final {
   void process(const RadioEvent& event) {
     const auto address = core::MacAddress::fromBytes(event.address);
     if (!address.valid || address.isZero()) return;
+    if (event.kind == RadioEvent::Kind::WifiProbe) {
+      core::WifiProbeObservation probe;
+      probe.transmitter = address;
+      probe.ssid.assign(reinterpret_cast<const char*>(event.data), event.length);
+      probe.channel = event.channel;
+      probe.rssiDbm = event.rssi;
+      probe.at = clock_.nowUtc();
+      wifi_.onProbe(probe);
+      const bool collecting = karma_.collecting() && !karma_.attacking();
+      karma_.observeProbe(probe);
+      if (collecting) {
+        const std::uint32_t nowMs =
+            static_cast<std::uint32_t>(esp_timer_get_time() / 1000);
+        if (lastKarmaProbeLog_ == 0 ||
+            nowMs - lastKarmaProbeLog_ >= 2000) {
+          lastKarmaProbeLog_ = nowMs;
+          const auto karma = karma_.engine().status();
+          ESP_LOGI("FIG2",
+                   "Good Karma: %lu probes, %u ssids, %u clients, "
+                   "last '%.32s' ch%u %ddBm",
+                   static_cast<unsigned long>(karma.probes),
+                   static_cast<unsigned>(karma.ssidCount),
+                   static_cast<unsigned>(karma.clients), probe.ssid.c_str(),
+                   static_cast<unsigned>(probe.channel), probe.rssiDbm);
+        }
+      }
+      return;
+    }
     if (event.kind == RadioEvent::Kind::WifiAp) {
       core::WifiApObservation ap;
       ap.bssid = address;
@@ -374,6 +591,7 @@ class Runtime final {
       for (int n = 0; n < FIGLICIOUS_EVENT_QUEUE_CAPACITY &&
                       xQueueReceive(queue_, &event, 0) == pdTRUE; ++n)
         process(event);
+      karma_.tick(static_cast<std::uint32_t>(esp_timer_get_time() / 1000));
       update();
       vTaskDelay(pdMS_TO_TICKS(100));
     }
@@ -383,7 +601,12 @@ class Runtime final {
   SemaphoreHandle_t mutex_{};
   bool sdReady_{false};
   bool activeScan_{false};
-  std::size_t wifiOffset_{0};
+  std::size_t deviceOffset_{0};
+  std::uint8_t deviceFilter_{0};
+  std::size_t karmaOffset_{0};
+  std::uint32_t lastKarmaProbeLog_{0};
+  int screenW_{320};
+  int screenH_{240};
   std::vector<core::MacAddress> hiddenWifi_{};
   core::MacAddress lastWifiAddress_{};
   View view_{};
@@ -392,6 +615,7 @@ class Runtime final {
   core::CallbackAlertSink alerts_;
   WifiRadio wifiRadio_;
   BleRadio bleRadio_;
+  GoodKarmaService karma_;
   core::WifiSubsystem wifi_;
   core::BleSubsystem ble_;
   core::WardriverEngine wardriver_;
@@ -399,17 +623,19 @@ class Runtime final {
 };
 
 struct SavedCalibration {
-  std::uint32_t magic{0x46494734};
+  std::uint32_t magic{0x46494735};
   std::uint16_t minX{}, maxX{}, minY{}, maxY{};
   std::uint8_t invertX{}, invertY{};
+  std::uint8_t rotation{0xFF};
 };
-bool loadCalibration(bsp::Touch& touch) {
+bool loadCalibration(bsp::Touch& touch, std::uint8_t rotation) {
   nvs_handle_t nvs;
   if (nvs_open("figlicious", NVS_READONLY, &nvs) != ESP_OK) return false;
   SavedCalibration saved;
   std::size_t size = sizeof(saved);
   const bool ok = nvs_get_blob(nvs, "touch", &saved, &size) == ESP_OK &&
-                  size == sizeof(saved) && saved.magic == 0x46494734 &&
+                  size == sizeof(saved) && saved.magic == 0x46494735 &&
+                  saved.rotation == rotation &&
                   saved.invertX <= 1 && saved.invertY <= 1 &&
                   saved.maxX > saved.minX + 200 && saved.maxY > saved.minY + 200;
   nvs_close(nvs);
@@ -467,6 +693,7 @@ bool calibrate(bsp::Display& display, bsp::Touch& touch) {
   saved.maxY = calibration.rawMaxY;
   saved.invertX = calibration.invertX;
   saved.invertY = calibration.invertY;
+  saved.rotation = display.rotation();
   touch.setCalibration(calibration);
   nvs_handle_t nvs;
   if (nvs_open("figlicious", NVS_READWRITE, &nvs) != ESP_OK) return false;
@@ -497,6 +724,13 @@ extern "C" void app_main(void) {
     err = nvs_flash_init();
   }
   if (err != ESP_OK) ESP_LOGW("FIG2", "NVS unavailable: %s", esp_err_to_name(err));
+#ifdef FIGLICIOUS_ARDUINO_COMPAT
+  if (err != ESP_OK) {
+    ESP_LOGE("FIG2", "Arduino initialization requires NVS");
+    return;
+  }
+  app::initializeArduino();
+#endif
   // Initialize both SPI DMA buses before drawing, so SD setup or failure
   // cleanup cannot reset the display's active DMA channel.
   bsp::SdCard sd;
@@ -514,65 +748,182 @@ extern "C" void app_main(void) {
     vTaskDelay(pdMS_TO_TICKS(1000));
   bsp::Touch touch;
   const bool touchReady = touch.init(board.touch) == ESP_OK;
-  if (touchReady && !app::loadCalibration(touch) && !app::calibrate(display, touch))
-    ESP_LOGW("FIG2", "touch calibration failed");
+  if (touchReady && !app::loadCalibration(touch, display.rotation())) {
+    ESP_LOGI("FIG2", "touch calibration required for rotation %u",
+             static_cast<unsigned>(display.rotation()));
+    if (app::calibrate(display, touch))
+      ESP_LOGI("FIG2", "touch calibration saved");
+    else
+      ESP_LOGW("FIG2", "touch calibration failed");
+  }
   static app::Runtime runtime;
   if (!runtime.ready()) { ESP_LOGE("FIG2", "runtime allocation failed"); return; }
   runtime.setSd(sdReady);
+  runtime.setScreen(display.width(), display.height());
   if (xTaskCreate(app::Runtime::entry, "fig_core", 12288, &runtime, 5, nullptr) != pdPASS) {
     ESP_LOGE("FIG2", "core task failed"); return;
   }
-  ui::Page page = ui::Page::Home;
-  ui::Page drawnPage = ui::Page::Home;
+  const ui::ScreenLayout layout(display.width(), display.height());
+  ui::UiState uiState{};
+  ui::Page drawnPage = ui::Page::Overview;
   bool wasPressed = false;
+  bool pressActive = false;
+  bool dragging = false;
+  int pressX = 0, pressY = 0, lastY = 0;
   bool loggedFirstDraw = false;
   bool needsFullDraw = true;
   ui::Snapshot displayedView{};
   TickType_t lastDraw = 0;
+  TickType_t fullUntil = 0;
   for (;;) {
+    const ui::Page pageBeforeInput = uiState.page;
     const auto sample = touchReady ? touch.read() : bsp::Touch::Sample{};
     int x = 0, y = 0;
-    if (sample.pressed && !wasPressed &&
-        touch.mapToScreen(sample, display.width(), display.height(), &x, &y)) {
-      switch (ui::actionAt(ui::ScreenLayout(display.width(), display.height()), page, x, y)) {
-        case ui::Action::Home: page = ui::Page::Home; break;
-        case ui::Action::Wifi: page = ui::Page::Wifi; break;
-        case ui::Action::Ble: page = ui::Page::Ble; break;
-        case ui::Action::Settings: page = ui::Page::Settings; break;
-        case ui::Action::Tracker: page = ui::Page::Tracker; break;
-        case ui::Action::GoodKarma: page = ui::Page::GoodKarma; break;
-        case ui::Action::ToggleWifi: runtime.send(app::Command::Wifi); break;
-        case ui::Action::ToggleBle: runtime.send(app::Command::Ble); break;
-        case ui::Action::ToggleActive: runtime.send(app::Command::Active); break;
-        case ui::Action::WifiPrevious: runtime.send(app::Command::Previous); break;
-        case ui::Action::WifiNext: runtime.send(app::Command::Next); break;
-        case ui::Action::WifiFirst:
-        case ui::Action::WifiSecond: {
-          const int index = y < ui::ScreenLayout(display.width(), display.height()).row(2, 4).y ? 0 : 1;
-          const auto address = core::MacAddress::parse(displayedView.wifiItems[index].bssid);
-          if (address) runtime.send(app::Command::Visibility, *address);
-          break;
+    if (sample.pressed) {
+      const bool mapped =
+          touch.mapToScreen(sample, display.width(), display.height(), &x, &y);
+      if (!wasPressed) {
+        pressActive = mapped;
+        if (mapped) {
+          pressX = x;
+          pressY = y;
+          lastY = y;
+          dragging = false;
         }
-        case ui::Action::Export: runtime.send(app::Command::Export); break;
-        case ui::Action::Calibrate:
-          if (!app::calibrate(display, touch))
-            ESP_LOGW("FIG2", "touch calibration failed");
+      } else if (pressActive && mapped) {
+        const int dy = y - lastY;
+        if (!dragging && (std::abs(x - pressX) > 8 || std::abs(y - pressY) > 8))
+          dragging = true;
+        if (dragging && dy != 0) {
+          const int index = static_cast<int>(uiState.page);
+          int next = static_cast<int>(uiState.scroll[index]) - dy;
+          if (next < -32768) next = -32768;
+          if (next > 32767) next = 32767;
+          uiState.scroll[index] = static_cast<std::int16_t>(next);
+          ui::clampScroll(layout, uiState, displayedView);
           needsFullDraw = true;
-          break;
-        case ui::Action::None: break;
+          fullUntil = xTaskGetTickCount() + pdMS_TO_TICKS(250);
+          lastDraw = 0;
+        }
+        lastY = y;
       }
-      lastDraw = 0;
+    } else {
+      if (wasPressed && pressActive && !dragging) {
+        const ui::Action action =
+            ui::actionAt(layout, uiState, displayedView, pressX, pressY);
+        bool acted = true;
+        switch (action) {
+          case ui::Action::TabOverview: uiState.page = ui::Page::Overview; break;
+          case ui::Action::TabMap: uiState.page = ui::Page::Map; break;
+          case ui::Action::TabDevices: uiState.page = ui::Page::Devices; break;
+          case ui::Action::TabLogs: uiState.page = ui::Page::Logs; break;
+          case ui::Action::TabSettings: uiState.page = ui::Page::Settings; break;
+          case ui::Action::MapFilterAll: uiState.mapFilter = 0; break;
+          case ui::Action::MapFilterWifi: uiState.mapFilter = 1; break;
+          case ui::Action::MapFilterBle: uiState.mapFilter = 2; break;
+          case ui::Action::MapFilterOpen: uiState.mapFilter = 3; break;
+          case ui::Action::DeviceFilterAll:
+            runtime.send(app::Command::DeviceFilter, {}, 0);
+            break;
+          case ui::Action::DeviceFilterWifi:
+            runtime.send(app::Command::DeviceFilter, {}, 1);
+            break;
+          case ui::Action::DeviceFilterBle:
+            runtime.send(app::Command::DeviceFilter, {}, 2);
+            break;
+          case ui::Action::DevicePrevious:
+            runtime.send(app::Command::DevicePrevious);
+            break;
+          case ui::Action::DeviceNext:
+            runtime.send(app::Command::DeviceNext);
+            break;
+          case ui::Action::DeviceRow: {
+            const int row = layout.deviceRowAt(pressY);
+            if (row >= 0 && row < ui::kMaxDeviceRows) {
+              const auto& item = displayedView.deviceItems[row];
+              if (!item.ble && item.address[0]) {
+                const auto address = core::MacAddress::parse(item.address);
+                if (address) runtime.send(app::Command::Visibility, *address);
+              }
+            }
+            break;
+          }
+          case ui::Action::Export: runtime.send(app::Command::Export); break;
+          case ui::Action::GoodKarma: uiState.page = ui::Page::GoodKarma; break;
+          case ui::Action::KarmaPrevious:
+            runtime.send(app::Command::KarmaPrevious);
+            break;
+          case ui::Action::KarmaNext: runtime.send(app::Command::KarmaNext); break;
+          case ui::Action::KarmaAttack:
+            runtime.send(app::Command::KarmaAttack);
+            break;
+          case ui::Action::KarmaFirst:
+            runtime.send(app::Command::KarmaFirst);
+            break;
+          case ui::Action::KarmaSecond:
+            runtime.send(app::Command::KarmaSecond);
+            break;
+          case ui::Action::SettingsCategory: {
+            const int category = ui::settingsCategoryAt(
+                layout, uiState, displayedView, pressY);
+            if (category >= 0 && category < ui::kSettingsCategoryCount)
+              uiState.settingsOpen[category] = !uiState.settingsOpen[category];
+            break;
+          }
+          case ui::Action::SettingsApiToggle: {
+            const int api =
+                ui::settingsApiAt(layout, uiState, displayedView, pressY);
+            if (api >= 0 && api < ui::kSettingsApiCount)
+              uiState.apiOpen[api] = !uiState.apiOpen[api];
+            break;
+          }
+          case ui::Action::ToggleWifi: runtime.send(app::Command::Wifi); break;
+          case ui::Action::ToggleBle: runtime.send(app::Command::Ble); break;
+          case ui::Action::ToggleActive: runtime.send(app::Command::Active); break;
+          case ui::Action::ToggleTheme: runtime.send(app::Command::Theme); break;
+          case ui::Action::Calibrate:
+            if (!app::calibrate(display, touch))
+              ESP_LOGW("FIG2", "touch calibration failed");
+            break;
+          case ui::Action::RestartPrompt: uiState.confirmRestart = true; break;
+          case ui::Action::ConfirmRestart: esp_restart(); break;
+          case ui::Action::CancelRestart: uiState.confirmRestart = false; break;
+          case ui::Action::None: acted = false; break;
+        }
+        if (acted) {
+          needsFullDraw = true;
+          fullUntil = xTaskGetTickCount() + pdMS_TO_TICKS(350);
+          lastDraw = 0;
+        }
+      }
+      pressActive = false;
+      dragging = false;
+    }
+    if (uiState.page != pageBeforeInput) {
+      if (pageBeforeInput == ui::Page::GoodKarma &&
+          uiState.page != ui::Page::GoodKarma) {
+        runtime.send(app::Command::KarmaLeave);
+      } else if (uiState.page == ui::Page::GoodKarma &&
+                 pageBeforeInput != ui::Page::GoodKarma) {
+        runtime.send(app::Command::KarmaEnter);
+      }
+      ui::clampScroll(layout, uiState, displayedView);
     }
     wasPressed = sample.pressed;
-    if (xTaskGetTickCount() - lastDraw >= pdMS_TO_TICKS(1000) || lastDraw == 0) {
+    const TickType_t now = xTaskGetTickCount();
+    if (lastDraw == 0 || now - lastDraw >= pdMS_TO_TICKS(1000) ||
+        now < fullUntil) {
       const auto nextView = runtime.snapshot();
-      const auto drawError = ui::drawAppScreen(
-          display, nextView, page, needsFullDraw || page != drawnPage);
+      ui::clampScroll(layout, uiState, nextView);
+      const bool full =
+          needsFullDraw || uiState.page != drawnPage || now < fullUntil;
+      const auto drawError =
+          ui::drawAppScreen(display, nextView, uiState, full);
       if (drawError != ESP_OK) {
         ESP_LOGE("FIG2", "screen draw failed: %s", esp_err_to_name(drawError));
         needsFullDraw = true;
       } else {
-        drawnPage = page;
+        drawnPage = uiState.page;
         displayedView = nextView;
         needsFullDraw = false;
         if (!loggedFirstDraw) {

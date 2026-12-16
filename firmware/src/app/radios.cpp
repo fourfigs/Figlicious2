@@ -60,18 +60,37 @@ core::Status WifiRadio::start() {
   return core::Status::ok();
 }
 core::Status WifiRadio::stop() {
+  stopProbeCapture();
   scanning_ = false;
   if (started_) esp_wifi_stop();
   started_ = false;
+  apActive_ = false;
   if (initialized_) esp_wifi_deinit();
+  if (apNetif_) {
+    esp_netif_destroy_default_wifi(apNetif_);
+    apNetif_ = nullptr;
+  }
   if (netif_) esp_netif_destroy_default_wifi(netif_);
   netif_ = nullptr;
   initialized_ = false;
   return core::Status::ok();
 }
-core::Status WifiRadio::setChannel(std::uint8_t) { return disabled(); }
+core::Status WifiRadio::setChannel(std::uint8_t channel) {
+  if (!initialized_) return core::Status::fail(core::ErrorCode::NotReady);
+  if (!core::isValidWifiChannel(channel)) {
+    return core::Status::fail(core::ErrorCode::InvalidArgument,
+                              "Wi-Fi channel is out of range");
+  }
+  const esp_err_t err = esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);
+  if (err != ESP_OK) return failure(err);
+  return core::Status::ok();
+}
 core::Status WifiRadio::startScan(const core::WifiScanRequest& request) {
   if (!started_) return core::Status::fail(core::ErrorCode::NotReady);
+  if (capturing_ || apActive_) {
+    return core::Status::fail(core::ErrorCode::Busy,
+                              "Wi-Fi radio is in Good Karma mode");
+  }
   activeScan_ = !request.passive;
   scanning_ = true;
   return core::Status::ok();
@@ -83,6 +102,154 @@ core::Status WifiRadio::startBeaconSpam(const core::BeaconSpamConfig&) { return 
 core::Status WifiRadio::stopBeaconSpam() { return core::Status::ok(); }
 core::Status WifiRadio::startDeauth(const core::WifiDeauthConfig&) { return disabled(); }
 core::Status WifiRadio::stopDeauth() { return core::Status::ok(); }
+
+WifiRadio* WifiRadio::probeInstance_ = nullptr;
+
+void WifiRadio::promiscuousCallback(void* buf,
+                                    wifi_promiscuous_pkt_type_t type) {
+  WifiRadio* self = probeInstance_;
+  if (self == nullptr || type != WIFI_PKT_MGMT) return;
+
+  const auto* pkt = static_cast<wifi_promiscuous_pkt_t*>(buf);
+  if (pkt == nullptr) return;
+  const std::uint8_t* payload = pkt->payload;
+  const int length = pkt->rx_ctrl.sig_len;
+  if (length < 24) return;
+
+  const std::uint16_t frameControl =
+      static_cast<std::uint16_t>(payload[0]) |
+      (static_cast<std::uint16_t>(payload[1]) << 8);
+  const std::uint8_t frameType =
+      static_cast<std::uint8_t>((frameControl & 0x000C) >> 2);
+  const std::uint8_t frameSubtype =
+      static_cast<std::uint8_t>((frameControl & 0x00F0) >> 4);
+  if (frameType != 0 || frameSubtype != 4) return;
+
+  int position = 24;
+  while (position + 2 <= length) {
+    const std::uint8_t tag = payload[position];
+    const std::uint8_t tagLength = payload[position + 1];
+    if (position + 2 + tagLength > length) break;
+    if (tag == 0 && tagLength > 0 && tagLength <= 32) {
+      RadioEvent event;
+      event.kind = RadioEvent::Kind::WifiProbe;
+      std::memcpy(event.address, payload + 10, 6);
+      event.rssi = static_cast<std::int8_t>(pkt->rx_ctrl.rssi);
+      event.channel = static_cast<std::uint8_t>(pkt->rx_ctrl.channel);
+      event.length = tagLength;
+      std::memcpy(event.data, payload + position + 2, tagLength);
+      if (xQueueSend(self->queue_, &event, 0) != pdTRUE) ++self->drops_;
+      return;
+    }
+    position += 2 + tagLength;
+  }
+}
+
+core::Status WifiRadio::startProbeCapture() {
+  if (!initialized_) return core::Status::fail(core::ErrorCode::NotReady);
+  if (apActive_) {
+    return core::Status::fail(core::ErrorCode::Busy,
+                              "rogue AP is already active");
+  }
+  if (!started_) {
+    const esp_err_t startError = esp_wifi_start();
+    if (startError != ESP_OK) return failure(startError);
+    started_ = true;
+  }
+  scanning_ = false;
+
+  wifi_promiscuous_filter_t filter{};
+  filter.filter_mask = WIFI_PROMIS_FILTER_MASK_MGMT;
+  esp_err_t err = esp_wifi_set_promiscuous_filter(&filter);
+  if (err != ESP_OK) return failure(err);
+
+  probeInstance_ = this;
+  err = esp_wifi_set_promiscuous_rx_cb(&WifiRadio::promiscuousCallback);
+  if (err != ESP_OK) {
+    probeInstance_ = nullptr;
+    return failure(err);
+  }
+  err = esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE);
+  if (err != ESP_OK) {
+    probeInstance_ = nullptr;
+    esp_wifi_set_promiscuous_rx_cb(nullptr);
+    return failure(err);
+  }
+  err = esp_wifi_set_promiscuous(true);
+  if (err != ESP_OK) {
+    probeInstance_ = nullptr;
+    esp_wifi_set_promiscuous_rx_cb(nullptr);
+    return failure(err);
+  }
+  capturing_ = true;
+  return core::Status::ok();
+}
+
+core::Status WifiRadio::stopProbeCapture() {
+  if (!capturing_) {
+    probeInstance_ = nullptr;
+    return core::Status::ok();
+  }
+  esp_wifi_set_promiscuous(false);
+  esp_wifi_set_promiscuous_rx_cb(nullptr);
+  probeInstance_ = nullptr;
+  capturing_ = false;
+  return core::Status::ok();
+}
+
+core::Status WifiRadio::startRogueAp(std::string_view ssid,
+                                     std::uint8_t channel) {
+  if (!initialized_) return core::Status::fail(core::ErrorCode::NotReady);
+  if (ssid.empty() || ssid.size() > core::kWifiMaxSsidBytes) {
+    return core::Status::fail(core::ErrorCode::InvalidArgument,
+                              "SSID must contain 1-32 bytes");
+  }
+  stopProbeCapture();
+  scanning_ = false;
+  if (started_) {
+    esp_wifi_stop();
+    started_ = false;
+  }
+  if (apNetif_ == nullptr) {
+    apNetif_ = esp_netif_create_default_wifi_ap();
+    if (apNetif_ == nullptr) {
+      return core::Status::fail(core::ErrorCode::AllocationFailed,
+                                "AP netif allocation failed");
+    }
+  }
+
+  esp_err_t err = esp_wifi_set_mode(WIFI_MODE_AP);
+  if (err != ESP_OK) return failure(err);
+
+  wifi_config_t config{};
+  config.ap.ssid_len = static_cast<std::uint8_t>(ssid.size());
+  std::memcpy(config.ap.ssid, ssid.data(), ssid.size());
+  config.ap.channel = core::isValidWifiChannel(channel) ? channel : 1;
+  config.ap.authmode = WIFI_AUTH_OPEN;
+  config.ap.max_connection = 4;
+  config.ap.beacon_interval = 100;
+  err = esp_wifi_set_config(WIFI_IF_AP, &config);
+  if (err != ESP_OK) return failure(err);
+  err = esp_wifi_start();
+  if (err != ESP_OK) return failure(err);
+  started_ = true;
+  apActive_ = true;
+  return core::Status::ok();
+}
+
+core::Status WifiRadio::stopRogueAp() {
+  if (!apActive_) return core::Status::ok();
+  if (started_) esp_wifi_stop();
+  started_ = false;
+  apActive_ = false;
+  const esp_err_t modeError = esp_wifi_set_mode(WIFI_MODE_STA);
+  if (modeError != ESP_OK) return failure(modeError);
+  const esp_err_t startError = esp_wifi_start();
+  if (startError != ESP_OK) return failure(startError);
+  started_ = true;
+  return core::Status::ok();
+}
+
 core::WifiRadioStatus WifiRadio::status() const {
   core::WifiRadioStatus out;
   out.initialized = initialized_;

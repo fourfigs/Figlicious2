@@ -1,8 +1,8 @@
   11e2e NRF24 pins: CE=%d CSN=%d
   11e47 Flash the correct binary:
-  11e61 HaleHound-E32R28T.bin
+  11e61 FIGlicious-E32R28T.bin
   11e77 (if you have a QDtech E32R28T)
-  11e96 HaleHound-CYD-HAT.bin
+  11e96 Figlicious2-HAT.bin
   11eac (if you have the NM-RF-Hat)
   11ec8 Or: no NRF24 wired yet
   11edf Touch screen to continue
@@ -176,7 +176,7 @@
   12c69 File write failed!
   12c7c   AIROHA RACE INTEL REPORT
   12c97   CVE-2025-20700/20701/20702
-  12cb4   HaleHound Edition
+  12cb4   FIGlicious Edition
   12cc8 Target:  %s
   12cd5 BLE MAC: %s
   12ce2 RSSI:    %d dBm

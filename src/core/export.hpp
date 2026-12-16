@@ -5,14 +5,14 @@
 //   0x62128 exact Wi-Fi CSV header
 //   0x620ad CSV name "%s/%s%04d%02d%02d_%02d%02d%02d.csv"
 //   0x620d0 CSV name "%s/%s%03d.csv"
-//   0x620de "/wardriving/halehound_overflow.csv"
+//   0x620de "/wardriving/figlicious_overflow.csv"
 //   0x3dc16 PCAP name "%s/%s_%d.pcap"
 //   0x3dc35 "[EAPOL] PCAP saved: %s"
 //   0x5980d "VALID PCAP  |  ~%lu FRAMES"; 0x599b3 "FORMAT: PCAP (IEEE 802.11)"
 //
 // There is NO manifest string or manifest schema in the provided slices.
 // Manifest support below is therefore [INFERRED] session metadata, not a
-// claimed HaleHound file format. No CSV schema for BLE/drone records is
+// claimed FIGlicious file format. No CSV schema for BLE/drone records is
 // asserted; only the Wi-Fi header is confirmed.
 //
 // PCAP: the slices confirm the format label ("FORMAT: PCAP (IEEE 802.11)",
@@ -535,7 +535,7 @@ inline std::string makeSequenceCsvPath(std::string_view dir,
   return std::string(dir) + "/" + tail;
 }
 
-// Evidence: "/wardriving/halehound_overflow.csv" (0x620de). The stem is
+// Evidence: "/wardriving/figlicious_overflow.csv" (0x620de). The stem is
 // caller-supplied; the core does not hardcode another product's name.
 inline std::string makeOverflowCsvPath(std::string_view dir,
                                        std::string_view stem) {

@@ -7,6 +7,7 @@
 
 #include "board/board_profile.hpp"
 #include "app/ble_fields.hpp"
+#include "core/wifi/GoodKarma.h"
 #include "bsp/color.hpp"
 #include "bsp/display.hpp"
 #include "bsp/touch_map.hpp"
@@ -190,106 +191,392 @@ void testBleFields() {
   CHECK(absent.malformed);
 }
 
+void testGoodKarmaEngine() {
+  using namespace figlicious::core;
+
+  GoodKarmaEngine engine;
+  WifiProbeObservation probe;
+  probe.transmitter = *MacAddress::parse("02:00:00:00:00:01");
+  probe.ssid = "HomeNet";
+  probe.channel = 6;
+  probe.rssiDbm = -40;
+  probe.at = SystemTime{};
+  CHECK(engine.observeProbe(probe).isOk());
+  CHECK(engine.ssidCount() == 1);
+  CHECK(engine.probes() == 1);
+  CHECK(engine.clients() == 1);
+  CHECK(engine.entries()[0].ssid == "HomeNet");
+
+  // Case-insensitive SSID matching updates the existing pool entry.
+  probe.ssid = "hOMEnet";
+  CHECK(engine.observeProbe(probe).isOk());
+  CHECK(engine.ssidCount() == 1);
+  CHECK(engine.probes() == 2);
+  CHECK(engine.clients() == 1);
+
+  probe.transmitter = *MacAddress::parse("02:00:00:00:00:02");
+  probe.ssid = "Cafe";
+  probe.channel = 11;
+  CHECK(engine.observeProbe(probe).isOk());
+  CHECK(engine.ssidCount() == 2);
+  CHECK(engine.clients() == 2);
+
+  // Broadcast and control-character SSIDs are ignored.
+  probe.ssid.clear();
+  CHECK(!engine.observeProbe(probe).isOk());
+  probe.ssid = "bad\nssid";
+  CHECK(!engine.observeProbe(probe).isOk());
+  CHECK(engine.ssidCount() == 2);
+
+  CHECK(!engine.startAttack().isOk());
+  CHECK(engine.select(0).isOk());
+  CHECK(engine.status().selectedSsid == "HomeNet");
+  CHECK(engine.startAttack().isOk());
+  CHECK(engine.status().apActive);
+  engine.stopAttack();
+  CHECK(!engine.status().apActive);
+  CHECK(engine.phase() == GoodKarmaPhase::Collecting);
+
+  // The pool is bounded and reports a full-pool drop instead of overflowing.
+  probe.transmitter = *MacAddress::parse("02:00:00:00:00:03");
+  for (std::size_t i = engine.ssidCount(); i < kGoodKarmaMaxSsids; ++i) {
+    probe.ssid = "net" + std::to_string(i);
+    CHECK(engine.observeProbe(probe).isOk());
+  }
+  CHECK(engine.ssidCount() == kGoodKarmaMaxSsids);
+  probe.ssid = "overflow";
+  CHECK(!engine.observeProbe(probe).isOk());
+  CHECK(engine.ssidCount() == kGoodKarmaMaxSsids);
+  CHECK(engine.dropped() > 0);
+
+  engine.reset();
+  CHECK(engine.ssidCount() == 0);
+  CHECK(engine.clients() == 0);
+  CHECK(engine.probes() == 0);
+  CHECK(engine.phase() == GoodKarmaPhase::Idle);
+}
+
 void testResponsiveScreen() {
   using namespace figlicious::ui;
   constexpr int sizes[][2] = {{320, 240}, {240, 320}, {240, 240}, {640, 480}};
-  constexpr Page pages[] = {Page::Home, Page::Wifi, Page::Ble,
-                            Page::Settings, Page::Tracker, Page::GoodKarma};
-  constexpr Action tabs[] = {Action::Home, Action::Wifi, Action::Ble,
-                             Action::Settings, Action::Tracker};
-  constexpr Action settings[] = {Action::ToggleWifi, Action::ToggleBle,
-                                 Action::ToggleActive, Action::Export, Action::Calibrate};
+  constexpr Page pages[] = {Page::Overview, Page::Map, Page::Devices,
+                            Page::Logs, Page::Settings, Page::GoodKarma};
+  constexpr Action tabs[] = {Action::TabOverview, Action::TabMap,
+                             Action::TabDevices, Action::TabLogs,
+                             Action::TabSettings};
   Snapshot snapshot;
-  std::strcpy(snapshot.latestWifi, "A long network name to truncate");
+  snapshot.wifiEnabled = true;
+  snapshot.bleEnabled = true;
   snapshot.wifiUp = true;
+  snapshot.bleUp = true;
+  snapshot.sdUp = true;
+  snapshot.wifi = 12;
+  snapshot.ble = 3;
+  snapshot.wifiRecords = 12;
+  snapshot.bleRecords = 3;
+  snapshot.deviceRecords = 15;
+  snapshot.uptimeSeconds = 3725;
+  snapshot.heap = 180000;
+  snapshot.stack = 4096;
+  std::strcpy(snapshot.latestWifi, "A long network name to truncate");
+  std::strcpy(snapshot.latestBle, "BLE Sensor");
+  snapshot.hasWifiSignal = true;
+  snapshot.hasBleSignal = true;
+  snapshot.wifiRssi = -42;
+  snapshot.bleRssi = -83;
+  snapshot.deviceItems[0].rssi = -55;
+  snapshot.deviceItems[0].channel = 6;
+  snapshot.deviceItems[0].hidden = true;
+  snapshot.deviceItems[0].open = false;
+  snapshot.deviceItems[0].ble = false;
+  std::strcpy(snapshot.deviceItems[0].name, "TEST NETWORK");
+  std::strcpy(snapshot.deviceItems[0].address, "01:02:03:04:05:06");
+  std::strcpy(snapshot.deviceItems[1].name, "BLE Sensor");
+  std::strcpy(snapshot.deviceItems[1].address, "02:00:00:00:00:01");
+  snapshot.deviceItems[1].ble = true;
+  snapshot.deviceItems[1].rssi = -62;
+
   for (const auto& size : sizes) {
     const ScreenLayout layout(size[0], size[1]);
-    for (int i = 0; i < 4; ++i) {
-      const auto tab = layout.tab(i);
-      CHECK(actionAt(layout, Page::Home, tab.x + tab.w / 2, tab.y + tab.h / 2) == tabs[i]);
-      const auto row = layout.row(i, 6);
-      CHECK(actionAt(layout, Page::Settings, row.x + row.w / 2, row.y + row.h / 2) == settings[i]);
-    }
-    const auto trackerTab = layout.tab(4);
-    CHECK(actionAt(layout, Page::Home, trackerTab.x + trackerTab.w / 2,
-                   trackerTab.y + trackerTab.h / 2) == Action::Tracker);
-    const auto button = layout.row(3, 4);
-    const auto karmaButton = layout.wifiButton(2);
-    CHECK(actionAt(layout, Page::Wifi, karmaButton.x + karmaButton.w / 2,
-                   karmaButton.y + karmaButton.h / 2) == Action::GoodKarma);
-    const auto firstWifi = layout.row(1, 4);
-    CHECK(actionAt(layout, Page::Wifi, firstWifi.x + 5, firstWifi.y + firstWifi.h / 2) == Action::WifiFirst);
-    const auto secondWifi = layout.row(2, 4);
-    CHECK(actionAt(layout, Page::Wifi, secondWifi.x + 5, secondWifi.y + secondWifi.h / 2) == Action::WifiSecond);
-    const auto activeRow = layout.row(2, 6);
-    CHECK(actionAt(layout, Page::Settings, activeRow.x + 5, activeRow.y + activeRow.h / 2) == Action::ToggleActive);
-    CHECK(actionAt(layout, Page::GoodKarma, button.x + button.w / 2, button.y + button.h / 2) == Action::Wifi);
-    CHECK(actionAt(layout, Page::Home, 0, size[1] - 1) == Action::None);
+    const int u = layout.unit;
+    CHECK(layout.tab(0).y == layout.footer.y);
+    CHECK(layout.tab(4).x + layout.tab(4).w == layout.width);
+
+    // Persistent five-tab footer works on every page, including GoodKarma.
     for (const auto page : pages) {
+      UiState ui;
+      ui.page = page;
+      for (int i = 0; i < 5; ++i) {
+        const auto tab = layout.tab(i);
+        CHECK(actionAt(layout, ui, snapshot, tab.x + tab.w / 2,
+                       tab.y + tab.h / 2) == tabs[i]);
+      }
+      CHECK(actionAt(layout, ui, snapshot, 0, size[1] - 1) ==
+            (layout.tab(0).contains(0, size[1] - 1) ? Action::TabOverview
+                                                    : Action::None));
+    }
+
+    // Map filters and scrolling clamp.
+    {
+      UiState ui;
+      ui.page = Page::Map;
+      constexpr Action filters[] = {Action::MapFilterAll, Action::MapFilterWifi,
+                                    Action::MapFilterBle, Action::MapFilterOpen};
+      for (int i = 0; i < 4; ++i) {
+        const auto chip = layout.mapFilterChip(i);
+        CHECK(actionAt(layout, ui, snapshot, chip.x + chip.w / 2,
+                       chip.y + chip.h / 2) == filters[i]);
+      }
+      CHECK(maxScroll(layout, ui, snapshot) > 0);
+      ui.scroll[static_cast<int>(Page::Map)] = 30000;
+      clampScroll(layout, ui, snapshot);
+      CHECK(ui.scroll[static_cast<int>(Page::Map)] == maxScroll(layout, ui, snapshot));
+      ui.scroll[static_cast<int>(Page::Map)] = -50;
+      clampScroll(layout, ui, snapshot);
+      CHECK(ui.scroll[static_cast<int>(Page::Map)] == 0);
+    }
+
+    // Device filters, paging, and row hit testing.
+    {
+      UiState ui;
+      ui.page = Page::Devices;
+      constexpr Action filters[] = {Action::DeviceFilterAll,
+                                    Action::DeviceFilterWifi,
+                                    Action::DeviceFilterBle};
+      for (int i = 0; i < 3; ++i) {
+        const auto chip = layout.deviceFilterChip(i);
+        CHECK(actionAt(layout, ui, snapshot, chip.x + chip.w / 2,
+                       chip.y + chip.h / 2) == filters[i]);
+      }
+      const auto row = layout.deviceListRow(0);
+      CHECK(actionAt(layout, ui, snapshot, row.x + 20, row.y + row.h / 2) ==
+            Action::DeviceRow);
+      const auto next = layout.deviceNextButton();
+      CHECK(actionAt(layout, ui, snapshot, next.x + 5, next.y + next.h / 2) ==
+            Action::DeviceNext);
+      const auto prev = layout.devicePrevButton();
+      CHECK(actionAt(layout, ui, snapshot, prev.x + 5, prev.y + prev.h / 2) ==
+            Action::None);
+      snapshot.deviceOffset = 9;
+      CHECK(actionAt(layout, ui, snapshot, prev.x + 5, prev.y + prev.h / 2) ==
+            Action::DevicePrevious);
+      snapshot.deviceOffset = 0;
+      CHECK(maxScroll(layout, ui, snapshot) == 0);
+    }
+
+    // Logs export control scrolls with content and respects SD availability.
+    {
+      UiState ui;
+      ui.page = Page::Logs;
+      ui.scroll[static_cast<int>(Page::Logs)] =
+          static_cast<std::int16_t>(maxScroll(layout, ui, snapshot));
+      const int exportY = layout.content.y - ui.scroll[static_cast<int>(Page::Logs)] +
+                          (46 + 4 + 32 + 4 + 32 + 4 + 15) * u;
+      CHECK(actionAt(layout, ui, snapshot, layout.content.x + 20, exportY) ==
+            Action::Export);
+      Snapshot noSd = snapshot;
+      noSd.sdUp = false;
+      CHECK(actionAt(layout, ui, noSd, layout.content.x + 20, exportY) ==
+            Action::None);
+    }
+
+    // Settings: fixed Good Karma entry, 13 collapsed categories, nested APIs,
+    // and interactive field rows.
+    {
+      UiState ui;
+      ui.page = Page::Settings;
+      const Rect karmaEntry = layout.settingsKarmaEntry();
+      CHECK(actionAt(layout, ui, snapshot, karmaEntry.x + 5,
+                     karmaEntry.y + karmaEntry.h / 2) == Action::GoodKarma);
+      const Rect scrollArea = layout.settingsScrollArea();
+      CHECK(scrollArea.y > layout.content.y);
+      CHECK(settingsCategoryAt(layout, ui, snapshot, scrollArea.y + 5 * u) == 0);
+      CHECK(settingsCategoryAt(layout, ui, snapshot, layout.content.y) == -1);
+      CHECK(maxScroll(layout, ui, snapshot) > 0);
+      ui.scroll[static_cast<int>(Page::Settings)] = 30000;
+      clampScroll(layout, ui, snapshot);
+      CHECK(ui.scroll[static_cast<int>(Page::Settings)] ==
+            maxScroll(layout, ui, snapshot));
+      ui.scroll[static_cast<int>(Page::Settings)] = -10;
+      clampScroll(layout, ui, snapshot);
+      CHECK(ui.scroll[static_cast<int>(Page::Settings)] == 0);
+
+      UiState openUi;
+      openUi.page = Page::Settings;
+      openUi.settingsOpen[0] = true;
+      const int wifiRowY = scrollArea.y + (20 + 9) * u;
+      CHECK(actionAt(layout, openUi, snapshot, layout.content.x + 10, wifiRowY) ==
+            Action::ToggleWifi);
+      CHECK(settingsCategoryAt(layout, openUi, snapshot, scrollArea.y + 5 * u) == 0);
+      CHECK(actionAt(layout, openUi, snapshot, layout.content.x + 10,
+                     scrollArea.y + 5 * u) == Action::SettingsCategory);
+
+      // Nested WiGLE / WDGWars / Wardrift inside API integrations.
+      UiState apiUi;
+      apiUi.page = Page::Settings;
+      apiUi.settingsOpen[3] = true;
+      apiUi.scroll[static_cast<int>(Page::Settings)] =
+          static_cast<std::int16_t>(100 * u);
+      const int api0Y = scrollArea.y + 31 * u;
+      CHECK(settingsApiAt(layout, apiUi, snapshot, api0Y) == 0);
+      CHECK(actionAt(layout, apiUi, snapshot, layout.content.x + 20, api0Y) ==
+            Action::SettingsApiToggle);
+      apiUi.apiOpen[0] = true;
+      CHECK(settingsApiAt(layout, apiUi, snapshot, scrollArea.y + 81 * u) == 1);
+      CHECK(actionAt(layout, apiUi, snapshot, layout.content.x + 20,
+                     scrollArea.y + 81 * u) == Action::SettingsApiToggle);
+
+      // Theme and calibration actions are reachable in expanded categories.
+      UiState displayUi;
+      displayUi.page = Page::Settings;
+      displayUi.settingsOpen[5] = true;
+      displayUi.scroll[static_cast<int>(Page::Settings)] =
+          static_cast<std::int16_t>(100 * u);
+      CHECK(actionAt(layout, displayUi, snapshot, layout.content.x + 10,
+                     scrollArea.y + 39 * u) == Action::ToggleTheme);
+
+      UiState hardwareUi;
+      hardwareUi.page = Page::Settings;
+      hardwareUi.settingsOpen[9] = true;
+      hardwareUi.scroll[static_cast<int>(Page::Settings)] =
+          static_cast<std::int16_t>(200 * u);
+      CHECK(actionAt(layout, hardwareUi, snapshot, layout.content.x + 10,
+                     scrollArea.y + 63 * u) == Action::Calibrate);
+
+      // Restart confirmation intercepts all taps.
+      UiState confirmUi;
+      confirmUi.page = Page::Settings;
+      confirmUi.confirmRestart = true;
+      const Rect cancel = layout.confirmButton(false);
+      const Rect confirm = layout.confirmButton(true);
+      CHECK(actionAt(layout, confirmUi, snapshot, cancel.x + 5,
+                     cancel.y + cancel.h / 2) == Action::CancelRestart);
+      CHECK(actionAt(layout, confirmUi, snapshot, confirm.x + 5,
+                     confirm.y + confirm.h / 2) == Action::ConfirmRestart);
+      CHECK(actionAt(layout, confirmUi, snapshot, 5, 5) == Action::None);
+    }
+
+    // GoodKarma sub-page rows and buttons.
+    {
+      UiState ui;
+      ui.page = Page::GoodKarma;
+      const auto row0 = layout.karmaItemRow(0);
+      const auto row1 = layout.karmaItemRow(1);
+      CHECK(actionAt(layout, ui, snapshot, row0.x + 5, row0.y + row0.h / 2) ==
+            Action::KarmaFirst);
+      CHECK(actionAt(layout, ui, snapshot, row1.x + 5, row1.y + row1.h / 2) ==
+            Action::KarmaSecond);
+      constexpr Action buttons[] = {Action::KarmaPrevious, Action::KarmaAttack,
+                                    Action::KarmaNext};
+      for (int i = 0; i < 3; ++i) {
+        const auto box = layout.karmaButton(i);
+        CHECK(actionAt(layout, ui, snapshot, box.x + 5, box.y + box.h / 2) ==
+              buttons[i]);
+      }
+    }
+
+    // Every page renders without straying outside the panel.
+    for (const auto page : pages) {
+      UiState ui;
+      ui.page = page;
       figlicious::bsp::Display display(size[0], size[1]);
-      CHECK(drawAppScreen(display, snapshot, page) == ESP_OK);
+      CHECK(drawAppScreen(display, snapshot, ui) == ESP_OK);
       CHECK(!display.invalid);
-      CHECK(display.bitmaps == (page == Page::Tracker ? 2 : 1));
+      CHECK(display.bitmaps == 1);
       CHECK(display.bitmapHasDetail);
       CHECK(!display.texts.empty());
       const auto hasText = [&display](const char* text) {
-        return std::find(display.texts.begin(), display.texts.end(), text) != display.texts.end();
+        return std::find(display.texts.begin(), display.texts.end(), text) !=
+               display.texts.end();
       };
-      if (page == Page::Wifi) CHECK(hasText("KARMA"));
+      if (page == Page::Overview) {
+        CHECK(hasText("WI-FI APs"));
+        CHECK(hasText("BLE DEVICES"));
+      }
+      if (page == Page::Map) CHECK(hasText("DEMO"));
+      if (page == Page::Devices) {
+        CHECK(hasText("TEST NETWORK"));
+        CHECK(hasText("-55"));
+      }
+      if (page == Page::Logs) {
+        CHECK(hasText("SESSION  boot-session"));
+        UiState scrolled;
+        scrolled.page = Page::Logs;
+        scrolled.scroll[static_cast<int>(Page::Logs)] =
+            static_cast<std::int16_t>(maxScroll(layout, scrolled, snapshot));
+        figlicious::bsp::Display exportDisplay(size[0], size[1]);
+        CHECK(drawAppScreen(exportDisplay, snapshot, scrolled) == ESP_OK);
+        CHECK(std::find(exportDisplay.texts.begin(), exportDisplay.texts.end(),
+                        "EXPORT WiGLE CSV") != exportDisplay.texts.end());
+      }
       if (page == Page::Settings) {
-        CHECK(hasText("EXPORT CSV"));
-        CHECK(hasText("CALIBRATE >"));
+        CHECK(hasText("GOOD KARMA >"));
+        CHECK(hasText("Survey & scan"));
       }
       if (page == Page::GoodKarma) {
-        CHECK(hasText("PLACEHOLDER"));
-        CHECK(hasText("SCANNING"));
-      }
-      if (page == Page::Tracker) {
-        CHECK(hasText("NO REAL DIRECTION"));
-        CHECK(hasText("NO SIGNAL"));
+        CHECK(hasText("GOOD KARMA"));
+        CHECK(hasText("IDLE 0"));
+        CHECK(hasText("NO PROBES"));
       }
       const int fills = display.fullFills;
-      CHECK(drawAppScreen(display, snapshot, page, false) == ESP_OK);
+      CHECK(drawAppScreen(display, snapshot, ui, false) == ESP_OK);
       CHECK(display.fullFills == fills);
+      CHECK(!display.invalid);
+
+      // Dark Fig theme uses the dark-safe banner and palette.
+      Snapshot dark = snapshot;
+      dark.darkTheme = true;
+      figlicious::bsp::Display darkDisplay(size[0], size[1]);
+      CHECK(drawAppScreen(darkDisplay, dark, ui) == ESP_OK);
+      CHECK(!darkDisplay.invalid);
+      CHECK(darkDisplay.bitmaps == 1);
+
       figlicious::bsp::Display splash(size[0], size[1]);
       CHECK(drawSplash(splash) == ESP_OK);
       CHECK(!splash.invalid);
       CHECK(splash.bitmaps == 1);
       CHECK(splash.bitmapHasDetail);
     }
+
+    // Restart modal renders as a full-screen confirmation.
+    UiState confirmUi;
+    confirmUi.page = Page::Settings;
+    confirmUi.confirmRestart = true;
+    figlicious::bsp::Display confirmDisplay(size[0], size[1]);
+    CHECK(drawAppScreen(confirmDisplay, snapshot, confirmUi) == ESP_OK);
+    CHECK(!confirmDisplay.invalid);
+    CHECK(std::find(confirmDisplay.texts.begin(), confirmDisplay.texts.end(),
+                    "RESTART DEVICE?") != confirmDisplay.texts.end());
   }
+
+  // Device list row paging and empty-state behaviour.
+  {
+    Snapshot empty;
+    UiState ui;
+    ui.page = Page::Devices;
+    figlicious::bsp::Display display(240, 320);
+    CHECK(drawAppScreen(display, empty, ui) == ESP_OK);
+    CHECK(std::find(display.texts.begin(), display.texts.end(), "NO DEVICES YET") !=
+          display.texts.end());
+    CHECK(actionAt(ScreenLayout(240, 320), ui, empty, 10,
+                   ScreenLayout(240, 320).deviceListRow(0).y + 5) == Action::None);
+  }
+
   const ScreenLayout tooSmall(200, 200);
-  CHECK(actionAt(tooSmall, Page::Home, 20, 30) == Action::None);
+  UiState smallUi;
+  CHECK(actionAt(tooSmall, smallUi, snapshot, 20, 30) == Action::None);
   figlicious::bsp::Display failing(320, 240);
   failing.fail = true;
-  CHECK(drawAppScreen(failing, snapshot, Page::Home) == ESP_FAIL);
+  CHECK(drawAppScreen(failing, snapshot, smallUi) == ESP_FAIL);
   figlicious::bsp::Display failingBitmap(320, 240);
   failingBitmap.failBitmap = true;
   CHECK(drawSplash(failingBitmap) == ESP_FAIL);
-  CHECK(drawAppScreen(failingBitmap, snapshot, Page::Home) == ESP_FAIL);
+  CHECK(drawAppScreen(failingBitmap, snapshot, smallUi) == ESP_FAIL);
   CHECK(signalLength(-110, 44) == 0);
   CHECK(signalLength(-100, 44) == 0);
   CHECK(signalLength(-65, 44) == 22);
   CHECK(signalLength(-30, 44) == 44);
   CHECK(signalLength(0, 44) == 44);
-  Snapshot observed;
-  observed.hasWifiSignal = true;
-  observed.hasBleSignal = true;
-  observed.wifiRssi = -42;
-  observed.bleRssi = -83;
-  figlicious::bsp::Display tracker(320, 240);
-  CHECK(drawAppScreen(tracker, observed, Page::Tracker) == ESP_OK);
-  CHECK(std::find(tracker.texts.begin(), tracker.texts.end(), "-42 dBm") != tracker.texts.end());
-  CHECK(std::find(tracker.texts.begin(), tracker.texts.end(), "-83 dBm") != tracker.texts.end());
-  Snapshot list;
-  std::strcpy(list.wifiItems[0].ssid, "TEST NETWORK");
-  std::strcpy(list.wifiItems[0].bssid, "01:02:03:04:05:06");
-  list.wifiItems[0].hidden = true;
-  figlicious::bsp::Display wifi(320, 240);
-  CHECK(drawAppScreen(wifi, list, Page::Wifi) == ESP_OK);
-  CHECK(std::find(wifi.texts.begin(), wifi.texts.end(), "TEST NETWORK") != wifi.texts.end());
-  CHECK(std::find(wifi.texts.begin(), wifi.texts.end(), "01:02:03:04:05:06") != wifi.texts.end());
-  CHECK(std::find(wifi.texts.begin(), wifi.texts.end(), "[X]") != wifi.texts.end());
 }
 
 }  // namespace
@@ -300,6 +587,7 @@ int main() {
   testTouchMapping();
   testFont();
   testBleFields();
+  testGoodKarmaEngine();
   testResponsiveScreen();
 
   if (failures != 0) {

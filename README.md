@@ -1,13 +1,13 @@
 # FIGlicious2
 
 A platform-independent, **UI-free** C++17 core and an ESP-IDF CYD application for the features observed in the
-supplied HaleHound-CYD v3.9.4 radare2 slices. It contains no display, LVGL/TFT,
+supplied Figlicious2 v3.9.4 radare2 slices. It contains no display, LVGL/TFT,
 touch, or physical-button code. State, counters, alerts, and logs are exposed as
 plain structs/enums and injected callback sinks.
 
 The production firmware compiles the same core into a FreeRTOS application and supplies ESP-IDF passive Wi-Fi and BLE adapters. It records actual observations, keeps bounded deduplication tables, offers an SD CSV export, persists scanner settings and XPT2046 calibration in NVS, and shows live state on the CYD display. The host runner remains simulated. [Firmware status and physical verification checklist](firmware/README.md) and the [implementation matrix](firmware/ARCHITECTURE_MATRIX.md) separate compiled functionality from features that still need hardware testing.
 
-```
+```text
 src/core/
   common/    types, result, clock, log, alert, guard, config, version
   gps/       GPS model, statistics, fix correlation and no-fix policy
@@ -70,7 +70,7 @@ JSON. Command errors are reported and make the process exit nonzero, but later
 commands are still processed. EOF and `quit` stop a normal run; `--daemon`
 waits after EOF.
 
-```
+```text
 gps 37.0 -122.0 3d
 sim-wifi
 sim-ble
@@ -112,7 +112,7 @@ Simulated PCAP frames are synthetic beacons.
 `--ble-db PATH` loads a **host-only text descriptor** through the
 `IBleCustomDb` boundary. It is not the firmware `/ble_custom.db` format:
 
-```
+```text
 # host descriptor; not the device schema
 company 0x004C Apple, Inc.
 uuid 0000fff0-0000-1000-8000-00805f9b34fb Example Service

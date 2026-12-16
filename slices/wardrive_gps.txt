@@ -49,6 +49,6 @@
 61d3f GPS:3D
 620ad %s/%s%04d%02d%02d_%02d%02d%02d.csv
 620d0 %s/%s%03d.csv
-620de /wardriving/halehound_overflow.csv
+620de /wardriving/figlicious_overflow.csv
 63e3c WD NO GPS 
 160c75 PcAPq

@@ -59,7 +59,7 @@
 59591 [RID-SPOOF] heap fragmented - drone cap degraded to %u of %u (module still opens)
 5d85b [SUBGHZ] Auto-scan ENABLED
 5d876 [SUBGHZ] Auto-scan DISABLED
-620de /wardriving/halehound_overflow.csv
+620de /wardriving/figlicious_overflow.csv
 88765 E (%u) %s: Failed to create wifi interface handle
 88812 E (%u) %s: No memory to create a wifi interface handle
 8889f E (%u) %s: Unknown wifi interface id if=%d

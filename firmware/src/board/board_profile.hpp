@@ -4,7 +4,7 @@
 // firmware-side board support package: it records the published CYD wiring so
 // drivers never collide on shared SPI lines.
 //
-// Sources (community/vendor documentation, not the HaleHound slices):
+// Sources (community/vendor documentation, not the FIGlicious slices):
 //   * ESP32-2432S028R schematic and CYD pinout references:
 //     ILI9341 on HSPI, XPT2046 resistive touch, microSD on VSPI.
 //   * "CYD2USB" revision (micro-USB + USB-C): ST7789 panel, colors inverted,
@@ -141,7 +141,9 @@ inline constexpr BoardProfile kEsp32_2432S028R{
 };
 
 // CYD2USB (the reported board): micro-USB + USB-C, ST7789 with inverted
-// colors, otherwise identical wiring to the classic board.
+// colors, otherwise identical wiring to the classic board. This profile is
+// mounted portrait; rotating it 90 degrees counter-clockwise also swaps the
+// touch axes, so the saved calibration must be retaken.
 inline constexpr BoardProfile kEsp32_2432S028DualUsb{
     "esp32-2432s028-dualusb",
     "ESP32-2432S028 CYD2USB (ST7789)",
@@ -156,7 +158,7 @@ inline constexpr BoardProfile kEsp32_2432S028DualUsb{
         320,
         PanelController::St7789,
         FIGLICIOUS_CYD_INVERT_COLORS != 0,
-        1,
+        0,
     },
     TouchPins{
         SpiPins{25, 32, 39},
@@ -165,7 +167,7 @@ inline constexpr BoardProfile kEsp32_2432S028DualUsb{
         TouchController::Xpt2046,
         200,
         3900,
-        true,
+        false,
         false,
         false,
     },

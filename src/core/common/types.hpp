@@ -1,6 +1,6 @@
 // FIGlicious2 headless core - common value types.
 //
-// Evidence note: HaleHound-CYD v3.9.4 exposes MAC/address formatting as
+// Evidence note: Figlicious2 v3.9.4 exposes MAC/address formatting as
 // "%02X:%02X:%02X:%02X:%02X:%02X" (slice 0x11c72) and logs BLE/Wi-Fi
 // addresses in the same form. No hardware addresses or pin numbers are
 // defined here.
