@@ -1,6 +1,7 @@
-/* Figlicious2 WebUI — static, local-first handoff surface.
- * No live device is connected: telemetry is explicitly marked DEMO and
- * hardware-dependent controls are disabled with a reason.
+/* Figlicious2 WebUI — local-first survey surface.
+ * Telemetry comes from the localhost live bridge (tools/live_server.py) and
+ * browser geolocation. There is no sample dataset: when a source is offline,
+ * stale or unavailable the UI says so instead of showing fabricated values.
  */
 (function () {
   'use strict';
@@ -380,7 +381,14 @@
     filteredDevices: [],
     mapFilter: 'all',
     mapZoom: {},
-    schema: SETTINGS_SCHEMA
+    schema: SETTINGS_SCHEMA,
+    live: null,
+    liveReceivedAt: 0,
+    deviceSignature: '',
+    sessions: [],
+    sessionsFetchedAt: 0,
+    sessionsError: null,
+    sessionsTimer: null
   };
   state.settings = loadSavedSettings(state.themePref);
   state.draft = clone(state.settings);
@@ -830,26 +838,92 @@
   }
 
   function updateStatusBar() {
-    const setField = (name, value, title) => {
+    const live = state.live;
+    const setField = (name, value, title, tone) => {
       const el = $(`[data-field="${name}"]`);
       if (!el) return;
       el.textContent = value;
-      if (title) el.title = title;
+      el.title = title || '';
+      el.classList.toggle('is-live', tone === 'live');
+      el.classList.toggle('is-warn', tone === 'warn');
+      el.classList.toggle('is-offline', tone === 'offline');
     };
-    setField('gps', 'N/A', 'No GNSS receiver detected');
-    setField('sd', 'N/A', 'No live device connected — DEMO dataset');
-    setField('mode', state.settings.surveyMode === 'Passive' ? 'Passive' : 'Active', 'Applied survey mode');
-    setField('battery', 'N/A', 'No battery monitor detected');
-    const demo = $('.status-demo');
-    if (demo) demo.title = 'Illustrative values; no live device is connected';
+    const geo = live && live.geo ? live.geo : null;
+    let gpsValue = '—';
+    let gpsTitle = 'Waiting for the live bridge.';
+    let gpsTone = '';
+    if (live) {
+      if (geo && geo.available) {
+        gpsValue = geo.stale ? 'STALE' : 'FIX';
+        gpsTitle = `Live browser position${geo.accuracy != null ? ` · ±${Math.round(geo.accuracy)} m` : ''}${geo.age_ms != null ? ` · ${Math.round(geo.age_ms / 1000)}s ago` : ''}`;
+        gpsTone = geo.stale ? 'warn' : 'live';
+      } else {
+        gpsValue = 'NO FIX';
+        gpsTitle = (geo && geo.reason) || 'No live position. Allow browser location to enable a fix.';
+        gpsTone = 'warn';
+      }
+      if (live.offline) {
+        gpsValue = 'N/A';
+        gpsTitle = 'Live bridge offline.';
+        gpsTone = 'offline';
+      }
+    }
+    setField('gps', gpsValue, gpsTitle, gpsTone);
+    setField('sd', 'N/A', 'No device SD is connected. Host storage is shown on the Logs tab.', 'offline');
+    setField('mode', state.settings.surveyMode === 'Passive' ? 'Passive' : 'Active', 'Applied survey mode', 'live');
+
+    const battery = live && live.battery ? live.battery : null;
+    let batteryValue = '—';
+    let batteryTitle = 'Waiting for live battery telemetry.';
+    let batteryTone = '';
+    if (live) {
+      if (battery && battery.present && battery.percent != null) {
+        batteryValue = `${battery.percent}%${battery.charging ? ' ↑' : ''}`;
+        batteryTitle = `${battery.state || 'battery'}${battery.remaining_min != null ? ` · ${battery.remaining_min} min remaining` : ''}`;
+        batteryTone = battery.percent <= 20 && !battery.charging ? 'warn' : 'live';
+      } else {
+        batteryValue = 'N/A';
+        batteryTitle = 'No battery telemetry available.';
+        batteryTone = 'offline';
+      }
+      if (live.offline) {
+        batteryValue = 'N/A';
+        batteryTitle = 'Live bridge offline.';
+        batteryTone = 'offline';
+      }
+    }
+    setField('battery', batteryValue, batteryTitle, batteryTone);
     updatePageContext();
   }
 
   function updatePageContext() {
     const context = $('.page-context');
     if (!context) return;
+    const live = state.live;
     const mode = state.settings.surveyMode === 'Passive' ? 'PASSIVE SURVEY' : 'STANDARD DISCOVERY';
-    context.textContent = `DEMO / ${mode}`;
+    let label = `CONNECTING / LIVE BRIDGE`;
+    let tone = 'is-connecting';
+    let title = 'Waiting for the localhost live bridge.';
+    if (live) {
+      if (live.offline) {
+        label = `OFFLINE / LIVE BRIDGE`;
+        tone = 'is-offline';
+        title = live.error ? `Live bridge offline: ${live.error}` : 'Live bridge offline.';
+      } else if (live.stale) {
+        label = `STALE / ${mode}`;
+        tone = 'is-stale';
+        title = `Last live update ${Math.round((live.age_ms || 0) / 1000)}s ago.`;
+      } else {
+        label = `LIVE / ${mode}`;
+        tone = 'is-live';
+        const wifi = state.devices.filter((device) => device.type === 'wifi').length;
+        const ble = state.devices.filter((device) => device.type === 'ble').length;
+        title = `Live host bridge · ${wifi} Wi-Fi / ${ble} BLE observed this session.`;
+      }
+    }
+    context.textContent = label;
+    context.className = `page-context ${tone}`;
+    context.title = title;
   }
 
   function applyAllPresentation() {
@@ -947,8 +1021,8 @@
       out[field.id] = state.draft[field.id];
     });
     return {
-      application: 'Figlicious2 WebUI (demo)',
-      note: 'Credentials and secrets are intentionally omitted from this export.',
+      application: 'Figlicious2 WebUI',
+      note: 'Credentials and secrets are intentionally omitted from this export. Values are local UI settings; hardware settings are not applied to a device by this build.',
       settings: out
     };
   }
@@ -1020,20 +1094,16 @@
     }
     if (action === 'importConfig') { importConfigFlow(); return; }
     if (action === 'viewLogs') {
-      const lines = [
-        'DEMO LOG — no live device connected',
-        '00:00.000  FIG2  boot: board profile esp32-2432s028-dualusb',
-        '00:00.120  FIG2  nvs: configuration namespace opened',
-        '00:00.460  FIG2  display: ST7789 240x320 portrait',
-        '00:00.980  FIG2  touch: calibration loaded (rotation 0)',
-        '00:01.240  FIG2  wifi: passive scanner started',
-        '00:01.300  FIG2  ble: passive GAP scan started',
-        '00:01.420  FIG2  storage: /sdcard/figlicious.log unavailable (demo)',
-        '00:02.010  FIG2  wardriver: session boot-session active',
-        '00:02.310  FIG2  Good Karma: idle, probe capture disabled',
-        '00:02.500  FIG2  demo: this log is illustrative; no hardware or API is connected'
-      ];
-      showInfoDialog('Diagnostic logs', `<p>Illustrative sample. Logs on hardware stay local unless explicitly exported.</p><pre class="log-view">${esc(lines.join('\n'))}</pre>`);
+      const live = state.live;
+      const entries = live && Array.isArray(live.logs) ? live.logs : [];
+      const lines = entries.map((entry) => {
+        const time = entry.t ? new Date(entry.t).toLocaleTimeString('en-US', { hour12: false }) : '--:--:--';
+        return `${time}  ${String(entry.level || 'info').toUpperCase().padEnd(5)} ${entry.msg || ''}`;
+      });
+      const body = lines.length
+        ? `<p>Live bridge log. Entries come from the localhost telemetry server, not from device firmware.</p><pre class="log-view">${esc(lines.join('\n'))}</pre>`
+        : '<p>No live bridge log entries yet. Start <code>tools/live_server.py</code> and reload this page.</p>';
+      showInfoDialog('Diagnostic logs', body);
       return;
     }
     if (action === 'restartDevice') {
@@ -1085,10 +1155,10 @@
           <dt>Brand artwork</dt><dd>Original FigliciousBANNER.svg, FigliciousBANNER_Dark.svg and FigliciousLOGO.svg — geometry and proportions preserved.</dd>
           <dt>UI type</dt><dd>Inter with native system sans-serif fallbacks.</dd>
           <dt>Telemetry type</dt><dd>JetBrains Mono with native system monospace fallbacks.</dd>
-          <dt>Platform</dt><dd>ESP-IDF / FreeRTOS firmware; local-first static WebUI.</dd>
+          <dt>Platform</dt><dd>ESP-IDF / FreeRTOS firmware; local-first WebUI served by the host telemetry bridge.</dd>
           <dt>GoodKarma</dt><dd>Passive probe-request capture and open cloned-SSID rogue AP; no captive portal, credential capture or deauthentication.</dd>
         </dl>
-        <p>Third-party trademarks and service names (WiGLE, WDGWars, Wardrift) belong to their respective owners. No network integration is connected in this static handoff.</p>`);
+        <p>Third-party trademarks and service names (WiGLE, WDGWars, Wardrift) belong to their respective owners. No external network integration is connected in this local build.</p>`);
       return;
     }
   }
@@ -1102,7 +1172,7 @@
     state.apiStatus[apiId] = 'Testing…';
     if (result) result.textContent = 'Testing…';
     setTimeout(() => {
-      const msg = `Unavailable: the ${api.title} connection test requires a live device and a verified API scheme. No credentials were sent.`;
+      const msg = `Unavailable: the ${api.title} connection test requires a configured upload target. No credentials were sent.`;
       state.apiStatus[apiId] = msg;
       const target = $(`[data-api-result="${apiId}"]`);
       if (target) target.textContent = msg;
@@ -1279,92 +1349,21 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Illustrative DEMO dataset (clearly labelled; no live device)
+  // Live telemetry rendering
   // ---------------------------------------------------------------------------
 
-  function createDemoDevices() {
-    const WIFI_COUNT = 1284;
-    const BLE_COUNT = 367;
-    let seed = 0x1f2e3d4c;
-    const rnd = () => {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      return seed / 4294967296;
-    };
-    const wifiPrefixes = ['HomeNet', 'FigTree', 'Cafe', 'NETGEAR', 'Office', 'Guest', 'Lab', 'Casa', 'Studio', 'Library', 'Hotel', 'Airport', 'Garage', 'Kitchen', 'Workshop'];
-    const vendors = ['TP-Link', 'NETGEAR', 'Ubiquiti', 'Cisco', 'Aruba', 'ASUS', 'eero', 'Amazon', 'Espressif', 'Raspberry Pi', 'Apple', 'Samsung', 'GL.iNet', 'D-Link', 'MikroTik'];
-    const bleNames = ['BLE peripheral', 'Nordic UART', 'Tile Mate', 'EnvLogger', 'SensorTag', 'Mi Band', 'Smart Tag', 'Heart Monitor', 'IoT Gateway', 'Beacon'];
-    const bleVendors = ['Nordic', 'Apple', 'Samsung', 'Tile', 'Espressif', 'Garmin', 'Xiaomi', 'Generic'];
-    const ch24 = [1, 6, 11, 2, 3, 4, 5, 7, 8, 9, 10, 12, 13];
-    const ch5 = [36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 149, 153, 157, 161, 165];
-    const devices = [];
-    const wpa2Max = Math.round(WIFI_COUNT * 0.65);
-    const wpa3Max = wpa2Max + Math.round(WIFI_COUNT * 0.24);
-    const band24Max = Math.round(WIFI_COUNT * 0.62);
-    const historyFor = (base) => {
-      const out = [];
-      for (let j = 0; j < 12; j += 1) {
-        out.push(Math.max(-98, Math.min(-28, base + Math.round((rnd() - 0.5) * 10))));
-      }
-      return out;
-    };
-    for (let i = 0; i < WIFI_COUNT; i += 1) {
-      const band = i < band24Max ? '2.4 GHz' : '5 GHz';
-      const security = i < wpa2Max ? 'WPA2' : (i < wpa3Max ? 'WPA3' : 'Open');
-      const channel = band === '2.4 GHz' ? ch24[i % ch24.length] : ch5[i % ch5.length];
-      let ssid = wifiPrefixes[i % wifiPrefixes.length];
-      const suffix = Math.floor(i / wifiPrefixes.length);
-      if (suffix > 0) ssid += i % 3 === 0 ? ' ' + suffix : '_' + suffix;
-      if (band === '5 GHz' && i % 2 === 0) ssid += '_5G';
-      if (security === 'Open' && i % 4 === 0) ssid = 'FreeWiFi_' + (i % 97);
-      if (i % 53 === 0) ssid = '<hidden>';
-      const rssi = -(34 + Math.floor(rnd() * 57));
-      devices.push({
-        id: 'w' + i,
-        type: 'wifi',
-        name: ssid,
-        address: [0x02, (i >> 16) & 0xFF, (i >> 8) & 0xFF, i & 0xFF, (i * 7) & 0xFF, (0x40 + i * 13) & 0xFF]
-          .map((x) => x.toString(16).padStart(2, '0').toUpperCase()).join(':'),
-        vendor: vendors[i % vendors.length],
-        band,
-        channel,
-        security,
-        open: security === 'Open',
-        rssi,
-        seen: `${(1 + (i % 45))} min ago`,
-        history: historyFor(rssi)
-      });
-    }
-    for (let i = 0; i < BLE_COUNT; i += 1) {
-      const name = bleNames[i % bleNames.length] + (i >= bleNames.length ? ' #' + (i + 1) : '');
-      const rssi = -(40 + Math.floor(rnd() * 57));
-      devices.push({
-        id: 'b' + i,
-        type: 'ble',
-        name,
-        address: [0xE4, (i * 11) & 0xFF, (i >> 2) & 0xFF, (i * 5) & 0xFF, (i * 3) & 0xFF, i & 0xFF]
-          .map((x) => x.toString(16).padStart(2, '0').toUpperCase()).join(':'),
-        vendor: bleVendors[i % bleVendors.length],
-        band: 'BLE',
-        channel: null,
-        security: '',
-        open: false,
-        rssi,
-        seen: `${(1 + (i % 30))} min ago`,
-        history: historyFor(rssi)
-      });
-    }
-    return devices;
-  }
-
   function formatNumber(n) {
-    return Number(n).toLocaleString('en-US');
+    const value = Number(n);
+    return Number.isFinite(value) ? value.toLocaleString('en-US') : '0';
   }
 
   function signalPercent(rssi) {
-    return Math.max(4, Math.min(100, Math.round(((rssi + 95) / 60) * 100)));
+    if (rssi == null || !Number.isFinite(Number(rssi))) return 0;
+    return Math.max(4, Math.min(100, Math.round(((Number(rssi) + 95) / 60) * 100)));
   }
 
   function maskedAddress(device) {
+    if (!device.address) return '—';
     if (!state.settings.maskIdentifiers) return device.address;
     return device.address.slice(0, 5) + ':••:••:••:••';
   }
@@ -1372,7 +1371,70 @@
   function wifiCount() { return state.devices.filter((d) => d.type === 'wifi').length; }
   function bleCount() { return state.devices.filter((d) => d.type === 'ble').length; }
 
-  function updateOverview() {
+  function formatDuration(totalSeconds) {
+    const seconds = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    return [hours, minutes, secs].map((part) => String(part).padStart(2, '0')).join(':');
+  }
+
+  function formatBytes(bytes) {
+    const value = Number(bytes);
+    if (!Number.isFinite(value) || value < 0) return '—';
+    if (value < 1024) return `${Math.round(value)} B`;
+    if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+    if (value < 1024 * 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+    return `${(value / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+  }
+
+  function formatDistance(meters) {
+    const value = Number(meters);
+    if (!Number.isFinite(value) || value <= 0) return '—';
+    return value >= 1000 ? `${(value / 1000).toFixed(2)} km` : `${Math.round(value)} m`;
+  }
+
+  function formatCoord(lat, lon) {
+    if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon))) return 'NO GNSS FIX';
+    const latValue = Number(lat);
+    const lonValue = Number(lon);
+    return `${Math.abs(latValue).toFixed(5)}° ${latValue >= 0 ? 'N' : 'S'} / ${Math.abs(lonValue).toFixed(5)}° ${lonValue >= 0 ? 'E' : 'W'}`;
+  }
+
+  function securityBucket(security) {
+    const value = String(security || '');
+    if (/open/i.test(value)) return 'Open';
+    if (/wpa3/i.test(value)) return 'WPA3';
+    if (/wpa2/i.test(value)) return 'WPA2';
+    return 'WPA2';
+  }
+
+  function updateActivityChart(live) {
+    const rows = live && Array.isArray(live.activity) ? live.activity : [];
+    const wifiLine = $('.activity-chart [data-series="wifi"]');
+    const bleLine = $('.activity-chart [data-series="ble"]');
+    if (!wifiLine || !bleLine) return;
+    if (rows.length < 2) {
+      wifiLine.setAttribute('points', '');
+      bleLine.setAttribute('points', '');
+      return;
+    }
+    const maxValue = Math.max(1, ...rows.map((row) => row.wifi), ...rows.map((row) => row.ble));
+    const x0 = 8;
+    const x1 = 412;
+    const y0 = 164;
+    const height = 132;
+    const project = (value, index) => {
+      const x = x0 + (index * (x1 - x0)) / (rows.length - 1);
+      const y = y0 - (Number(value) / maxValue) * height;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    };
+    wifiLine.setAttribute('points', rows.map((row, index) => project(row.wifi, index)).join(' '));
+    bleLine.setAttribute('points', rows.map((row, index) => project(row.ble, index)).join(' '));
+  }
+
+  function updateOverview(live) {
+    const snapshot = live || state.live;
     const total = state.devices.length;
     const setCount = (key, value) => {
       $$(`[data-count="${key}"]`).forEach((el) => { el.textContent = formatNumber(value); });
@@ -1388,11 +1450,8 @@
       '2.4 GHz': wifiDevices.filter((d) => d.band === '2.4 GHz').length,
       '5 GHz': wifiDevices.filter((d) => d.band === '5 GHz').length
     };
-    const security = {
-      WPA2: wifiDevices.filter((d) => d.security === 'WPA2').length,
-      WPA3: wifiDevices.filter((d) => d.security === 'WPA3').length,
-      Open: wifiDevices.filter((d) => d.security === 'Open').length
-    };
+    const security = { WPA2: 0, WPA3: 0, Open: 0 };
+    wifiDevices.forEach((device) => { security[securityBucket(device.security)] += 1; });
     const updateBarCard = (heading, map) => {
       const cards = $$('#page-overview .distribution-grid .card');
       const card = cards.find((c) => (c.querySelector('h2') || {}).textContent === heading);
@@ -1400,56 +1459,108 @@
       $$('.bar-row', card).forEach((row) => {
         const label = row.querySelector('span').textContent.trim();
         if (!Object.prototype.hasOwnProperty.call(map, label)) return;
-        const pct = Math.round((map[label] / wifiDevices.length) * 100);
+        const pct = wifiDevices.length ? Math.round((map[label] / wifiDevices.length) * 100) : 0;
         const bar = row.querySelector('.bar i');
         const num = row.querySelector('b');
         if (bar) bar.style.width = pct + '%';
-        if (num) num.textContent = pct + '%';
+        if (num) num.textContent = wifiDevices.length ? pct + '%' : '—';
       });
     };
     updateBarCard('Band distribution', bands);
     updateBarCard('Network security', security);
 
-    const recent = state.devices.slice().sort((a, b) => b.rssi - a.rssi).filter((d, i) => i < 2 || d.type === 'ble').slice(0, 3);
+    const activeWifi = wifiDevices.filter((device) => device.active).length;
+    const activeBle = state.devices.filter((device) => device.type === 'ble' && device.active).length;
+    const wifiMeta = $('[data-field="wifi-meta"]');
+    if (wifiMeta) {
+      wifiMeta.innerHTML = snapshot
+        ? `<span class="positive">${formatNumber(activeWifi)}</span> active · ${formatNumber(wifiDevices.length)} session`
+        : 'Waiting for live scan';
+    }
+    const bleMeta = $('[data-field="ble-meta"]');
+    if (bleMeta) {
+      bleMeta.innerHTML = snapshot
+        ? `<span class="positive">${formatNumber(activeBle)}</span> active · ${formatNumber(bleCount())} session`
+        : 'Waiting for live scan';
+    }
+
+    const distance = $('[data-field="distance"]');
+    if (distance) distance.textContent = snapshot ? formatDistance(snapshot.distance_m) : '—';
+    const distanceMeta = $('[data-field="distance-meta"]');
+    if (distanceMeta) {
+      const geo = snapshot && snapshot.geo;
+      if (snapshot && geo && geo.available && geo.speed != null) {
+        distanceMeta.textContent = `${(geo.speed * 3.6).toFixed(1)} km/h live`;
+      } else {
+        distanceMeta.textContent = snapshot ? 'No live speed' : 'No live GNSS';
+      }
+    }
+
+    const session = $('[data-field="session"]');
+    if (session) session.textContent = snapshot && snapshot.session ? formatDuration(snapshot.session.elapsed_s) : '—';
+    const sessionMeta = $('[data-field="session-meta"]');
+    if (sessionMeta) {
+      const stateLabel = !snapshot ? 'Connecting' : snapshot.offline ? 'Offline' : snapshot.stale ? 'Stale' : 'Live';
+      sessionMeta.className = `stat-meta ${snapshot && !snapshot.offline && !snapshot.stale ? 'positive' : ''}`.trim();
+      sessionMeta.innerHTML = `<span class="status-dot"></span>${esc(stateLabel)}`;
+    }
+
+    const recent = state.devices.slice().sort((a, b) => {
+      const ar = a.rssi == null ? -999 : a.rssi;
+      const br = b.rssi == null ? -999 : b.rssi;
+      return br - ar;
+    }).slice(0, 3);
     const list = $('#page-overview .discovery-list');
     if (list) {
-      list.innerHTML = recent.map((d) => {
-        const icon = d.type === 'wifi' ? '#i-wifi' : '#i-bluetooth';
-        const meta = d.type === 'wifi'
-          ? `${d.band} / CH ${d.channel} / ${d.security}`
-          : 'BLE / advertising';
-        return `<li>
-          <svg class="icon" aria-hidden="true"><use href="${icon}"/></svg>
-          <div class="discovery-name"><b>${esc(d.name)}</b><span>${esc(meta)}</span></div>
-          <div class="discovery-rssi"><b>${d.rssi} dBm</b><span class="signal" aria-hidden="true"><i class="${d.rssi >= -60 ? '' : 'signal-amber'}" style="width:${signalPercent(d.rssi)}%"></i></span></div>
-        </li>`;
-      }).join('');
+      if (!recent.length) {
+        list.innerHTML = `<li class="empty-state">${snapshot && !snapshot.offline ? 'No live discoveries yet. Waiting for a scan.' : 'Live bridge offline. Start tools/live_server.py.'}</li>`;
+      } else {
+        list.innerHTML = recent.map((d) => {
+          const icon = d.type === 'wifi' ? '#i-wifi' : '#i-bluetooth';
+          const meta = d.type === 'wifi'
+            ? `${d.band} / CH ${d.channel} / ${d.security || '—'}`
+            : `BLE / ${d.connected ? 'connected' : 'known to host'}`;
+          const rssiLabel = d.rssi == null ? '—' : `${d.rssi} dBm`;
+          const signalClass = d.rssi == null ? 'signal-weak' : (d.rssi >= -60 ? '' : (d.rssi >= -80 ? 'signal-amber' : 'signal-weak'));
+          return `<li>
+            <svg class="icon" aria-hidden="true"><use href="${icon}"/></svg>
+            <div class="discovery-name"><b>${esc(d.name)}</b><span>${esc(meta)}</span></div>
+            <div class="discovery-rssi"><b>${esc(rssiLabel)}</b><span class="signal" aria-hidden="true"><i class="${signalClass}" style="width:${signalPercent(d.rssi)}%"></i></span></div>
+          </li>`;
+        }).join('');
+      }
     }
-    const sessionLine = $('#page-logs .session-row span');
-    if (sessionLine) sessionLine.textContent = `${formatNumber(total)} devices / 284 KB`;
+    updateActivityChart(snapshot);
+  }
+
+  function deviceMeta(device) {
+    if (device.type === 'wifi') {
+      return [
+        device.band || 'Unknown band',
+        device.channel ? `CH ${device.channel}` : null,
+        device.security || 'Security unknown'
+      ].filter(Boolean).join(' / ');
+    }
+    return `BLE / ${device.connected ? 'connected' : 'host-known'}`;
   }
 
   function deviceRowHtml(device) {
     const icon = device.type === 'wifi' ? '#i-wifi' : '#i-bluetooth';
-    const metaParts = [];
-    if (device.type === 'wifi') {
-      metaParts.push(device.band, `CH ${device.channel}`, device.security);
-    } else {
-      metaParts.push('BLE', 'advertising');
-    }
     const openBadge = device.open ? '<span class="device-open-badge">OPEN</span>' : '';
     const typeLabel = device.type === 'wifi' ? 'Wi-Fi' : 'BLE';
-    const signalClass = device.rssi >= -60 ? '' : (device.rssi >= -80 ? ' signal-amber' : ' signal-weak');
+    const rssi = device.rssi == null ? null : Number(device.rssi);
+    const signalClass = rssi == null ? 'signal-weak' : (rssi >= -60 ? '' : (rssi >= -80 ? 'signal-amber' : 'signal-weak'));
+    const rssiLabel = rssi == null ? 'No RSSI' : `${rssi} dBm`;
     return `<li class="device-row">
-      <button type="button" class="device-button" data-device-id="${esc(device.id)}" aria-label="${esc(`${device.name}, ${typeLabel}, ${device.rssi} dBm. Open details`)}">
+      <button type="button" class="device-button" data-device-id="${esc(device.id)}" aria-label="${esc(`${device.name}, ${typeLabel}, ${rssiLabel}. Open details`)}">
         <svg class="icon" aria-hidden="true"><use href="${icon}"/></svg>
         <span class="device-main">
           <span class="device-name">${esc(device.name)}${openBadge}</span>
-          <span class="device-meta">${esc(metaParts.join(' / '))}</span>
+          <span class="device-meta">${esc(deviceMeta(device))}</span>
         </span>
         <span class="device-rssi">
-          <span>${device.rssi} dBm</span>
-          <span class="signal" aria-hidden="true"><i class="${signalClass.trim()}" style="width:${signalPercent(device.rssi)}%"></i></span>
+          <span>${esc(rssiLabel)}</span>
+          <span class="signal" aria-hidden="true"><i class="${signalClass}" style="width:${signalPercent(rssi)}%"></i></span>
         </span>
       </button>
     </li>`;
@@ -1465,12 +1576,23 @@
       if (!query) return true;
       const haystack = [device.name, device.address, device.vendor, device.security, device.band, device.type].join(' ').toLowerCase();
       return haystack.includes(query);
-    }).sort((a, b) => b.rssi - a.rssi);
+    }).sort((a, b) => {
+      const ar = a.rssi == null ? -999 : Number(a.rssi);
+      const br = b.rssi == null ? -999 : Number(b.rssi);
+      return br - ar;
+    });
     state.filteredDevices = filtered;
     const visible = filtered.slice(0, state.deviceVisibleCount);
     list.innerHTML = visible.map(deviceRowHtml).join('');
     const empty = $('#device-empty');
-    if (empty) empty.hidden = filtered.length !== 0;
+    if (empty) {
+      empty.hidden = filtered.length !== 0;
+      if (!state.live) empty.textContent = 'Connecting to the live bridge…';
+      else if (state.live.offline) empty.textContent = 'Live bridge offline. Start tools/live_server.py, then reload.';
+      else if (state.live.stale) empty.textContent = 'Live data is stale. Waiting for the bridge to respond.';
+      else if (state.devices.length === 0) empty.textContent = 'No live devices yet. Waiting for a bridge scan.';
+      else empty.textContent = 'No devices match this search or filter.';
+    }
     const moreRow = $('#device-more-row');
     const moreButton = $('#load-more');
     if (moreRow && moreButton) {
@@ -1480,33 +1602,52 @@
     }
   }
 
+  function formatClock(ms) {
+    if (!ms || !Number.isFinite(Number(ms))) return '—';
+    return new Date(Number(ms)).toLocaleTimeString('en-US', { hour12: false });
+  }
+
   function openDeviceInspector(deviceId) {
     const device = state.devices.find((d) => d.id === deviceId);
     if (!device) return;
-    const history = device.history || [];
+    const history = (device.history || []).filter((value) => Number.isFinite(Number(value)));
     const points = history.map((value, index) => {
       const x = 10 + (index * 280) / Math.max(1, history.length - 1);
-      const clamped = Math.max(-100, Math.min(-30, value));
+      const clamped = Math.max(-100, Math.min(-30, Number(value)));
       const y = 10 + ((clamped + 30) / -70) * 80;
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     }).join(' ');
     const typeLabel = device.type === 'wifi' ? 'Wi-Fi' : 'Bluetooth LE';
+    const location = Number.isFinite(Number(device.lat)) && Number.isFinite(Number(device.lon))
+      ? `${formatCoord(device.lat, device.lon)}${device.accuracy != null ? ` · ±${Math.round(Number(device.accuracy))} m` : ''}`
+      : 'No position captured';
+    const rssiLabel = device.rssi == null ? 'Not reported' : `${device.rssi} dBm`;
+    const historyNote = history.length >= 2
+      ? `Live signal history (${history.length} samples)`
+      : history.length === 1
+        ? 'Live signal history (1 sample — collecting)'
+        : 'No signal history yet';
+    const historyBlock = history.length >= 2
+      ? `<svg class="signal-history" viewBox="0 0 300 100" role="img" aria-label="Live signal history for ${esc(device.name)}">
+          <line class="axis" x1="10" y1="50" x2="290" y2="50"/>
+          <polyline class="trace" points="${points}"/>
+        </svg>`
+      : '<p class="empty-state">Signal history appears after two live observations.</p>';
     const body = `
-      <p>Illustrative passive metadata from the DEMO dataset. No live device is connected.</p>
+      <p>Live observation from ${device.type === 'wifi' ? 'the host CoreWLAN scan' : 'host Bluetooth inventory'}${device.source ? ` (${esc(device.source)})` : ''}. Positions use the browser fix current when the observation was recorded.</p>
       <dl class="detail-grid-modal">
         <dt>Type</dt><dd>${esc(typeLabel)}</dd>
         <dt>Address</dt><dd>${esc(maskedAddress(device))}</dd>
-        <dt>Vendor</dt><dd>${esc(device.vendor)}</dd>
-        <dt>Band / channel</dt><dd>${esc(device.band)}${device.channel ? ' / CH ' + device.channel : ' / advertising'}</dd>
+        <dt>Vendor</dt><dd>${esc(device.vendor || '—')}</dd>
+        <dt>Band / channel</dt><dd>${esc(device.band || 'Unknown')}${device.channel ? ' / CH ' + esc(device.channel) : ''}</dd>
         <dt>Security</dt><dd>${esc(device.security || 'Not applicable')}</dd>
-        <dt>RSSI</dt><dd>${device.rssi} dBm</dd>
-        <dt>Last seen</dt><dd>${esc(device.seen)}</dd>
+        <dt>RSSI</dt><dd>${esc(rssiLabel)}</dd>
+        <dt>First seen</dt><dd>${esc(formatClock(device.firstSeen))}</dd>
+        <dt>Last seen</dt><dd>${esc(device.seen || formatClock(device.lastSeen))}</dd>
+        <dt>Position at capture</dt><dd>${esc(location)}</dd>
       </dl>
-      <p class="field-label">Illustrative signal history (12 samples)</p>
-      <svg class="signal-history" viewBox="0 0 300 100" role="img" aria-label="Illustrative signal history for ${esc(device.name)}">
-        <line class="axis" x1="10" y1="50" x2="290" y2="50"/>
-        <polyline class="trace" points="${points}"/>
-      </svg>`;
+      <p class="field-label">${esc(historyNote)}</p>
+      ${historyBlock}`;
     showInfoDialog(device.name, body);
   }
 
