@@ -4,6 +4,9 @@
 #include <cstdio>
 #include <cstring>
 #include <algorithm>
+#include <set>
+#include <string>
+#include <vector>
 
 #include "board/board_profile.hpp"
 #include "app/ble_fields.hpp"
@@ -13,6 +16,7 @@
 #include "bsp/touch_map.hpp"
 #include "ui/app_screen.hpp"
 #include "ui/font8x8.hpp"
+#include "ui/font5x7.hpp"
 
 namespace {
 
@@ -172,6 +176,17 @@ void testFont() {
   for (int row = 0; row < 8; ++row) {
     CHECK(figlicious::ui::kFont8x8Basic[static_cast<int>(' ')][row] == 0);
   }
+
+  // Compact 5x7 font used for dense embedded labels.
+  CHECK(sizeof(figlicious::ui::kFont5x7Ascii) /
+            sizeof(figlicious::ui::kFont5x7Ascii[0]) == 95);
+  bool tinyA = false;
+  for (int col = 0; col < 5; ++col) {
+    if (figlicious::ui::kFont5x7Ascii[static_cast<int>('A') - 32][col] != 0)
+      tinyA = true;
+    CHECK(figlicious::ui::kFont5x7Ascii[0][col] == 0);
+  }
+  CHECK(tinyA);
 }
 
 void testBleFields() {
@@ -274,11 +289,19 @@ void testResponsiveScreen() {
   snapshot.ble = 3;
   snapshot.wifiRecords = 12;
   snapshot.bleRecords = 3;
+  snapshot.wifiOpenRecords = 4;
   snapshot.deviceRecords = 15;
   snapshot.uptimeSeconds = 3725;
   snapshot.heap = 180000;
   snapshot.stack = 4096;
-  std::strcpy(snapshot.latestWifi, "A long network name to truncate");
+  snapshot.historyCount = 3;
+  snapshot.historyWifi[0] = 2;
+  snapshot.historyWifi[1] = 7;
+  snapshot.historyWifi[2] = 12;
+  snapshot.historyBle[0] = 0;
+  snapshot.historyBle[1] = 1;
+  snapshot.historyBle[2] = 3;
+  std::strcpy(snapshot.latestWifi, "Test AP");
   std::strcpy(snapshot.latestBle, "BLE Sensor");
   snapshot.hasWifiSignal = true;
   snapshot.hasBleSignal = true;
@@ -295,14 +318,100 @@ void testResponsiveScreen() {
   std::strcpy(snapshot.deviceItems[1].address, "02:00:00:00:00:01");
   snapshot.deviceItems[1].ble = true;
   snapshot.deviceItems[1].rssi = -62;
+  snapshot.deviceItems[2].rssi = -71;
+  snapshot.deviceItems[2].channel = 11;
+  snapshot.deviceItems[2].open = true;
+  snapshot.deviceItems[2].ble = false;
+  std::strcpy(snapshot.deviceItems[2].name, "Cafe Guest");
+  snapshot.deviceItems[3].rssi = -58;
+  snapshot.deviceItems[3].ble = true;
+  std::strcpy(snapshot.deviceItems[3].name, "Beacon");
+
+  constexpr const char* kTitles[kSettingsCategoryCount] = {
+      "Survey & scanning",
+      "GNSS & location",
+      "Storage & logging",
+      "API integrations",
+      "Network & connectivity",
+      "Display & appearance",
+      "Map & visualization",
+      "Sounds & notifications",
+      "Power management",
+      "Hardware & peripherals",
+      "Privacy & security",
+      "System & maintenance",
+      "About Figlicious"};
+  constexpr const char* kSummaries[kSettingsCategoryCount] = {
+      "Passive / Wi-Fi + BLE",
+      "Not detected / GPS disabled",
+      "MicroSD / WiGLE CSV",
+      "WiGLE / WDGWars / Wardrift",
+      "Local only / not configured",
+      "Fig & Cream / Light",
+      "Demo map / no GNSS",
+      "Unavailable / no buzzer",
+      "Performance mode",
+      "ESP32 CYD / Hardware profile",
+      "Local-first configuration",
+      "Firmware / Backup / Diagnostics",
+      "Firmware and project information"};
+  constexpr const char* kFields[] = {
+      "Survey mode", "2.4 GHz Wi-Fi", "5 GHz Wi-Fi", "Bluetooth LE",
+      "Scan interval", "Channel dwell (ms)", "Minimum RSSI (dBm)",
+      "Include hidden SSIDs", "Filter duplicates", "Channel utilization",
+      "Enable GNSS", "Receiver", "UART baud rate", "Position update rate",
+      "Maximum HDOP", "Require fix for logging", "Record altitude",
+      "Record speed and heading", "Distance units",
+      "Enable SD logging", "Log format", "Log Wi-Fi", "Log Bluetooth",
+      "Record survey route", "Automatic session rotation", "Session prefix",
+      "Write interval", "Low storage warning (%)",
+      "Synchronization interval", "Retry failed uploads",
+      "Retain local SD copies", "Upload Wi-Fi discoveries",
+      "Upload BLE discoveries",
+      "Network mode", "Hotspot SSID", "Hotspot password", "Hotspot channel",
+      "Station SSID", "Station password", "Device hostname", "Enable mDNS",
+      "Theme", "Screen brightness", "Display timeout", "OLED display",
+      "Display orientation", "Compact dashboard", "Reduced motion", "Text size",
+      "Map style", "Show Wi-Fi markers", "Show BLE markers",
+      "Show survey route", "Cluster markers", "Follow current location",
+      "Color markers by", "Offline map caching",
+      "Audible alerts", "Discovery sound", "New network alert", "GPS fix alert",
+      "Storage warning", "Battery warning", "Upload notification",
+      "Alert frequency",
+      "Power profile", "Automatic display sleep", "Low battery threshold (%)",
+      "Reduce scanning when idle",
+      "Device profile", "GPS receiver enabled", "MicroSD enabled",
+      "Buzzer enabled", "Multifunction button", "Serial diagnostics",
+      "Touch calibration",
+      "Require dashboard authentication", "Mask identifiers on screen",
+      "Exclude private networks from exports", "Allow external data uploads",
+      "Automatically lock dashboard",
+      "Device name", "Time zone", "Time synchronization",
+      "Diagnostic log level", "Check firmware updates",
+      "Export / import configuration", "View diagnostic logs", "Restart device",
+      "Factory reset",
+      "Firmware", "Hardware", "Project repository", "Credits & licenses",
+      "Good Karma"};
+
+  auto hasText = [](const figlicious::bsp::Display& display, const char* text) {
+    return std::find(display.texts.begin(), display.texts.end(), text) !=
+           display.texts.end();
+  };
 
   for (const auto& size : sizes) {
     const ScreenLayout layout(size[0], size[1]);
     const int u = layout.unit;
     CHECK(layout.tab(0).y == layout.footer.y);
     CHECK(layout.tab(4).x + layout.tab(4).w == layout.width);
+    CHECK(layout.content.x >= 0 && layout.content.x + layout.content.w <= size[0]);
+    CHECK(layout.status.y >= 0 && layout.status.y + layout.status.h <= layout.header.y + layout.header.h);
+    for (int i = 0; i < 5; ++i) {
+      const Rect tab = layout.tab(i);
+      CHECK(tab.x >= 0 && tab.x + tab.w <= size[0]);
+    }
 
     // Persistent five-tab footer works on every page, including GoodKarma.
+    // Good Karma is a subpage of Settings, so the Settings tab stays active.
     for (const auto page : pages) {
       UiState ui;
       ui.page = page;
@@ -316,7 +425,48 @@ void testResponsiveScreen() {
                                                     : Action::None));
     }
 
-    // Map filters and scrolling clamp.
+    // Scan helper: walks scroll positions and rows to find a hit target.
+    auto scanAction = [&](UiState base, int xOffsetUnits, Action want,
+                          int* outScroll, int* outY) -> bool {
+      const int pageIdx = static_cast<int>(base.page);
+      const int maxS = maxScroll(layout, base, snapshot);
+      for (int s = 0; s <= maxS; s += 2 * u) {
+        UiState st = base;
+        st.scroll[pageIdx] = static_cast<std::int16_t>(s);
+        const Rect sa = layout.settingsScrollArea();
+        const int xx = layout.content.x + xOffsetUnits * u;
+        for (int yy = sa.y; yy < sa.y + sa.h; yy += u) {
+          if (actionAt(layout, st, snapshot, xx, yy) == want) {
+            if (outScroll) *outScroll = s;
+            if (outY) *outY = yy;
+            return true;
+          }
+        }
+      }
+      return false;
+    };
+
+    // Collect all text drawn across the scroll range of a page.
+    auto collectTexts = [&](const UiState& base, const Snapshot& snap,
+                            int stepUnits) -> std::set<std::string> {
+      std::set<std::string> out;
+      const int pageIdx = static_cast<int>(base.page);
+      const int maxS = maxScroll(layout, base, snap);
+      const int step = std::max(1, stepUnits) * u;
+      for (int s = 0;; s += step) {
+        UiState st = base;
+        const int clamped = std::min(s, maxS);
+        st.scroll[pageIdx] = static_cast<std::int16_t>(clamped);
+        figlicious::bsp::Display display(size[0], size[1]);
+        CHECK(drawAppScreen(display, snap, st) == ESP_OK);
+        CHECK(!display.invalid);
+        out.insert(display.texts.begin(), display.texts.end());
+        if (clamped >= maxS) break;
+      }
+      return out;
+    };
+
+    // Map: fixed heading/chips, zoom controls, scroll clamp, DEMO labelling.
     {
       UiState ui;
       ui.page = Page::Map;
@@ -324,9 +474,20 @@ void testResponsiveScreen() {
                                     Action::MapFilterBle, Action::MapFilterOpen};
       for (int i = 0; i < 4; ++i) {
         const auto chip = layout.mapFilterChip(i);
+        CHECK(chip.x >= layout.content.x &&
+              chip.x + chip.w <= layout.content.x + layout.content.w);
         CHECK(actionAt(layout, ui, snapshot, chip.x + chip.w / 2,
                        chip.y + chip.h / 2) == filters[i]);
       }
+      const auto zoomIn = layout.mapZoomButton(ui, true);
+      const auto zoomOut = layout.mapZoomButton(ui, false);
+      CHECK(actionAt(layout, ui, snapshot, zoomIn.x + zoomIn.w / 2,
+                     zoomIn.y + zoomIn.h / 2) == Action::MapZoomIn);
+      CHECK(actionAt(layout, ui, snapshot, zoomOut.x + zoomOut.w / 2,
+                     zoomOut.y + zoomOut.h / 2) == Action::None);
+      ui.mapZoom = 2;
+      CHECK(actionAt(layout, ui, snapshot, zoomOut.x + zoomOut.w / 2,
+                     zoomOut.y + zoomOut.h / 2) == Action::MapZoomOut);
       CHECK(maxScroll(layout, ui, snapshot) > 0);
       ui.scroll[static_cast<int>(Page::Map)] = 30000;
       clampScroll(layout, ui, snapshot);
@@ -334,9 +495,29 @@ void testResponsiveScreen() {
       ui.scroll[static_cast<int>(Page::Map)] = -50;
       clampScroll(layout, ui, snapshot);
       CHECK(ui.scroll[static_cast<int>(Page::Map)] == 0);
+
+      figlicious::bsp::Display top(size[0], size[1]);
+      CHECK(drawAppScreen(top, snapshot, ui) == ESP_OK);
+      CHECK(!top.invalid);
+      CHECK(hasText(top, "Live survey map"));
+      CHECK(hasText(top, "All"));
+      CHECK(hasText(top, "Wi-Fi"));
+      CHECK(hasText(top, "BLE"));
+      CHECK(hasText(top, "Open"));
+      CHECK(hasText(top, "DEMO"));
+
+      ui.scroll[static_cast<int>(Page::Map)] = 0;
+      const auto mapTexts = collectTexts(ui, snapshot, 20);
+      CHECK(mapTexts.count("DEMO / NO GNSS") == 1);
+      CHECK(mapTexts.count("Satellites") == 1);
+      CHECK(mapTexts.count("HDOP") == 1);
+      CHECK(mapTexts.count("Speed") == 1);
+      CHECK(mapTexts.count("N/A") == 1);
+      CHECK(mapTexts.count("GNSS receiver   Not detected") == 1);
+      CHECK(mapTexts.count("Offline cache   Not implemented") == 1);
     }
 
-    // Device filters, paging, and row hit testing.
+    // Devices: fixed heading/search/chips, paged two-line rows, honest meta.
     {
       UiState ui;
       ui.page = Page::Devices;
@@ -345,6 +526,8 @@ void testResponsiveScreen() {
                                     Action::DeviceFilterBle};
       for (int i = 0; i < 3; ++i) {
         const auto chip = layout.deviceFilterChip(i);
+        CHECK(chip.x >= layout.content.x &&
+              chip.x + chip.w <= layout.content.x + layout.content.w);
         CHECK(actionAt(layout, ui, snapshot, chip.x + chip.w / 2,
                        chip.y + chip.h / 2) == filters[i]);
       }
@@ -362,37 +545,106 @@ void testResponsiveScreen() {
             Action::DevicePrevious);
       snapshot.deviceOffset = 0;
       CHECK(maxScroll(layout, ui, snapshot) == 0);
+
+      figlicious::bsp::Display display(size[0], size[1]);
+      CHECK(drawAppScreen(display, snapshot, ui) == ESP_OK);
+      CHECK(!display.invalid);
+      CHECK(hasText(display, "Devices"));
+      CHECK(hasText(display, "Search devices..."));
+      CHECK(hasText(display, "All 15"));
+      CHECK(hasText(display, "Wi-Fi 12"));
+      CHECK(hasText(display, "BLE 3"));
+      CHECK(hasText(display, "TEST NETWORK"));
+      CHECK(hasText(display, "-55 dBm"));
+      CHECK(hasText(display, "2.4 GHz / CH 6 / Secured"));
+      CHECK(hasText(display, "< Prev"));
+      CHECK(hasText(display, "Next >"));
+      CHECK(layout.deviceVisibleRows() >= 1);
+      if (layout.deviceVisibleRows() >= 2) {
+        CHECK(hasText(display, "BLE Sensor"));
+        CHECK(hasText(display, "BLE / advertising"));
+      }
     }
 
-    // Logs export control scrolls with content and respects SD availability.
+    // Logs: purple storage card, honest session cards, formats and queue.
     {
       UiState ui;
       ui.page = Page::Logs;
+      const int maxS = maxScroll(layout, ui, snapshot);
+      CHECK(maxS > 0);
+      figlicious::bsp::Display top(size[0], size[1]);
+      CHECK(drawAppScreen(top, snapshot, ui) == ESP_OK);
+      CHECK(!top.invalid);
+      CHECK(hasText(top, "Logs"));
+      CHECK(hasText(top, "MicroSD storage"));
+      CHECK(hasText(top, "SD mounted / capacity N/A"));
+      CHECK(hasText(top, "Current session"));
+      CHECK(hasText(top, "boot-session"));
+      CHECK(hasText(top, "Writing / 15 devices"));
+
       ui.scroll[static_cast<int>(Page::Logs)] =
-          static_cast<std::int16_t>(maxScroll(layout, ui, snapshot));
-      const int exportY = layout.content.y - ui.scroll[static_cast<int>(Page::Logs)] +
-                          (46 + 4 + 32 + 4 + 32 + 4 + 15) * u;
-      CHECK(actionAt(layout, ui, snapshot, layout.content.x + 20, exportY) ==
-            Action::Export);
+          static_cast<std::int16_t>(maxS);
+      const Rect exportRect = logsExportButton(layout, ui);
+      CHECK(layout.content.contains(exportRect.x + exportRect.w / 2,
+                                    exportRect.y + exportRect.h / 2));
+      CHECK(actionAt(layout, ui, snapshot, exportRect.x + 10,
+                     exportRect.y + exportRect.h / 2) == Action::Export);
       Snapshot noSd = snapshot;
       noSd.sdUp = false;
-      CHECK(actionAt(layout, ui, noSd, layout.content.x + 20, exportY) ==
-            Action::None);
+      CHECK(actionAt(layout, ui, noSd, exportRect.x + 10,
+                     exportRect.y + exportRect.h / 2) == Action::None);
+      ui.scroll[static_cast<int>(Page::Logs)] = 0;
+      const auto logsTexts = collectTexts(ui, snapshot, 16);
+      CHECK(logsTexts.count("Previous sessions") == 1);
+      CHECK(logsTexts.count("No session history") == 1);
+      CHECK(logsTexts.count("Single active session only") == 1);
+      CHECK(logsTexts.count("Export formats") == 1);
+      CHECK(logsTexts.count("WiGLE CSV") == 1);
+      CHECK(logsTexts.count("GeoJSON") == 1);
+      CHECK(logsTexts.count("GPX / KML") == 1);
+      CHECK(logsTexts.count("Upload queue: 0 pending / 0 failed") == 1);
+      CHECK(logsTexts.count("External uploads disabled") == 1);
+      CHECK(logsTexts.count("Wi-Fi 12  BLE 3  Open 4") == 1);
     }
 
-    // Settings: fixed Good Karma entry, 13 collapsed categories, nested APIs,
-    // and interactive field rows.
+    // Settings: all 13 categories collapsed by default, reachable via scroll.
     {
       UiState ui;
       ui.page = Page::Settings;
-      const Rect karmaEntry = layout.settingsKarmaEntry();
-      CHECK(actionAt(layout, ui, snapshot, karmaEntry.x + 5,
-                     karmaEntry.y + karmaEntry.h / 2) == Action::GoodKarma);
       const Rect scrollArea = layout.settingsScrollArea();
-      CHECK(scrollArea.y > layout.content.y);
-      CHECK(settingsCategoryAt(layout, ui, snapshot, scrollArea.y + 5 * u) == 0);
+      CHECK(scrollArea.y == layout.content.y);
+      const int maxS = maxScroll(layout, ui, snapshot);
+      CHECK(maxS > 0);
+      CHECK(actionAt(layout, ui, snapshot, layout.content.x + 10,
+                     scrollArea.y + 2 * u) == Action::None);
       CHECK(settingsCategoryAt(layout, ui, snapshot, layout.content.y) == -1);
-      CHECK(maxScroll(layout, ui, snapshot) > 0);
+      CHECK(actionAt(layout, ui, snapshot, layout.content.x + 20 * u,
+                     scrollArea.y + 79 * u) == Action::SettingsCategory);
+      CHECK(settingsCategoryAt(layout, ui, snapshot,
+                               scrollArea.y + 79 * u) == 0);
+
+      std::vector<bool> seen(kSettingsCategoryCount, false);
+      std::vector<int> order;
+      for (int s = 0; s <= maxS; s += 8 * u) {
+        UiState st = ui;
+        st.scroll[static_cast<int>(Page::Settings)] =
+            static_cast<std::int16_t>(s);
+        for (int yy = scrollArea.y; yy < scrollArea.y + scrollArea.h;
+             yy += 4 * u) {
+          if (actionAt(layout, st, snapshot, layout.content.x + 20 * u, yy) ==
+              Action::SettingsCategory) {
+            const int c = settingsCategoryAt(layout, st, snapshot, yy);
+            if (c >= 0 && c < kSettingsCategoryCount && !seen[c]) {
+              seen[c] = true;
+              order.push_back(c);
+            }
+          }
+        }
+      }
+      CHECK(order.size() == kSettingsCategoryCount);
+      for (std::size_t i = 0; i < order.size(); ++i)
+        CHECK(order[i] == static_cast<int>(i));
+
       ui.scroll[static_cast<int>(Page::Settings)] = 30000;
       clampScroll(layout, ui, snapshot);
       CHECK(ui.scroll[static_cast<int>(Page::Settings)] ==
@@ -401,81 +653,235 @@ void testResponsiveScreen() {
       clampScroll(layout, ui, snapshot);
       CHECK(ui.scroll[static_cast<int>(Page::Settings)] == 0);
 
-      UiState openUi;
-      openUi.page = Page::Settings;
-      openUi.settingsOpen[0] = true;
-      const int wifiRowY = scrollArea.y + (20 + 9) * u;
-      CHECK(actionAt(layout, openUi, snapshot, layout.content.x + 10, wifiRowY) ==
-            Action::ToggleWifi);
-      CHECK(settingsCategoryAt(layout, openUi, snapshot, scrollArea.y + 5 * u) == 0);
-      CHECK(actionAt(layout, openUi, snapshot, layout.content.x + 10,
-                     scrollArea.y + 5 * u) == Action::SettingsCategory);
+      // Default view: collapsed summaries and the expand-all control.
+      const Rect expandButton = settingsExpandAllButton(layout, ui, snapshot);
+      CHECK(actionAt(layout, ui, snapshot, expandButton.x + expandButton.w / 2,
+                     expandButton.y + expandButton.h / 2) ==
+            Action::SettingsExpandAll);
+      figlicious::bsp::Display display(size[0], size[1]);
+      CHECK(drawAppScreen(display, snapshot, ui) == ESP_OK);
+      CHECK(!display.invalid);
+      CHECK(hasText(display, "Settings"));
+      CHECK(hasText(display, "Search settings..."));
+      CHECK(hasText(display, "CONFIGURATION"));
+      CHECK(hasText(display, "Expand all"));
+      CHECK(hasText(display, "Survey & scanning"));
+      CHECK(hasText(display, "Passive / Wi-Fi + BLE"));
+      CHECK(hasText(display, "GNSS & location"));
+      CHECK(hasText(display, "Not detected / GPS disabled"));
+    }
 
-      // Nested WiGLE / WDGWars / Wardrift inside API integrations.
-      UiState apiUi;
-      apiUi.page = Page::Settings;
-      apiUi.settingsOpen[3] = true;
-      apiUi.scroll[static_cast<int>(Page::Settings)] =
-          static_cast<std::int16_t>(100 * u);
-      const int api0Y = scrollArea.y + 31 * u;
-      CHECK(settingsApiAt(layout, apiUi, snapshot, api0Y) == 0);
-      CHECK(actionAt(layout, apiUi, snapshot, layout.content.x + 20, api0Y) ==
-            Action::SettingsApiToggle);
-      apiUi.apiOpen[0] = true;
-      CHECK(settingsApiAt(layout, apiUi, snapshot, scrollArea.y + 81 * u) == 1);
-      CHECK(actionAt(layout, apiUi, snapshot, layout.content.x + 20,
-                     scrollArea.y + 81 * u) == Action::SettingsApiToggle);
+    // Expanded category rows: switches, options, theme, actions.
+    {
+      UiState ui;
+      ui.page = Page::Settings;
+      ui.settingsOpen[0] = true;
+      const Rect scrollArea = layout.settingsScrollArea();
+      const int scrollPx = 70 * u;
+      ui.scroll[static_cast<int>(Page::Settings)] =
+          static_cast<std::int16_t>(scrollPx);
+      const int headerTop = scrollArea.y - scrollPx + 62 * u;
+      CHECK(actionAt(layout, ui, snapshot, layout.content.x + 20,
+                     headerTop + 17 * u) == Action::SettingsCategory);
+      CHECK(settingsCategoryAt(layout, ui, snapshot, headerTop + 17 * u) == 0);
+      const int fieldsTop = headerTop + 34 * u;
+      CHECK(actionAt(layout, ui, snapshot, layout.content.x + 30,
+                     fieldsTop + 8 * u) == Action::SettingsActive);
+      CHECK(actionAt(layout, ui, snapshot, layout.content.x + 30,
+                     fieldsTop + 17 * u + 8 * u) == Action::SettingsWifi);
+      CHECK(actionAt(layout, ui, snapshot, layout.content.x + 30,
+                     fieldsTop + 3 * 17 * u + 8 * u) == Action::SettingsBle);
 
-      // Theme and calibration actions are reachable in expanded categories.
+      // Pending changes enable Apply/Discard at the bottom of the scroll.
+      ui.wifiDraft = 0;
+      CHECK(settingsPendingChanges(snapshot, ui) == 1);
+      ui.scroll[static_cast<int>(Page::Settings)] =
+          static_cast<std::int16_t>(maxScroll(layout, ui, snapshot));
+      const Rect apply = settingsApplyButton(layout, ui, snapshot);
+      const Rect discard = settingsDiscardButton(layout, ui, snapshot);
+      CHECK(apply.h > 0 && discard.h > 0);
+      CHECK(actionAt(layout, ui, snapshot, apply.x + apply.w / 2,
+                     apply.y + apply.h / 2) == Action::SettingsApply);
+      CHECK(actionAt(layout, ui, snapshot, discard.x + discard.w / 2,
+                     discard.y + discard.h / 2) == Action::SettingsDiscard);
+      UiState noPending = ui;
+      noPending.wifiDraft = -1;
+      CHECK(settingsPendingChanges(snapshot, noPending) == 0);
+      CHECK(actionAt(layout, noPending, snapshot, apply.x + apply.w / 2,
+                     apply.y + apply.h / 2) == Action::None);
+      CHECK(actionAt(layout, noPending, snapshot, discard.x + discard.w / 2,
+                     discard.y + discard.h / 2) == Action::None);
+      figlicious::bsp::Display pendingDisplay(size[0], size[1]);
+      CHECK(drawAppScreen(pendingDisplay, snapshot, ui) == ESP_OK);
+      CHECK(!pendingDisplay.invalid);
+      CHECK(hasText(pendingDisplay, "1 pending change"));
+      CHECK(hasText(pendingDisplay, "Apply changes"));
+      CHECK(hasText(pendingDisplay, "Discard pending"));
+
+      // Drafted values drive summaries without touching runtime state.
+      ui.scroll[static_cast<int>(Page::Settings)] = 0;
+      figlicious::bsp::Display draftDisplay(size[0], size[1]);
+      CHECK(drawAppScreen(draftDisplay, snapshot, ui) == ESP_OK);
+      CHECK(hasText(draftDisplay, "Passive / BLE only"));
+    }
+
+    // Theme selector and per-field actions.
+    {
       UiState displayUi;
       displayUi.page = Page::Settings;
       displayUi.settingsOpen[5] = true;
-      displayUi.scroll[static_cast<int>(Page::Settings)] =
-          static_cast<std::int16_t>(100 * u);
-      CHECK(actionAt(layout, displayUi, snapshot, layout.content.x + 10,
-                     scrollArea.y + 39 * u) == Action::ToggleTheme);
+      int scroll = 0;
+      CHECK(scanAction(displayUi, 20, Action::ThemeLight, &scroll, nullptr));
+      CHECK(scanAction(displayUi, 70, Action::ThemeDark, &scroll, nullptr));
+      // Dark summary follows the persisted theme.
+      Snapshot dark = snapshot;
+      dark.darkTheme = true;
+      UiState collapsed;
+      collapsed.page = Page::Settings;
+      const auto darkTexts = collectTexts(collapsed, dark, 30);
+      CHECK(darkTexts.count("Dark Fig / Dark") == 1);
 
       UiState hardwareUi;
       hardwareUi.page = Page::Settings;
       hardwareUi.settingsOpen[9] = true;
-      hardwareUi.scroll[static_cast<int>(Page::Settings)] =
-          static_cast<std::int16_t>(200 * u);
-      CHECK(actionAt(layout, hardwareUi, snapshot, layout.content.x + 10,
-                     scrollArea.y + 63 * u) == Action::Calibrate);
+      CHECK(scanAction(hardwareUi, 20, Action::Calibrate, &scroll, nullptr));
 
-      // Restart confirmation intercepts all taps.
-      UiState confirmUi;
-      confirmUi.page = Page::Settings;
-      confirmUi.confirmRestart = true;
-      const Rect cancel = layout.confirmButton(false);
-      const Rect confirm = layout.confirmButton(true);
-      CHECK(actionAt(layout, confirmUi, snapshot, cancel.x + 5,
-                     cancel.y + cancel.h / 2) == Action::CancelRestart);
-      CHECK(actionAt(layout, confirmUi, snapshot, confirm.x + 5,
-                     confirm.y + confirm.h / 2) == Action::ConfirmRestart);
-      CHECK(actionAt(layout, confirmUi, snapshot, 5, 5) == Action::None);
+      UiState systemUi;
+      systemUi.page = Page::Settings;
+      systemUi.settingsOpen[11] = true;
+      CHECK(scanAction(systemUi, 20, Action::RestartPrompt, &scroll, nullptr));
+
+      UiState aboutUi;
+      aboutUi.page = Page::Settings;
+      aboutUi.settingsOpen[12] = true;
+      CHECK(scanAction(aboutUi, 20, Action::GoodKarma, &scroll, nullptr));
     }
 
-    // GoodKarma sub-page rows and buttons.
+    // Nested WiGLE / WDGWars / Wardrift accordions with masked credentials.
+    {
+      UiState apiUi;
+      apiUi.page = Page::Settings;
+      apiUi.settingsOpen[3] = true;
+      std::set<int> apis;
+      const int maxS = maxScroll(layout, apiUi, snapshot);
+      for (int s = 0; s <= maxS; s += 2 * u) {
+        const auto stateCopy = apiUi;
+        auto st = stateCopy;
+        st.scroll[static_cast<int>(Page::Settings)] =
+            static_cast<std::int16_t>(s);
+        for (int yy = layout.content.y; yy < layout.content.y + layout.content.h;
+             yy += u) {
+          if (actionAt(layout, st, snapshot, layout.content.x + 20 * u, yy) ==
+              Action::SettingsApiToggle) {
+            const int api = settingsApiAt(layout, st, snapshot, yy);
+            if (api >= 0) apis.insert(api);
+          }
+        }
+      }
+      CHECK(apis.size() == static_cast<std::size_t>(kSettingsApiCount));
+      CHECK(apis.count(0) == 1 && apis.count(1) == 1 && apis.count(2) == 1);
+
+      UiState openUi = apiUi;
+      openUi.apiOpen[0] = true;
+      int revealScroll = -1;
+      int revealY = -1;
+      const int revealOffset = layout.content.w / u - 24;
+      CHECK(scanAction(openUi, revealOffset, Action::SettingsApiReveal,
+                       &revealScroll, &revealY));
+      if (revealScroll >= 0) {
+        openUi.scroll[static_cast<int>(Page::Settings)] =
+            static_cast<std::int16_t>(revealScroll);
+        CHECK(settingsApiRevealAt(layout, openUi, snapshot, revealY) == 0);
+      }
+
+      UiState allApi = apiUi;
+      for (int i = 0; i < kSettingsApiCount; ++i) allApi.apiOpen[i] = true;
+      allApi.apiReveal[0] = true;
+      const auto apiTexts = collectTexts(allApi, snapshot, 12);
+      CHECK(apiTexts.count("WiGLE") >= 1);
+      CHECK(apiTexts.count("WDGWars") >= 1);
+      CHECK(apiTexts.count("Wardrift") >= 1);
+      CHECK(apiTexts.count("Enabled") == 0);
+      CHECK(apiTexts.count("Disabled / not connected") >= 1);
+      CHECK(apiTexts.count("Enable integration") >= 1);
+      CHECK(apiTexts.count("API name") >= 1);
+      CHECK(apiTexts.count("API token") >= 1);
+      CHECK(apiTexts.count("API key") >= 1);
+      CHECK(apiTexts.count("Automatic uploads") >= 1);
+      CHECK(apiTexts.count("Test connection") >= 1);
+      CHECK(apiTexts.count("Unavailable") >= 1);
+      CHECK(apiTexts.count("********") >= 1);
+      CHECK(apiTexts.count("Show") >= 1);
+      CHECK(apiTexts.count("Hide") >= 1);
+    }
+
+    // All 13 categories, summaries, field labels and nested API fields are
+    // reachable when every accordion is expanded.
     {
       UiState ui;
-      ui.page = Page::GoodKarma;
-      const auto row0 = layout.karmaItemRow(0);
-      const auto row1 = layout.karmaItemRow(1);
-      CHECK(actionAt(layout, ui, snapshot, row0.x + 5, row0.y + row0.h / 2) ==
-            Action::KarmaFirst);
-      CHECK(actionAt(layout, ui, snapshot, row1.x + 5, row1.y + row1.h / 2) ==
-            Action::KarmaSecond);
-      constexpr Action buttons[] = {Action::KarmaPrevious, Action::KarmaAttack,
-                                    Action::KarmaNext};
-      for (int i = 0; i < 3; ++i) {
-        const auto box = layout.karmaButton(i);
-        CHECK(actionAt(layout, ui, snapshot, box.x + 5, box.y + box.h / 2) ==
-              buttons[i]);
-      }
+      ui.page = Page::Settings;
+      for (int i = 0; i < kSettingsCategoryCount; ++i) ui.settingsOpen[i] = true;
+      for (int i = 0; i < kSettingsApiCount; ++i) ui.apiOpen[i] = true;
+      const auto texts = collectTexts(ui, snapshot, 12);
+      for (const char* title : kTitles) CHECK(texts.count(title) == 1);
+      for (const char* summary : kSummaries) CHECK(texts.count(summary) == 1);
+      for (const char* field : kFields) CHECK(texts.count(field) == 1);
+      CHECK(texts.count("Collapse all") == 1);
+      CHECK(texts.count("Light") == 1);
+      CHECK(texts.count("Dark") == 1);
+      CHECK(texts.count("Calibrate") == 1);
+      CHECK(texts.count("Restart") == 1);
+      CHECK(texts.count("Open") == 1);
+      CHECK(texts.count("No pending changes") == 1);
+      CHECK(texts.count("Apply changes") == 1);
+      CHECK(texts.count("Discard pending") == 1);
+
+      // Expanding everything grows the scroll range.
+      UiState collapsed;
+      collapsed.page = Page::Settings;
+      CHECK(maxScroll(layout, ui, snapshot) > maxScroll(layout, collapsed, snapshot));
     }
 
-    // Every page renders without straying outside the panel.
+    // Overview: 2x2 stats, chart, map preview, distributions, recent rows.
+    {
+      UiState ui;
+      ui.page = Page::Overview;
+      CHECK(maxScroll(layout, ui, snapshot) > 0);
+      figlicious::bsp::Display top(size[0], size[1]);
+      CHECK(drawAppScreen(top, snapshot, ui) == ESP_OK);
+      CHECK(!top.invalid);
+      CHECK(hasText(top, "Overview"));
+      CHECK(hasText(top, "Wi-Fi"));
+      CHECK(hasText(top, "BLE"));
+      CHECK(hasText(top, "Distance"));
+      CHECK(hasText(top, "Session"));
+      CHECK(hasText(top, "N/A"));
+      CHECK(hasText(top, "No GNSS data"));
+      CHECK(hasText(top, "Recording"));
+      CHECK(hasText(top, "Discovery activity"));
+      const auto texts = collectTexts(ui, snapshot, 16);
+      CHECK(texts.count("Live survey map") == 1);
+      CHECK(texts.count("Demo / no GNSS") == 1);
+      CHECK(texts.count("Band & security") == 1);
+      CHECK(texts.count("Recent discoveries") == 1);
+      CHECK(texts.count("Test AP") == 1);
+      CHECK(texts.count("BLE Sensor") == 1);
+      CHECK(texts.count("12 APs") == 1);
+      CHECK(texts.count("4 open / 12") == 1);
+      CHECK(texts.count("Not supported") == 1);
+      CHECK(texts.count("00:00:00") == 0);  // session renders 01:02:05
+      CHECK(texts.count("01:02:05") == 1);
+      CHECK(texts.count("+12 this session") == 1);
+      CHECK(texts.count("+3 this session") == 1);
+      ui.scroll[static_cast<int>(Page::Overview)] = 30000;
+      clampScroll(layout, ui, snapshot);
+      CHECK(ui.scroll[static_cast<int>(Page::Overview)] ==
+            maxScroll(layout, ui, snapshot));
+      CHECK(maxScroll(layout, ui, snapshot) > 0);
+    }
+
+    // Every page renders without straying outside the panel, and a partial
+    // redraw never clears the whole panel again.
     for (const auto page : pages) {
       UiState ui;
       ui.page = page;
@@ -485,38 +891,26 @@ void testResponsiveScreen() {
       CHECK(display.bitmaps == 1);
       CHECK(display.bitmapHasDetail);
       CHECK(!display.texts.empty());
-      const auto hasText = [&display](const char* text) {
+      CHECK(display.fullFills >= 1);
+      const auto has = [&display](const char* text) {
         return std::find(display.texts.begin(), display.texts.end(), text) !=
                display.texts.end();
       };
       if (page == Page::Overview) {
-        CHECK(hasText("WI-FI APs"));
-        CHECK(hasText("BLE DEVICES"));
+        CHECK(has("Overview"));
+        CHECK(has("Discovery activity"));
       }
-      if (page == Page::Map) CHECK(hasText("DEMO"));
+      if (page == Page::Map) CHECK(has("DEMO"));
       if (page == Page::Devices) {
-        CHECK(hasText("TEST NETWORK"));
-        CHECK(hasText("-55"));
+        CHECK(has("TEST NETWORK"));
+        CHECK(has("-55 dBm"));
       }
-      if (page == Page::Logs) {
-        CHECK(hasText("SESSION  boot-session"));
-        UiState scrolled;
-        scrolled.page = Page::Logs;
-        scrolled.scroll[static_cast<int>(Page::Logs)] =
-            static_cast<std::int16_t>(maxScroll(layout, scrolled, snapshot));
-        figlicious::bsp::Display exportDisplay(size[0], size[1]);
-        CHECK(drawAppScreen(exportDisplay, snapshot, scrolled) == ESP_OK);
-        CHECK(std::find(exportDisplay.texts.begin(), exportDisplay.texts.end(),
-                        "EXPORT WiGLE CSV") != exportDisplay.texts.end());
-      }
-      if (page == Page::Settings) {
-        CHECK(hasText("GOOD KARMA >"));
-        CHECK(hasText("Survey & scan"));
-      }
+      if (page == Page::Logs) CHECK(has("MicroSD storage"));
+      if (page == Page::Settings) CHECK(has("Survey & scanning"));
       if (page == Page::GoodKarma) {
-        CHECK(hasText("GOOD KARMA"));
-        CHECK(hasText("IDLE 0"));
-        CHECK(hasText("NO PROBES"));
+        CHECK(has("GOOD KARMA"));
+        CHECK(has("IDLE 0"));
+        CHECK(has("NO PROBES"));
       }
       const int fills = display.fullFills;
       CHECK(drawAppScreen(display, snapshot, ui, false) == ESP_OK);
@@ -538,28 +932,110 @@ void testResponsiveScreen() {
       CHECK(splash.bitmapHasDetail);
     }
 
-    // Restart modal renders as a full-screen confirmation.
-    UiState confirmUi;
-    confirmUi.page = Page::Settings;
-    confirmUi.confirmRestart = true;
-    figlicious::bsp::Display confirmDisplay(size[0], size[1]);
-    CHECK(drawAppScreen(confirmDisplay, snapshot, confirmUi) == ESP_OK);
-    CHECK(!confirmDisplay.invalid);
-    CHECK(std::find(confirmDisplay.texts.begin(), confirmDisplay.texts.end(),
-                    "RESTART DEVICE?") != confirmDisplay.texts.end());
+    // Restart modal renders as a full-screen confirmation and intercepts taps.
+    {
+      UiState confirmUi;
+      confirmUi.page = Page::Settings;
+      confirmUi.confirmRestart = true;
+      const Rect cancel = layout.confirmButton(false);
+      const Rect confirm = layout.confirmButton(true);
+      CHECK(actionAt(layout, confirmUi, snapshot, cancel.x + 5,
+                     cancel.y + cancel.h / 2) == Action::CancelRestart);
+      CHECK(actionAt(layout, confirmUi, snapshot, confirm.x + 5,
+                     confirm.y + confirm.h / 2) == Action::ConfirmRestart);
+      CHECK(actionAt(layout, confirmUi, snapshot, 5, 5) == Action::None);
+      figlicious::bsp::Display confirmDisplay(size[0], size[1]);
+      CHECK(drawAppScreen(confirmDisplay, snapshot, confirmUi) == ESP_OK);
+      CHECK(!confirmDisplay.invalid);
+      CHECK(hasText(confirmDisplay, "RESTART DEVICE?"));
+      CHECK(hasText(confirmDisplay, "Scanning pauses briefly."));
+      CHECK(hasText(confirmDisplay, "Configuration is kept."));
+      CHECK(hasText(confirmDisplay, "CANCEL"));
+      CHECK(hasText(confirmDisplay, "RESTART"));
+    }
+
+    // Per-page scroll positions and drafts survive page navigation.
+    {
+      UiState ui;
+      ui.page = Page::Overview;
+      ui.scroll[static_cast<int>(Page::Overview)] = 40;
+      ui.scroll[static_cast<int>(Page::Map)] = 30;
+      ui.wifiDraft = 0;
+      ui.page = Page::Logs;
+      ui.page = Page::Settings;
+      CHECK(ui.scroll[static_cast<int>(Page::Overview)] == 40);
+      CHECK(ui.scroll[static_cast<int>(Page::Map)] == 30);
+      CHECK(ui.wifiDraft == 0);
+    }
   }
 
-  // Device list row paging and empty-state behaviour.
+  // GoodKarma sub-page rows and buttons.
   {
+    const ScreenLayout layout(240, 320);
+    UiState ui;
+    ui.page = Page::GoodKarma;
+    const auto row0 = layout.karmaItemRow(0);
+    const auto row1 = layout.karmaItemRow(1);
+    CHECK(actionAt(layout, ui, snapshot, row0.x + 5, row0.y + row0.h / 2) ==
+          Action::KarmaFirst);
+    CHECK(actionAt(layout, ui, snapshot, row1.x + 5, row1.y + row1.h / 2) ==
+          Action::KarmaSecond);
+    constexpr Action buttons[] = {Action::KarmaPrevious, Action::KarmaAttack,
+                                  Action::KarmaNext};
+    for (int i = 0; i < 3; ++i) {
+      const auto box = layout.karmaButton(i);
+      CHECK(actionAt(layout, ui, snapshot, box.x + 5, box.y + box.h / 2) ==
+            buttons[i]);
+    }
+    // Settings footer tab remains the active destination on Good Karma.
+    const auto settingsTab = layout.tab(4);
+    CHECK(actionAt(layout, ui, snapshot, settingsTab.x + settingsTab.w / 2,
+                   settingsTab.y + settingsTab.h / 2) == Action::TabSettings);
+    figlicious::bsp::Display display(240, 320);
+    CHECK(drawAppScreen(display, snapshot, ui) == ESP_OK);
+    CHECK(!display.invalid);
+    CHECK(hasText(display, "GOOD KARMA"));
+    CHECK(hasText(display, "IDLE 0"));
+    CHECK(hasText(display, "NO PROBES"));
+  }
+
+  // Empty states are honest: no fake devices, sessions or GNSS fixes.
+  {
+    const ScreenLayout layout(240, 320);
     Snapshot empty;
     UiState ui;
     ui.page = Page::Devices;
     figlicious::bsp::Display display(240, 320);
     CHECK(drawAppScreen(display, empty, ui) == ESP_OK);
-    CHECK(std::find(display.texts.begin(), display.texts.end(), "NO DEVICES YET") !=
-          display.texts.end());
-    CHECK(actionAt(ScreenLayout(240, 320), ui, empty, 10,
-                   ScreenLayout(240, 320).deviceListRow(0).y + 5) == Action::None);
+    CHECK(!display.invalid);
+    CHECK(hasText(display, "No devices yet"));
+    CHECK(hasText(display, "Waiting for passive discoveries"));
+    CHECK(hasText(display, "0 / 0"));
+    CHECK(actionAt(layout, ui, empty, 10, layout.deviceListRow(0).y + 5) ==
+          Action::None);
+
+    UiState logsUi;
+    logsUi.page = Page::Logs;
+    logsUi.scroll[static_cast<int>(Page::Logs)] = 30000;
+    clampScroll(layout, logsUi, empty);
+    figlicious::bsp::Display logsDisplay(240, 320);
+    CHECK(drawAppScreen(logsDisplay, empty, logsUi) == ESP_OK);
+    CHECK(!logsDisplay.invalid);
+    CHECK(hasText(logsDisplay, "No session history"));
+    CHECK(hasText(logsDisplay, "Single active session only"));
+
+    UiState settingsUi;
+    settingsUi.page = Page::Settings;
+    figlicious::bsp::Display settingsDisplay(240, 320);
+    CHECK(drawAppScreen(settingsDisplay, empty, settingsUi) == ESP_OK);
+    CHECK(!settingsDisplay.invalid);
+    CHECK(hasText(settingsDisplay, "No MicroSD / WiGLE CSV"));
+    settingsUi.scroll[static_cast<int>(Page::Settings)] =
+        static_cast<std::int16_t>(maxScroll(layout, settingsUi, empty));
+    figlicious::bsp::Display settingsBottom(240, 320);
+    CHECK(drawAppScreen(settingsBottom, empty, settingsUi) == ESP_OK);
+    CHECK(!settingsBottom.invalid);
+    CHECK(hasText(settingsBottom, "No pending changes"));
   }
 
   const ScreenLayout tooSmall(200, 200);

@@ -74,41 +74,57 @@ has not been flashed or verified on hardware.
 
 On first boot, tap the two displayed calibration targets on XPT2046 boards. Calibration detects reversed touch axes and is stored per portrait rotation; upgrading from the older calibration format requests two new taps. The touch UI is designed for the rotated 240x320 portrait panel (rotation 0). Insert a FAT-formatted SD card before reset. CSV export writes `/sdcard/figlicious_observations.csv` and overwrites it on each export; logs append to `/sdcard/figlicious.log`. Hold BOOT during reset to enter the original diagnostics screen.
 
-The main interface follows the Figlicious2 design system: the original banner in
-the header, a compact status strip (`WIFI`/`BLE` counts and `GPS N/A`), a
-scrollable content area with drag-to-scroll, and a persistent 44 px bottom
-navigation bar with five destinations: `Overview`, `Map`, `Devices`, `Logs`,
-and `Settings`. The active tab uses an amber icon, cream label, and amber
-underline; there is no hamburger menu. Actions fire on touch release when the
-gesture was not a drag. The layout still scales for larger displays and other
-orientations, while the CYD profile targets the 240x320 portrait screen.
+The main interface follows the Figlicious2 design system: the original banner
+(light or dark variant) in the header, a compact four-part status strip
+(`GPS N/A`, `SD ready`/`No SD`, `Passive`/`Active`, battery `N/A`), a
+scrollable content area with drag-to-scroll and a scrollbar affordance, and a
+persistent 42 px bottom navigation bar with five destinations: `Overview`,
+`Map`, `Devices`, `Logs`, and `Settings`. The active tab uses an amber icon,
+label, and underline; there is no hamburger menu. Actions fire on touch release
+when the gesture was not a drag. Per-page scroll positions and Settings drafts
+are kept while navigating. The layout scales for larger displays while the CYD
+profile targets the 240x320 portrait screen with no horizontal scrolling.
+Compact 5x7 text is used for dense labels while headings and names keep the
+8x8 font.
 
 The five pages show:
 
-- **Overview** — live Wi-Fi/BLE totals, session uptime/heap/stack/drops, radio
-  state, quick `WI-FI`, `BLE`, and `PASSIVE`/`ACTIVE` mode buttons, latest
-  discovery, and hardware availability (`SD`, `GNSS N/A`, `BATTERY MONITOR N/A`).
-- **Map** — an explicitly labelled illustrative `DEMO` map with `ALL`, `WIFI`,
-  `BLE`, and `OPEN` marker filters, plus `NOT DETECTED` GNSS, `UNAVAILABLE`
-  route, and `NOT IMPLEMENTED` offline-map notes. It is not live position data.
-- **Devices** — one combined single-line Wi-Fi/BLE discovery list with `ALL`,
-  `WIFI`, and `BLE` filter chips and `<`/`>` paging. Long Wi-Fi lists remain
-  available as paged single-line AP entries. Tap a Wi-Fi row to toggle its
-  Overview latest-signal visibility marker (`X` = excluded); BLE rows are not
-  toggled. The marker stays in the list and exports, and the filter lasts until
-  reboot; station-client capture is not supported.
-- **Logs** — session/storage summary and the on-demand `EXPORT WiGLE CSV`
-  control. Export is disabled with `SD UNAVAILABLE - EXPORT OFF` when no card is
-  mounted.
-- **Settings** — a fixed `GOOD KARMA >` entry followed by 13 independently
-  collapsible categories, all collapsed by default with a one-line summary.
-  `API integrations` nests the `WiGLE`, `WDGWars`, and `Wardrift` accordions.
-  Interactive controls are limited to what the firmware supports: Wi-Fi/BLE
-  scanner toggles, passive/active scan mode, Light/Dark theme, SD export when
-  ready, touch calibration, and a confirmed restart dialog. Unsupported or
-  unavailable features (GNSS, 5 GHz, OLED, buzzer, battery, uploads, config
-  server, offline maps, etc.) are shown as `N/A`/`NOT SUPPORTED`/`DISABLED` and
-  have no fake interactive controls.
+- **Overview** — 2x2 cards for Wi-Fi and BLE totals with session deltas,
+  distance (`N/A`, no GNSS), and session elapsed time with recording state; a
+  discovery-activity chart sampled from real session counts; an illustrative
+  `DEMO / NO GNSS` map preview; band and open-network distributions; and recent
+  Wi-Fi/BLE observations.
+- **Map** — fixed heading and `All`, `Wi-Fi`, `BLE`, `Open` marker filters over
+  a scrollable, explicitly labelled `DEMO` street map with route, markers,
+  zoom controls, legend, `Satellites`/`HDOP`/`Speed` (`N/A`), and honest
+  GNSS/basemap/offline-cache notes. It is not live position data.
+- **Devices** — heading, a compact `Search devices...` field affordance (no
+  on-device keyboard), `All`/`Wi-Fi`/`BLE` filter chips with counts, and a
+  paged two-line row list showing the name, band/channel/security (or
+  `BLE / advertising`), RSSI, and signal bar. Tap a Wi-Fi row to toggle its
+  Overview latest-signal visibility marker; BLE rows are not toggled. Station
+  capture and 5 GHz are not supported.
+- **Logs** — a purple MicroSD storage card (capacity shown as `N/A` because the
+  SD driver does not expose free space), the current boot session card with
+  live write/record status, an honest previous-sessions empty card, export
+  format pills with `WiGLE CSV` active when SD is mounted (`GeoJSON` and
+  `GPX / KML` shown disabled), an upload queue card (`0 pending / 0 failed`,
+  external uploads disabled), and current session diagnostics. The on-demand
+  WiGLE CSV export is disabled when no card is mounted.
+- **Settings** — `Settings`, a display-only `Search settings...` affordance,
+  `CONFIGURATION` with `Expand all`/`Collapse all`, all 13 independently
+  collapsible categories collapsed by default in spec order with icon tiles,
+  chevrons, and one-line summaries, and a bottom Apply changes / Discard block
+  with pending-change feedback. `API integrations` nests independent `WiGLE`,
+  `WDGWars`, and `Wardrift` accordions with disabled enable/automatic-upload
+  switches, API name, masked credential with Show/Hide, `Test connection`
+  (`Unavailable`), and no on-device credential storage. Every Section 5 field
+  is represented; only supported controls change device behaviour (Wi-Fi/BLE
+  scanner toggles, passive/active survey mode as drafts applied together,
+  Light/Dark theme, touch calibration, restart confirmation, and Good Karma).
+  Unsupported or unavailable features (GNSS, 5 GHz, OLED, buzzer, battery,
+  uploads, config server, offline maps, etc.) show honest `N/A`, `NOT
+  SUPPORTED`, or `NOT IMPLEMENTED` values without fake interactive controls.
 
 Good Karma is reached from Settings. It listens for probe requests while hopping
 channels, lists probed SSIDs two at a time with `<`/`>` paging, and `GO`/`STOP`
@@ -119,14 +135,16 @@ deauthenticate clients. The fixed footer remains visible on the subpage with
 Settings highlighted, and the separate BOOT diagnostics dashboard retains its
 original fixed layout.
 
-Scanning is passive by default. `Settings > Survey & scan > Scan mode` (or the
-Overview `PASSIVE` button) enables active Wi-Fi and BLE discovery, which
-transmits requests; it resets to passive on reboot. Wi-Fi/BLE enable toggles are
-persisted in NVS.
+Scanning is passive by default. `Settings > Survey & scanning > Survey mode`
+selects active Wi-Fi and BLE discovery as a pending change; tapping `Apply
+changes` transmits requests, and the mode resets to passive on reboot. Wi-Fi
+and BLE enable toggles are also applied from Settings and persisted in NVS.
 
 The embedded UI uses the Fig & Cream palette by default and a Dark Fig palette
-when `Settings > Display > Theme` is toggled. The theme choice is persisted in
-NVS and survives a power cycle. Colors are approximated by the panels' RGB565
+when `Settings > Display & appearance > Theme` selects `Light` or `Dark` (no
+System option on the device). Theme changes apply immediately without
+re-rendering away drafts, scroll positions, or the active page, and the choice
+is persisted in NVS and survives a power cycle. Colors are approximated by the panels' RGB565
 format. A one-second logo splash is shown at startup. Embedded artwork is
 generated from `../assets/FigliciousBANNER.svg`,
 `../assets/FigliciousBANNER_Dark.svg`, and `../assets/FigliciousLOGO.svg`; on

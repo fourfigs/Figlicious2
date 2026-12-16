@@ -7,6 +7,7 @@
 #include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "ui/font5x7.hpp"
 #include "ui/font8x8.hpp"
 
 namespace figlicious::bsp {
@@ -463,6 +464,55 @@ esp_err_t Display::drawText(int x, int y, const char* text, std::uint16_t fg,
                       static_cast<std::size_t>(glyphSide * glyphSide));
     if (err != ESP_OK) return err;
     x += glyphSide;
+  }
+  return ESP_OK;
+}
+
+esp_err_t Display::drawTinyText(int x, int y, const char* text,
+                                std::uint16_t fg, std::uint16_t bg,
+                                std::uint8_t scale, std::uint8_t spacing) {
+  if (io_ == nullptr || glyphBuffer_ == nullptr || text == nullptr) {
+    return ESP_ERR_INVALID_STATE;
+  }
+  if (scale == 0) scale = 1;
+  if (scale > 4) scale = 4;
+  if (spacing < 5) spacing = 5;
+  if (spacing > 8) spacing = 8;
+  const int cellW = static_cast<int>(spacing) * static_cast<int>(scale);
+  const int cellH = 8 * static_cast<int>(scale);
+  if (static_cast<std::size_t>(cellW * cellH) > glyphBufferPixels_) {
+    return ESP_ERR_INVALID_SIZE;
+  }
+  const std::uint16_t fgSwap = swap565(fg);
+  const std::uint16_t bgSwap = swap565(bg);
+  const int startX = x;
+  for (const char* p = text; *p != '\0'; ++p) {
+    const unsigned char ch = static_cast<unsigned char>(*p);
+    if (ch == '\n') {
+      x = startX;
+      y += cellH;
+      continue;
+    }
+    if (x + cellW > width_ || y + cellH > height_) break;
+    const int glyph = (ch >= 32 && ch < 127) ? ch - 32 : '?' - 32;
+    for (int row = 0; row < cellH; ++row) {
+      const int gy = row / static_cast<int>(scale);
+      for (int col = 0; col < cellW; ++col) {
+        const int gx = col / static_cast<int>(scale);
+        const bool on =
+            gx < 5 &&
+            ((ui::kFont5x7Ascii[glyph][gx] >> gy) & 0x01U) != 0;
+        glyphBuffer_[static_cast<std::size_t>(row) *
+                         static_cast<std::size_t>(cellW) +
+                     static_cast<std::size_t>(col)] = on ? fgSwap : bgSwap;
+      }
+    }
+    esp_err_t err = setWindow(x, y, x + cellW - 1, y + cellH - 1);
+    if (err != ESP_OK) return err;
+    err = writePixels(glyphBuffer_,
+                      static_cast<std::size_t>(cellW * cellH));
+    if (err != ESP_OK) return err;
+    x += cellW;
   }
   return ESP_OK;
 }

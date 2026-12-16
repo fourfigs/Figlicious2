@@ -43,6 +43,11 @@ class Display {
                        const std::uint16_t* pixels, int scale = 1);
   esp_err_t drawText(int x, int y, const char* text, std::uint16_t fg,
                      std::uint16_t bg, std::uint8_t scale = 2);
+  // Compact 5x7 font with 6 px advance. Used for dense embedded labels and
+  // footer navigation where the 8x8 font would not fit the 240 px panel.
+  esp_err_t drawTinyText(int x, int y, const char* text, std::uint16_t fg,
+                         std::uint16_t bg, std::uint8_t scale = 1,
+                         std::uint8_t spacing = 6);
 
  private:
   static bool IRAM_ATTR onColorDone(esp_lcd_panel_io_handle_t panel_io,

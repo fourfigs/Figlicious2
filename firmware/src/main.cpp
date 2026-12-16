@@ -81,8 +81,8 @@ class Log final : public core::ILogSink {
 using View = ui::Snapshot;
 enum class Command : std::uint8_t {
   Wifi, Ble, Active, Visibility, Export, DeviceFilter, DevicePrevious,
-  DeviceNext, Theme, KarmaEnter, KarmaLeave, KarmaPrevious, KarmaNext,
-  KarmaAttack, KarmaFirst, KarmaSecond
+  DeviceNext, Theme, SetTheme, KarmaEnter, KarmaLeave, KarmaPrevious,
+  KarmaNext, KarmaAttack, KarmaFirst, KarmaSecond
 };
 struct QueuedCommand {
   Command command{};
@@ -174,6 +174,7 @@ class Runtime final {
                     bleRadio_.scanning();
       view_.wifi = status.counters.wifiAps;
       view_.ble = status.counters.bleDevices;
+      view_.activeScan = activeScan_;
       view_.rid = status.counters.drones;
       view_.drops = status.counters.dropped + wifiRadio_.drops() + bleRadio_.drops();
       view_.heap = esp_get_free_heap_size();
@@ -184,6 +185,36 @@ class Runtime final {
       const auto& bleRecords = wardriver_.bleRecords();
       const std::size_t wifiCount = wifiRecords.size();
       const std::size_t bleCount = bleRecords.size();
+      unsigned openCount = 0;
+      for (const auto& record : wifiRecords) {
+        if (record.ap.authMode == core::WifiAuthMode::Open) ++openCount;
+      }
+      view_.wifiOpenRecords = openCount;
+
+      // Sample discovery counts every five seconds into a 12-point session
+      // trend for the Overview chart. This reflects real observed records.
+      const std::uint32_t nowMs =
+          static_cast<std::uint32_t>(esp_timer_get_time() / 1000);
+      if (historyCount_ == 0 || nowMs - lastHistoryMs_ >= 5000) {
+        if (historyCount_ < 12) {
+          historyWifi_[historyCount_] = static_cast<unsigned>(wifiCount);
+          historyBle_[historyCount_] = static_cast<unsigned>(bleCount);
+          ++historyCount_;
+        } else {
+          for (int i = 1; i < 12; ++i) {
+            historyWifi_[i - 1] = historyWifi_[i];
+            historyBle_[i - 1] = historyBle_[i];
+          }
+          historyWifi_[11] = static_cast<unsigned>(wifiCount);
+          historyBle_[11] = static_cast<unsigned>(bleCount);
+        }
+        lastHistoryMs_ = nowMs;
+        view_.historyCount = historyCount_;
+        for (int i = 0; i < 12; ++i) {
+          view_.historyWifi[i] = historyWifi_[i];
+          view_.historyBle[i] = historyBle_[i];
+        }
+      }
       const std::size_t total = deviceFilter_ == 1
                                     ? wifiCount
                                     : (deviceFilter_ == 2 ? bleCount
@@ -293,10 +324,11 @@ class Runtime final {
       }
       return;
     }
-    if (cmd == Command::Theme) {
+    if (cmd == Command::Theme || cmd == Command::SetTheme) {
       bool next = false;
       if (xSemaphoreTake(mutex_, portMAX_DELAY) == pdTRUE) {
-        view_.darkTheme = !view_.darkTheme;
+        view_.darkTheme =
+            cmd == Command::SetTheme ? queued.value != 0 : !view_.darkTheme;
         next = view_.darkTheme;
         xSemaphoreGive(mutex_);
       }
@@ -605,6 +637,10 @@ class Runtime final {
   std::uint8_t deviceFilter_{0};
   std::size_t karmaOffset_{0};
   std::uint32_t lastKarmaProbeLog_{0};
+  unsigned historyWifi_[12]{};
+  unsigned historyBle_[12]{};
+  std::uint8_t historyCount_{0};
+  std::uint32_t lastHistoryMs_{0};
   int screenW_{320};
   int screenH_{240};
   std::vector<core::MacAddress> hiddenWifi_{};
@@ -822,6 +858,12 @@ extern "C" void app_main(void) {
           case ui::Action::MapFilterWifi: uiState.mapFilter = 1; break;
           case ui::Action::MapFilterBle: uiState.mapFilter = 2; break;
           case ui::Action::MapFilterOpen: uiState.mapFilter = 3; break;
+          case ui::Action::MapZoomIn:
+            if (uiState.mapZoom < 3) ++uiState.mapZoom;
+            break;
+          case ui::Action::MapZoomOut:
+            if (uiState.mapZoom > 1) --uiState.mapZoom;
+            break;
           case ui::Action::DeviceFilterAll:
             runtime.send(app::Command::DeviceFilter, {}, 0);
             break;
@@ -877,6 +919,66 @@ extern "C" void app_main(void) {
               uiState.apiOpen[api] = !uiState.apiOpen[api];
             break;
           }
+          case ui::Action::SettingsApiReveal: {
+            const int api = ui::settingsApiRevealAt(
+                layout, uiState, displayedView, pressY);
+            if (api >= 0 && api < ui::kSettingsApiCount)
+              uiState.apiReveal[api] = !uiState.apiReveal[api];
+            break;
+          }
+          case ui::Action::SettingsExpandAll: {
+            bool anyClosed = false;
+            for (int i = 0; i < ui::kSettingsCategoryCount; ++i)
+              if (!uiState.settingsOpen[i]) anyClosed = true;
+            for (int i = 0; i < ui::kSettingsCategoryCount; ++i)
+              uiState.settingsOpen[i] = anyClosed;
+            ui::clampScroll(layout, uiState, displayedView);
+            break;
+          }
+          case ui::Action::SettingsWifi: {
+            const bool next = !ui::effectiveWifi(displayedView, uiState);
+            uiState.wifiDraft =
+                next == displayedView.wifiEnabled ? -1 : (next ? 1 : 0);
+            break;
+          }
+          case ui::Action::SettingsBle: {
+            const bool next = !ui::effectiveBle(displayedView, uiState);
+            uiState.bleDraft =
+                next == displayedView.bleEnabled ? -1 : (next ? 1 : 0);
+            break;
+          }
+          case ui::Action::SettingsActive: {
+            const bool next = !ui::effectiveActive(displayedView, uiState);
+            uiState.activeDraft =
+                next == displayedView.activeScan ? -1 : (next ? 1 : 0);
+            break;
+          }
+          case ui::Action::SettingsApply: {
+            const bool wifi = ui::effectiveWifi(displayedView, uiState);
+            const bool ble = ui::effectiveBle(displayedView, uiState);
+            const bool active = ui::effectiveActive(displayedView, uiState);
+            if (wifi != displayedView.wifiEnabled)
+              runtime.send(app::Command::Wifi);
+            if (ble != displayedView.bleEnabled)
+              runtime.send(app::Command::Ble);
+            if (active != displayedView.activeScan)
+              runtime.send(app::Command::Active);
+            uiState.wifiDraft = -1;
+            uiState.bleDraft = -1;
+            uiState.activeDraft = -1;
+            break;
+          }
+          case ui::Action::SettingsDiscard:
+            uiState.wifiDraft = -1;
+            uiState.bleDraft = -1;
+            uiState.activeDraft = -1;
+            break;
+          case ui::Action::ThemeLight:
+            runtime.send(app::Command::SetTheme, {}, 0);
+            break;
+          case ui::Action::ThemeDark:
+            runtime.send(app::Command::SetTheme, {}, 1);
+            break;
           case ui::Action::ToggleWifi: runtime.send(app::Command::Wifi); break;
           case ui::Action::ToggleBle: runtime.send(app::Command::Ble); break;
           case ui::Action::ToggleActive: runtime.send(app::Command::Active); break;

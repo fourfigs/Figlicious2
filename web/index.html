@@ -32,6 +32,9 @@
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-4M4 4v4h4M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4"/></symbol>
     <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 3h7v7M21 3l-9 9"/><path d="M19 14v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h6"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-battery-stack" viewBox="0 0 24 24"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 10v4"/><path d="M6 10v4M10 10v4M14 10v4" fill="none"/></symbol>
   </svg>
 
   <div class="app-shell">
@@ -41,11 +44,10 @@
         <img class="banner banner-dark" src="assets/FigliciousBANNER_Dark.svg" alt="Figlicious2" width="1344" height="756">
       </div>
       <div class="status-row" role="status" aria-label="Device status">
-        <span class="status-item"><svg class="icon"><use href="#i-gps"/></svg><span class="status-label">GPS</span><span class="status-value" data-field="gps">N/A</span></span>
-        <span class="status-item"><svg class="icon"><use href="#i-sd"/></svg><span class="status-label">SD</span><span class="status-value" data-field="sd">N/A</span></span>
-        <span class="status-item"><svg class="icon"><use href="#i-signal"/></svg><span class="status-label">Mode</span><span class="status-value" data-field="mode">Passive</span></span>
-        <span class="status-item"><svg class="icon"><use href="#i-battery"/></svg><span class="status-label">Battery</span><span class="status-value" data-field="battery">N/A</span></span>
-        <span class="status-item status-demo" title="Illustrative values; no live device is connected">DEMO</span>
+        <span class="status-item" aria-label="GPS"><svg class="icon" aria-hidden="true"><use href="#i-gps"/></svg><span class="status-label">GPS</span><span class="status-value" data-field="gps">N/A</span></span>
+        <span class="status-item" aria-label="MicroSD"><svg class="icon" aria-hidden="true"><use href="#i-sd"/></svg><span class="status-label">SD</span><span class="status-value" data-field="sd">N/A</span></span>
+        <span class="status-item" aria-label="Survey mode"><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg><span class="status-value" data-field="mode">Passive</span></span>
+        <span class="status-item" aria-label="Battery"><svg class="icon" aria-hidden="true"><use href="#i-battery"/></svg><span class="status-value" data-field="battery">N/A</span></span>
       </div>
     </header>
 
@@ -71,18 +73,18 @@
           <article class="card stat-card">
             <div class="stat-label"><svg class="icon"><use href="#i-pin"/></svg>Distance</div>
             <div class="stat-value">12.8 km</div>
-            <div class="stat-meta">18.4 km/h</div>
+            <div class="stat-meta positive">18.4 km/h</div>
           </article>
           <article class="card stat-card">
             <div class="stat-label"><svg class="icon"><use href="#i-logs"/></svg>Session</div>
             <div class="stat-value mono">01:42:36</div>
-            <div class="stat-meta"><span class="status-dot"></span>Recording</div>
+            <div class="stat-meta positive"><span class="status-dot"></span>Recording</div>
           </article>
         </div>
 
         <div class="dashboard-grid">
           <article class="card map-card">
-            <div class="card-head"><h2>Live survey map</h2><span class="badge">No GNSS</span></div>
+            <div class="card-head"><h2>Live survey map</h2></div>
             <div class="map-preview">
               <svg class="map-svg" viewBox="0 0 600 260" role="img" aria-label="Illustrative survey map with route and discovery markers">
                 <rect class="map-base" width="600" height="260"/>
@@ -105,6 +107,7 @@
                   <circle cx="350" cy="126" r="4"/><circle cx="430" cy="104" r="4"/><circle cx="520" cy="82" r="4"/>
                   <circle cx="238" cy="138" r="4" class="marker-ble"/><circle cx="392" cy="96" r="4" class="marker-ble"/>
                   <circle cx="468" cy="74" r="5" class="marker-open"/>
+                  <circle cx="558" cy="58" r="7" class="marker-fix"/>
                 </g>
                 <g class="map-labels"><text x="66" y="64">RIDGE AVE</text><text x="320" y="206">PARK WAY</text></g>
               </svg>
@@ -113,12 +116,13 @@
           </article>
 
           <article class="card chart-card">
-            <div class="card-head"><h2>Discovery activity</h2><span class="legend"><i class="swatch swatch-purple"></i>Wi-Fi <i class="swatch swatch-amber"></i>BLE</span></div>
+            <div class="card-head"><h2>Discovery activity</h2></div>
             <svg class="activity-chart" viewBox="0 0 420 190" role="img" aria-label="Illustrative discovery activity over time">
               <g class="chart-grid"><path d="M8 32h404M8 76h404M8 120h404M8 164h404"/></g>
               <polyline class="series-wifi" points="8,146 42,138 76,142 110,120 144,128 178,104 212,112 246,86 280,96 314,70 348,78 382,54 412,62"/>
               <polyline class="series-ble" points="8,158 42,154 76,150 110,146 144,138 178,142 212,126 246,132 280,116 314,120 348,102 382,108 412,94"/>
             </svg>
+            <div class="chart-legend" aria-label="Chart legend"><span class="legend-wifi">Wi-Fi</span><span class="legend-ble">BLE</span></div>
           </article>
         </div>
 
@@ -136,8 +140,8 @@
           </article>
         </div>
 
-        <article class="card">
-          <div class="card-head"><h2>Recent discoveries</h2><button class="text-button" data-go="devices">View all</button></div>
+        <article class="card recent-card">
+          <div class="card-head"><h2>Recent discoveries</h2></div>
           <ul class="discovery-list">
             <li><svg class="icon"><use href="#i-wifi"/></svg><div class="discovery-name"><b>HomeNet_5G</b><span>5 GHz / CH 36 / WPA3</span></div><div class="discovery-rssi"><b>-42 dBm</b><span class="signal"><i style="width:92%"></i></span></div></li>
             <li><svg class="icon"><use href="#i-wifi"/></svg><div class="discovery-name"><b>NETGEAR_82</b><span>2.4 GHz / CH 6 / WPA2</span></div><div class="discovery-rssi"><b>-48 dBm</b><span class="signal"><i style="width:84%"></i></span></div></li>
@@ -156,7 +160,7 @@
         </div>
         <article class="card map-card map-card-large">
           <div class="map-preview">
-            <svg class="map-svg" viewBox="0 0 600 360" role="img" aria-label="Illustrative survey route with Wi-Fi, BLE and open network markers">
+            <svg class="map-svg map-svg-large" viewBox="0 0 600 360" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Illustrative survey route with Wi-Fi, BLE and open network markers">
               <rect class="map-base" width="600" height="360"/>
               <g class="map-blocks">
                 <rect x="16" y="22" width="130" height="66" rx="5"/><rect x="164" y="16" width="104" height="72" rx="5"/>
@@ -177,25 +181,28 @@
                 <circle cx="384" cy="186" r="4"/><circle cx="470" cy="156" r="4"/><circle cx="566" cy="126" r="4"/>
                 <circle cx="254" cy="206" r="4" class="marker-ble"/><circle cx="424" cy="146" r="4" class="marker-ble"/>
                 <circle cx="518" cy="116" r="5" class="marker-open"/>
+                <circle cx="566" cy="126" r="7" class="marker-fix"/>
               </g>
               <g class="map-labels"><text x="60" y="76">RIDGE AVE</text><text x="320" y="292">PARK WAY</text><text x="160" y="200">ELM ST</text></g>
             </svg>
             <div class="map-controls" aria-hidden="true"><button type="button" tabindex="-1">+</button><button type="button" tabindex="-1">−</button></div>
           </div>
+        </article>
+        <div class="map-legend-bar">
           <div class="map-legend">
             <span><i class="legend-dot wifi"></i>Wi-Fi</span>
             <span><i class="legend-dot ble"></i>BLE</span>
             <span><i class="legend-dot open"></i>Open</span>
           </div>
-        </article>
-        <div class="detail-grid">
-          <div class="card detail-card"><span>Position</span><b class="mono">37.3382 N / 121.8863 W</b><small>No live GNSS connected</small></div>
-          <div class="card detail-card"><span>Satellites</span><b class="mono">12</b><small>Illustrative</small></div>
-          <div class="card detail-card"><span>HDOP</span><b class="mono">0.8</b><small>Illustrative</small></div>
-          <div class="card detail-card"><span>Speed</span><b class="mono">18 km/h</b><small>Illustrative</small></div>
+          <span class="map-coords mono" title="Illustrative DEMO position; no live GNSS connected">37.3382 N / 121.8863 W</span>
+        </div>
+        <div class="detail-grid map-stats">
+          <div class="card detail-card"><span>Satellites</span><b class="mono">12</b></div>
+          <div class="card detail-card"><span>HDOP</span><b class="mono">0.8</b></div>
+          <div class="card detail-card"><span>Speed</span><b class="mono">18 km/h</b></div>
         </div>
         <article class="card">
-          <div class="card-head"><h2>Layers</h2></div>
+          <div class="card-head"><h2>Layers</h2><button type="button" class="button ghost pill-button" id="map-export">Export map data</button></div>
           <div class="toggle-grid">
             <label class="switch-row"><span>Show Wi-Fi markers</span><input type="checkbox" checked><i></i></label>
             <label class="switch-row"><span>Show BLE markers</span><input type="checkbox" checked><i></i></label>
@@ -227,13 +234,15 @@
       <!-- Logs -->
       <section class="page" id="page-logs" data-page="logs" hidden>
         <article class="card storage-card">
-          <svg class="icon storage-icon"><use href="#i-sd"/></svg>
+          <svg class="icon storage-icon" aria-hidden="true"><use href="#i-sd"/></svg>
           <div class="storage-copy">
             <h2>MicroSD storage</h2>
             <p>6.4 GB used / 32 GB total</p>
-            <div class="bar"><i style="width:20%"></i></div>
           </div>
-          <b class="storage-percent">20%</b>
+          <div class="storage-meter">
+            <div class="bar" role="progressbar" aria-label="MicroSD utilization" aria-valuemin="0" aria-valuemax="100" aria-valuenow="20"><i style="width:20%"></i></div>
+            <b class="storage-percent">20%</b>
+          </div>
         </article>
 
         <div class="section-label">Current session</div>
@@ -245,26 +254,26 @@
 
         <div class="section-label">Previous sessions</div>
         <ul class="session-list">
-          <li class="card session-row"><svg class="icon"><use href="#i-logs"/></svg><div><b>survey_20261214.csv</b><span>2,841 devices / 486 KB</span></div><button class="text-button">Download</button></li>
-          <li class="card session-row"><svg class="icon"><use href="#i-logs"/></svg><div><b>survey_20261213.csv</b><span>1,706 devices / 310 KB</span></div><button class="text-button">Download</button></li>
-          <li class="card session-row"><svg class="icon"><use href="#i-logs"/></svg><div><b>survey_20261212.csv</b><span>948 devices / 192 KB</span></div><button class="text-button">Download</button></li>
+          <li class="card session-row"><svg class="icon"><use href="#i-logs"/></svg><div><b>survey_20261214.csv</b><span>2,841 devices / 486 KB</span></div><button class="text-button" type="button">Download</button></li>
+          <li class="card session-row"><svg class="icon"><use href="#i-logs"/></svg><div><b>survey_20261213.csv</b><span>1,706 devices / 310 KB</span></div><button class="text-button" type="button">Download</button></li>
+          <li class="card session-row"><svg class="icon"><use href="#i-logs"/></svg><div><b>survey_20261212.csv</b><span>948 devices / 192 KB</span></div><button class="text-button" type="button">Download</button></li>
         </ul>
 
         <div class="section-label">Export formats</div>
         <div class="format-row">
-          <button class="format-button">WiGLE CSV</button>
-          <button class="format-button">GeoJSON</button>
-          <button class="format-button">GPX / KML</button>
+          <button class="format-button" type="button">WiGLE CSV</button>
+          <button class="format-button" type="button">GeoJSON</button>
+          <button class="format-button" type="button">GPX / KML</button>
         </div>
-        <p class="queue-note">Upload queue: 0 pending / 0 failed. Uploads stay disabled until configured.</p>
+        <p class="queue-note">Upload queue: 0 pending / 0 failed · Uploads disabled until configured.</p>
       </section>
 
       <!-- Settings -->
       <section class="page" id="page-settings" data-page="settings" hidden>
         <div class="device-banner card">
-          <svg class="icon"><use href="#i-cpu"/></svg>
-          <div><b>Figlicious2</b><span>ESP32 CYD / Static local WebUI</span></div>
-          <span class="badge">DEMO</span>
+          <svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>
+          <div><b>Figlicious2</b><span>ESP32 CYD / Field terminal</span></div>
+          <span class="online">LOCAL DEMO</span>
         </div>
         <label class="search-field">
           <svg class="icon"><use href="#i-search"/></svg>
@@ -280,10 +289,10 @@
       </section>
     </main>
 
-    <div class="save-bar" id="save-bar" hidden>
-      <span class="pending-label"><span class="status-dot"></span><b>Unsaved changes</b></span>
+    <div class="save-bar" id="save-bar" role="status" aria-live="polite">
+      <span class="pending-label"><b id="pending-text">No pending changes</b></span>
       <div class="save-actions">
-        <button class="button ghost" id="discard" type="button">Discard</button>
+        <button class="button ghost text-action" id="discard" type="button">Discard</button>
         <button class="button primary" id="apply" type="button">Apply changes</button>
       </div>
     </div>

@@ -8,8 +8,9 @@ class Display;
 
 namespace figlicious::ui {
 
-// Destinations. GoodKarma is a sub-page reached from Settings; the fixed
-// footer keeps the Settings destination highlighted while it is open.
+// Destinations. GoodKarma is a sub-page reached from Settings > About
+// Figlicious; the fixed footer keeps the Settings destination highlighted
+// while it is open.
 enum class Page : std::uint8_t {
   Overview,
   Map,
@@ -30,6 +31,8 @@ enum class Action : std::uint8_t {
   MapFilterWifi,
   MapFilterBle,
   MapFilterOpen,
+  MapZoomIn,
+  MapZoomOut,
   DeviceFilterAll,
   DeviceFilterWifi,
   DeviceFilterBle,
@@ -45,10 +48,19 @@ enum class Action : std::uint8_t {
   KarmaSecond,
   SettingsCategory,
   SettingsApiToggle,
+  SettingsApiReveal,
+  SettingsExpandAll,
+  SettingsApply,
+  SettingsDiscard,
+  SettingsWifi,
+  SettingsBle,
+  SettingsActive,
+  ThemeLight,
+  ThemeDark,
+  ToggleTheme,
   ToggleWifi,
   ToggleBle,
   ToggleActive,
-  ToggleTheme,
   Calibrate,
   RestartPrompt,
   ConfirmRestart,
@@ -79,7 +91,12 @@ struct Snapshot {
   };
   DeviceItem deviceItems[kMaxDeviceRows]{};
   unsigned deviceOffset{0}, deviceRecords{0}, wifiRecords{0}, bleRecords{0};
+  unsigned wifiOpenRecords{0};
   std::uint8_t deviceFilter{0};  // 0 all, 1 Wi-Fi, 2 BLE
+  // Session discovery trend (oldest -> newest) for the Overview chart.
+  unsigned historyWifi[12]{};
+  unsigned historyBle[12]{};
+  std::uint8_t historyCount{0};
 
   struct KarmaItem {
     char ssid[33]{};
@@ -112,9 +129,32 @@ struct UiState {
   std::int16_t scroll[6]{};
   bool settingsOpen[kSettingsCategoryCount]{};
   bool apiOpen[kSettingsApiCount]{};
+  bool apiReveal[kSettingsApiCount]{};
+  // Pending Settings edits; -1 means "use current runtime value".
+  std::int8_t wifiDraft{-1};
+  std::int8_t bleDraft{-1};
+  std::int8_t activeDraft{-1};
   std::uint8_t mapFilter{0};  // 0 all, 1 Wi-Fi, 2 BLE, 3 open
+  std::uint8_t mapZoom{1};    // 1x, 2x, 3x
   bool confirmRestart{false};
 };
+
+inline bool effectiveWifi(const Snapshot& snapshot, const UiState& ui) {
+  return ui.wifiDraft >= 0 ? ui.wifiDraft != 0 : snapshot.wifiEnabled;
+}
+inline bool effectiveBle(const Snapshot& snapshot, const UiState& ui) {
+  return ui.bleDraft >= 0 ? ui.bleDraft != 0 : snapshot.bleEnabled;
+}
+inline bool effectiveActive(const Snapshot& snapshot, const UiState& ui) {
+  return ui.activeDraft >= 0 ? ui.activeDraft != 0 : snapshot.activeScan;
+}
+inline int settingsPendingChanges(const Snapshot& snapshot, const UiState& ui) {
+  int pending = 0;
+  if (effectiveWifi(snapshot, ui) != snapshot.wifiEnabled) ++pending;
+  if (effectiveBle(snapshot, ui) != snapshot.bleEnabled) ++pending;
+  if (effectiveActive(snapshot, ui) != snapshot.activeScan) ++pending;
+  return pending;
+}
 
 struct ScreenLayout {
   int width, height, unit;
@@ -124,10 +164,10 @@ struct ScreenLayout {
       : width(w),
         height(h),
         unit((w >= 640 && h >= 480) ? 2 : 1),
-        header{0, 0, w, 54 * unit},
-        status{0, 40 * unit, w, 14 * unit},
-        content{8 * unit, 58 * unit, w - 16 * unit, h - 106 * unit},
-        footer{0, h - 44 * unit, w, 44 * unit} {}
+        header{0, 0, w, 58 * unit},
+        status{0, 42 * unit, w, 15 * unit},
+        content{8 * unit, 61 * unit, w - 16 * unit, h - 61 * unit - 42 * unit},
+        footer{0, h - 42 * unit, w, 42 * unit} {}
 
   Rect tab(int index) const {
     const int left = width * index / 5;
@@ -135,24 +175,34 @@ struct ScreenLayout {
     return {left, footer.y, right - left, footer.h};
   }
 
-  // Fixed filter row + scrollable list + paging bar on the Devices page.
+  // Devices page: heading + compact search + filter row stay fixed above a
+  // paged discovery list; the paging bar sits just above the footer.
+  Rect deviceHeading() const {
+    return {content.x, content.y, content.w, 20 * unit};
+  }
+  Rect deviceSearchRow() const {
+    return {content.x, content.y + 20 * unit, content.w, 20 * unit};
+  }
   Rect deviceFilterRow() const {
-    return {content.x, content.y, content.w, 22 * unit};
+    return {content.x, content.y + 42 * unit, content.w, 20 * unit};
   }
   Rect deviceFilterChip(int index) const {
-    const Rect row = deviceFilterRow();
-    const int left = row.x + row.w * index / 3;
-    const int right = row.x + row.w * (index + 1) / 3;
-    return {left, row.y, right - left, row.h};
+    const int gap = 2 * unit;
+    const int chipW = (content.w - gap * 2) / 3;
+    return {content.x + index * (chipW + gap), deviceFilterRow().y, chipW,
+            deviceFilterRow().h};
+  }
+  Rect deviceButtonBar() const {
+    return {content.x, content.y + content.h - 22 * unit, content.w, 22 * unit};
   }
   Rect deviceListArea() const {
-    const int top = content.y + 24 * unit;
-    const int bottom = content.y + content.h - 24 * unit;
+    const int top = content.y + 64 * unit;
+    const int bottom = deviceButtonBar().y - 2 * unit;
     return {content.x, top, content.w, bottom - top};
   }
   int deviceVisibleRows() const {
     const Rect area = deviceListArea();
-    int rows = area.h / (18 * unit);
+    int rows = area.h / (30 * unit);
     if (rows < 1) rows = 1;
     if (rows > kMaxDeviceRows) rows = kMaxDeviceRows;
     return rows;
@@ -173,27 +223,52 @@ struct ScreenLayout {
     if (index >= rows) index = rows - 1;
     return index;
   }
-  Rect deviceButtonBar() const {
-    return {content.x, content.y + content.h - 24 * unit, content.w, 24 * unit};
-  }
   Rect devicePrevButton() const {
     const Rect bar = deviceButtonBar();
-    return {bar.x, bar.y, bar.w * 30 / 100, bar.h};
+    return {bar.x, bar.y, bar.w * 26 / 100, bar.h};
   }
   Rect deviceNextButton() const {
     const Rect bar = deviceButtonBar();
-    const int left = bar.x + bar.w * 70 / 100;
+    const int left = bar.x + bar.w * 74 / 100;
     return {left, bar.y, bar.x + bar.w - left, bar.h};
   }
 
-  // Settings page: fixed Good Karma entry, scrollable category list.
-  Rect settingsKarmaEntry() const {
-    return {content.x, content.y, content.w, 22 * unit};
+  // Map page: heading and filter chips are fixed; the map and location
+  // details scroll beneath them.
+  Rect mapHeading() const {
+    return {content.x, content.y, content.w, 20 * unit};
   }
-  Rect settingsScrollArea() const {
-    const int top = content.y + 26 * unit;
+  Rect mapFilterRow() const {
+    return {content.x, content.y + 20 * unit, content.w, 20 * unit};
+  }
+  Rect mapFilterChip(int index) const {
+    const int gap = 2 * unit;
+    const int chipW = (content.w - gap * 3) / 4;
+    return {content.x + index * (chipW + gap), mapFilterRow().y, chipW,
+            mapFilterRow().h};
+  }
+  Rect mapScrollArea() const {
+    const int top = content.y + 42 * unit;
     return {content.x, top, content.w, content.y + content.h - top};
   }
+  Rect mapBox(const UiState& ui) const {
+    const Rect area = mapScrollArea();
+    return {area.x,
+            area.y - static_cast<int>(ui.scroll[static_cast<int>(Page::Map)]),
+            area.w, 150 * unit};
+  }
+  Rect mapZoomButton(const UiState& ui, bool zoomIn) const {
+    const Rect box = mapBox(ui);
+    const int size = 18 * unit;
+    const int x = box.x + box.w - size - 4 * unit;
+    const int y = box.y + 5 * unit + (zoomIn ? 0 : (size + 2 * unit));
+    return {x, y, size, size};
+  }
+
+  // Settings page: the heading, search hint, configuration row, category
+  // cards, nested API accordions and the Apply block all scroll under the
+  // fixed header and above the footer.
+  Rect settingsScrollArea() const { return content; }
 
   // Restart confirmation dialog geometry.
   Rect confirmDialog() const {
@@ -209,21 +284,6 @@ struct ScreenLayout {
     const int y = box.y + box.h - 28 * unit;
     return {confirm ? box.x + pad + buttonWidth + gap : box.x + pad, y,
             buttonWidth, 22 * unit};
-  }
-
-  // Fixed filter row at the top of the Map page; the lower area scrolls.
-  Rect mapFilterRow() const {
-    return {content.x, content.y, content.w, 22 * unit};
-  }
-  Rect mapFilterChip(int index) const {
-    const Rect row = mapFilterRow();
-    const int left = row.x + row.w * index / 4;
-    const int right = row.x + row.w * (index + 1) / 4;
-    return {left, row.y, right - left, row.h};
-  }
-  Rect mapScrollArea() const {
-    const int top = content.y + 24 * unit;
-    return {content.x, top, content.w, content.y + content.h - top};
   }
 
   // Good Karma sub-page: status card, two selectable probe rows, button bar.
@@ -262,6 +322,15 @@ int settingsCategoryAt(const ScreenLayout& layout, const UiState& ui,
                        const Snapshot& snapshot, int y);
 int settingsApiAt(const ScreenLayout& layout, const UiState& ui,
                   const Snapshot& snapshot, int y);
+int settingsApiRevealAt(const ScreenLayout& layout, const UiState& ui,
+                        const Snapshot& snapshot, int y);
+Rect logsExportButton(const ScreenLayout& layout, const UiState& ui);
+Rect settingsApplyButton(const ScreenLayout& layout, const UiState& ui,
+                         const Snapshot& snapshot);
+Rect settingsDiscardButton(const ScreenLayout& layout, const UiState& ui,
+                           const Snapshot& snapshot);
+Rect settingsExpandAllButton(const ScreenLayout& layout, const UiState& ui,
+                             const Snapshot& snapshot);
 int maxScroll(const ScreenLayout& layout, const UiState& ui,
               const Snapshot& snapshot);
 void clampScroll(const ScreenLayout& layout, UiState& ui,

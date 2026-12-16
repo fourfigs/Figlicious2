@@ -53,6 +53,7 @@
   const SETTINGS_SCHEMA = [
     {
       id: 'survey',
+      icon: 'i-wifi',
       title: 'Survey & scanning',
       summary: (v) => `${v.surveyMode} / Wi-Fi${v.wifi24 ? '' : ' off'}${v.ble ? ' + BLE' : ' / BLE off'}`,
       fields: [
@@ -61,8 +62,8 @@
         { id: 'wifi5', label: '5 GHz Wi-Fi', type: 'toggle', default: false, help: 'Radio capability', disabled: 'Not supported: the ESP32 CYD radio is 2.4 GHz only.' },
         { id: 'ble', label: 'Bluetooth LE', type: 'toggle', default: true },
         { id: 'scanInterval', label: 'Scan interval', type: 'select', default: 'Continuous', options: ['Continuous', '1 s', '5 s', '10 s'] },
-        { id: 'channelDwell', label: 'Channel dwell', type: 'number', default: 120, min: 20, max: 1000, step: 10, unit: 'ms', help: 'Time spent listening on each channel.' },
-        { id: 'minRssi', label: 'Minimum RSSI', type: 'number', default: -95, min: -100, max: -20, step: 1, unit: 'dBm', help: 'Observations weaker than this value are ignored.' },
+        { id: 'channelDwell', label: 'Channel dwell (ms)', type: 'number', default: 120, min: 20, max: 1000, step: 10, help: 'Time spent listening on each channel.' },
+        { id: 'minRssi', label: 'Minimum RSSI (dBm)', type: 'number', default: -95, min: -100, max: -20, step: 1, help: 'Observations weaker than this value are ignored.' },
         { id: 'includeHidden', label: 'Include hidden SSIDs', type: 'toggle', default: true },
         { id: 'filterDuplicates', label: 'Filter duplicates', type: 'toggle', default: true },
         { id: 'channelUtilization', label: 'Channel utilization', type: 'toggle', default: false, disabled: 'Not available in the current firmware adapter.' }
@@ -70,6 +71,7 @@
     },
     {
       id: 'gnss',
+      icon: 'i-map',
       title: 'GNSS & location',
       summary: () => 'Not detected / GPS disabled',
       fields: [
@@ -86,8 +88,9 @@
     },
     {
       id: 'storage',
+      icon: 'i-logs',
       title: 'Storage & logging',
-      summary: (v) => `${v.logFormat} / ${v.sdLogging ? 'SD logging' : 'logging off'}`,
+      summary: (v) => `${v.sdLogging ? 'MicroSD' : 'SD off'} / ${v.logFormat}`,
       fields: [
         { id: 'sdLogging', label: 'Enable SD logging', type: 'toggle', default: true },
         { id: 'logFormat', label: 'Log format', type: 'select', default: 'WiGLE CSV', options: ['WiGLE CSV', 'JSONL', 'CSV'] },
@@ -97,15 +100,16 @@
         { id: 'sessionRotation', label: 'Automatic session rotation', type: 'toggle', default: true },
         { id: 'sessionPrefix', label: 'Session prefix', type: 'text', default: 'figlicious', pattern: /^[A-Za-z0-9_-]{1,32}$/, error: 'Use 1–32 letters, digits, hyphens or underscores.' },
         { id: 'writeInterval', label: 'Write interval', type: 'select', default: '10 seconds', options: ['5 seconds', '10 seconds', '30 seconds'] },
-        { id: 'lowStorageWarning', label: 'Low storage warning', type: 'number', default: 10, min: 1, max: 50, step: 1, unit: '%' }
+        { id: 'lowStorageWarning', label: 'Low storage warning (%)', type: 'number', default: 10, min: 1, max: 50, step: 1 }
       ]
     },
     {
       id: 'api',
+      icon: 'i-upload',
       title: 'API integrations',
       summary: (v) => {
         const on = ['wigleEnable', 'wdgwarsEnable', 'wardriftEnable'].filter((k) => v[k]).length;
-        return `WiGLE / WDGWars / Wardrift${on ? ` — ${on} enabled` : ''}`;
+        return `WiGLE / WDGWars / Wardrift${on ? ` · ${on} enabled` : ''}`;
       },
       fields: [
         { id: 'syncInterval', label: 'Synchronization interval', type: 'select', default: 'Manual only', options: ['Manual only', 'End of session', 'Every 5 min', 'Every 15 min', 'Every 30 min'] },
@@ -120,10 +124,10 @@
           title: 'WiGLE',
           subtitle: 'Wireless Geographic Logging Engine',
           fields: [
-            { id: 'wigleEnable', label: 'Enable WiGLE integration', type: 'toggle', default: false },
-            { id: 'wigleAutoUpload', label: 'Automatic uploads', type: 'toggle', default: false, disabled: (v) => !v.wigleEnable ? 'Enable the WiGLE integration first.' : null },
-            { id: 'wigleApiName', label: 'API name', type: 'text', default: '', placeholder: 'WiGLE API name', validate: (v, vals) => vals.wigleEnable && !String(v).trim() ? 'API name is required when WiGLE is enabled.' : '' },
-            { id: 'wigleToken', label: 'API token', type: 'password', default: '', placeholder: 'Enter API token', secret: true, validate: (v, vals) => vals.wigleEnable && !String(v).trim() ? 'API token is required when WiGLE is enabled.' : '' }
+            { id: 'wigleEnable', label: 'Enable integration', type: 'toggle', default: false },
+            { id: 'wigleApiName', label: 'API name', type: 'text', default: '', placeholder: 'Enter API name', validate: (v, vals) => vals.wigleEnable && !String(v).trim() ? 'API name is required when WiGLE is enabled.' : '' },
+            { id: 'wigleToken', label: 'API token', type: 'password', default: '', placeholder: 'Masked credential', secret: true, validate: (v, vals) => vals.wigleEnable && !String(v).trim() ? 'API token is required when WiGLE is enabled.' : '' },
+            { id: 'wigleAutoUpload', label: 'Automatic uploads', type: 'toggle', default: false, disabled: (v) => !v.wigleEnable ? 'Enable the integration first.' : null }
           ]
         },
         {
@@ -131,9 +135,9 @@
           title: 'WDGWars',
           subtitle: 'Wardriving competition',
           fields: [
-            { id: 'wdgwarsEnable', label: 'Enable WDGWars integration', type: 'toggle', default: false },
-            { id: 'wdgwarsAutoUpload', label: 'Automatic uploads', type: 'toggle', default: false, disabled: (v) => !v.wdgwarsEnable ? 'Enable the WDGWars integration first.' : null },
-            { id: 'wdgwarsKey', label: 'API key', type: 'password', default: '', placeholder: 'Enter API key', secret: true, validate: (v, vals) => vals.wdgwarsEnable && !String(v).trim() ? 'API key is required when WDGWars is enabled.' : '' }
+            { id: 'wdgwarsEnable', label: 'Enable integration', type: 'toggle', default: false },
+            { id: 'wdgwarsKey', label: 'API key', type: 'password', default: '', placeholder: 'Masked credential', secret: true, validate: (v, vals) => vals.wdgwarsEnable && !String(v).trim() ? 'API key is required when WDGWars is enabled.' : '' },
+            { id: 'wdgwarsAutoUpload', label: 'Automatic uploads', type: 'toggle', default: false, disabled: (v) => !v.wdgwarsEnable ? 'Enable the integration first.' : null }
           ]
         },
         {
@@ -141,15 +145,16 @@
           title: 'Wardrift',
           subtitle: 'External survey integration',
           fields: [
-            { id: 'wardriftEnable', label: 'Enable Wardrift integration', type: 'toggle', default: false },
-            { id: 'wardriftAutoUpload', label: 'Automatic uploads', type: 'toggle', default: false, disabled: (v) => !v.wardriftEnable ? 'Enable the Wardrift integration first.' : null },
-            { id: 'wardriftKey', label: 'API key', type: 'password', default: '', placeholder: 'Enter API key', secret: true, validate: (v, vals) => vals.wardriftEnable && !String(v).trim() ? 'API key is required when Wardrift is enabled.' : '' }
+            { id: 'wardriftEnable', label: 'Enable integration', type: 'toggle', default: false },
+            { id: 'wardriftKey', label: 'API key', type: 'password', default: '', placeholder: 'Masked credential', secret: true, validate: (v, vals) => vals.wardriftEnable && !String(v).trim() ? 'API key is required when Wardrift is enabled.' : '' },
+            { id: 'wardriftAutoUpload', label: 'Automatic uploads', type: 'toggle', default: false, disabled: (v) => !v.wardriftEnable ? 'Enable the Wardrift integration first.' : null }
           ]
         }
       ]
     },
     {
       id: 'network',
+      icon: 'i-wifi',
       title: 'Network & connectivity',
       summary: () => 'Local only / not configured',
       fields: [
@@ -165,10 +170,11 @@
     },
     {
       id: 'display',
+      icon: 'i-monitor',
       title: 'Display & appearance',
-      summary: (v) => `${v.theme} / ${v.screenBrightness}%`,
+      summary: (v) => v.theme === 'Dark Fig (Dark)' ? 'Dark Fig / Dark' : (v.theme === 'System (WebUI)' ? 'System / Auto' : 'Fig & Cream / Light'),
       fields: [
-        { id: 'theme', label: 'Theme', type: 'select', default: 'Fig & Cream (Light)', options: ['Fig & Cream (Light)', 'Dark Fig (Dark)', 'System (WebUI)'], help: 'Applied immediately and saved on this device without discarding other edits.' },
+        { id: 'theme', label: 'Theme', type: 'theme', default: 'Fig & Cream (Light)', options: ['Fig & Cream (Light)', 'Dark Fig (Dark)', 'System (WebUI)'], help: 'Applied immediately and saved on this device without discarding other edits.' },
         { id: 'screenBrightness', label: 'Screen brightness', type: 'range', default: 80, min: 0, max: 100, step: 5, unit: '%' },
         { id: 'displayTimeout', label: 'Display timeout', type: 'select', default: 'Never', options: ['Never', '30 s', '1 min', '5 min'] },
         { id: 'oledDisplay', label: 'OLED display', type: 'toggle', default: false, disabled: 'No OLED panel exists on the CYD board profile.' },
@@ -180,8 +186,9 @@
     },
     {
       id: 'map',
+      icon: 'i-map',
       title: 'Map & visualization',
-      summary: (v) => `${v.mapStyle} map / ${v.showSurveyRoute ? 'survey trail' : 'trail hidden'}`,
+      summary: (v) => `${v.mapStyle} map / ${v.showSurveyRoute ? 'Survey trail' : 'Trail hidden'}`,
       fields: [
         { id: 'mapStyle', label: 'Map style', type: 'select', default: 'Street', options: ['Street', 'Terrain', 'Satellite', 'Offline'], disabled: 'Map rendering is illustrative in this handoff; offline basemaps are not implemented.' },
         { id: 'showWifiMarkers', label: 'Show Wi-Fi markers', type: 'toggle', default: true },
@@ -195,6 +202,7 @@
     },
     {
       id: 'sounds',
+      icon: 'i-settings',
       title: 'Sounds & notifications',
       summary: () => 'Unavailable / no buzzer output',
       fields: [
@@ -210,19 +218,21 @@
     },
     {
       id: 'power',
+      icon: 'i-battery-stack',
       title: 'Power management',
-      summary: (v) => `${v.powerProfile} / display sleep ${v.autoDisplaySleep ? 'on' : 'off'}`,
+      summary: (v) => v.powerProfile === 'Balanced' ? 'Balanced mode' : (v.powerProfile === 'Battery saver' ? 'Battery saver' : 'Performance mode'),
       fields: [
         { id: 'powerProfile', label: 'Power profile', type: 'select', default: 'Performance', options: ['Performance', 'Balanced', 'Battery saver'] },
         { id: 'autoDisplaySleep', label: 'Automatic display sleep', type: 'toggle', default: false },
-        { id: 'lowBatteryThreshold', label: 'Low battery threshold', type: 'number', default: 15, min: 1, max: 100, step: 1, unit: '%', disabled: NO_BATTERY },
+        { id: 'lowBatteryThreshold', label: 'Low battery threshold (%)', type: 'number', default: 15, min: 1, max: 100, step: 1, disabled: NO_BATTERY },
         { id: 'reduceScanningWhenIdle', label: 'Reduce scanning when idle', type: 'toggle', default: false }
       ]
     },
     {
       id: 'hardware',
+      icon: 'i-cpu',
       title: 'Hardware & peripherals',
-      summary: () => 'CYD / hardware profile',
+      summary: () => 'ESP32 CYD / Hardware profile',
       fields: [
         { id: 'deviceProfile', label: 'Device profile', type: 'select', default: 'CYD', options: ['One Fig', 'Big Pig', 'Little Pig', 'CYD'], disabled: 'The board profile is selected at compile time (ESP32 CYD).' },
         { id: 'gpsReceiverEnabled', label: 'GPS receiver enabled', type: 'toggle', default: false, disabled: NO_GNSS },
@@ -234,6 +244,7 @@
     },
     {
       id: 'privacy',
+      icon: 'i-check',
       title: 'Privacy & security',
       summary: () => 'Local-first configuration',
       fields: [
@@ -246,6 +257,7 @@
     },
     {
       id: 'system',
+      icon: 'i-settings',
       title: 'System & maintenance',
       summary: () => 'Firmware / Backup / Diagnostics',
       fields: [
@@ -254,21 +266,20 @@
         { id: 'timeSync', label: 'Time synchronization', type: 'toggle', default: true },
         { id: 'diagnosticLogLevel', label: 'Diagnostic log level', type: 'select', default: 'Warning', options: ['Warning', 'Error', 'Info', 'Debug'] },
         { id: 'checkFirmwareUpdates', label: 'Check firmware updates', type: 'toggle', default: false, disabled: 'No OTA partition exists in the current 4 MB flash layout.' },
-        { id: 'exportConfig', label: 'Configuration backup', type: 'action', action: 'exportConfig', buttonLabel: 'Export configuration' },
-        { id: 'importConfig', label: 'Restore configuration', type: 'action', action: 'importConfig', buttonLabel: 'Import configuration' },
-        { id: 'viewLogs', label: 'Diagnostics', type: 'action', action: 'viewLogs', buttonLabel: 'View diagnostic logs' },
-        { id: 'restartDevice', label: 'Restart device', type: 'action', action: 'restartDevice', buttonLabel: 'Restart device', danger: true },
-        { id: 'factoryReset', label: 'Factory reset', type: 'action', action: 'factoryReset', buttonLabel: 'Factory reset', danger: true }
+        { id: 'configTransfer', label: 'Export / import configuration', type: 'action', action: 'configTransfer', buttonLabel: 'Action' },
+        { id: 'viewLogs', label: 'View diagnostic logs', type: 'action', action: 'viewLogs', buttonLabel: 'Action' },
+        { id: 'restartDevice', label: 'Restart device', type: 'action', action: 'restartDevice', buttonLabel: 'Confirm', danger: true },
+        { id: 'factoryReset', label: 'Factory reset', type: 'action', action: 'factoryReset', buttonLabel: 'Confirm', danger: true }
       ]
     },
     {
       id: 'about',
+      icon: 'i-overview',
       title: 'About Figlicious',
       summary: () => 'Firmware and project information',
       fields: [
         { id: 'aboutFirmware', label: 'Firmware', type: 'readonly', value: 'Development' },
-        { id: 'aboutHardware', label: 'Hardware', type: 'readonly', value: 'ESP32 CYD (ESP32-2432S028, dual-USB profile)' },
-        { id: 'aboutWebui', label: 'WebUI', type: 'readonly', value: 'Bundled static handoff — not connected to live hardware' },
+        { id: 'aboutHardware', label: 'Hardware', type: 'readonly', value: 'ESP32 CYD' },
         { id: 'aboutRepo', label: 'Project repository', type: 'link', href: 'https://github.com/fourfigs/Codename-FigLicious', linkText: 'Open link' },
         { id: 'aboutCredits', label: 'Credits & licenses', type: 'action', action: 'credits', buttonLabel: 'View' }
       ]
@@ -412,11 +423,12 @@
     try { return category.summary(values); } catch (_) { return ''; }
   }
 
-  function fieldHelpHtml(field, reason) {
-    const parts = [];
-    if (field.help) parts.push(esc(field.help));
-    parts.push(`<span class="field-reason" data-reason ${reason ? '' : 'hidden'}>${reason ? esc(reason) : ''}</span>`);
-    return parts.join(' ');
+  function reasonMarkup() {
+    return '';
+  }
+
+  function fieldHelpText(field, reason) {
+    return [field.help || '', reason || ''].filter(Boolean).join(' ');
   }
 
   function renderField(field, values) {
@@ -424,26 +436,43 @@
     const reason = disabledReason(field, values);
     const disabledAttr = reason ? ' disabled' : '';
     const describedBy = `help-${field.id} err-${field.id}`;
+    const helpText = fieldHelpText(field, reason);
     if (field.type === 'toggle') {
-      return `<div class="field" data-field-wrap="${field.id}">
-        <label class="switch-row">
+      return `<div class="field field-toggle" data-field-wrap="${field.id}">
+        <label class="switch-row" title="${esc(reason || field.help || '')}">
           <span class="field-label">${esc(field.label)}</span>
           <input type="checkbox" data-setting="${field.id}" ${value ? 'checked' : ''}${disabledAttr} aria-describedby="${describedBy}">
           <i aria-hidden="true"></i>
         </label>
-        <p class="field-help" id="help-${field.id}">${fieldHelpHtml(field, reason)}</p>
+        <p class="field-help sr-only" id="help-${field.id}">${esc(helpText)}</p>
+        <p class="field-error" id="err-${field.id}" role="alert" hidden></p>
+      </div>`;
+    }
+    if (field.type === 'theme') {
+      const options = (field.options || []).map((opt) => {
+        const selected = String(value) === String(opt);
+        return `<label class="theme-option${selected ? ' is-selected' : ''}">
+          <input type="radio" name="theme" data-setting="theme" value="${esc(opt)}"${selected ? ' checked' : ''}>
+          <span class="theme-radio" aria-hidden="true"></span>
+          <span class="theme-option-label">${esc(opt)}</span>
+        </label>`;
+      }).join('');
+      return `<div class="field field-theme" data-field-wrap="${field.id}">
+        <span class="field-label" id="theme-label">${esc(field.label)}</span>
+        <div class="theme-options" role="radiogroup" aria-labelledby="theme-label">${options}</div>
+        <p class="field-help sr-only" id="help-${field.id}">${esc(helpText)}</p>
         <p class="field-error" id="err-${field.id}" role="alert" hidden></p>
       </div>`;
     }
     if (field.type === 'select') {
       const options = (field.options || []).map((opt) =>
         `<option value="${esc(opt)}"${String(value) === String(opt) ? ' selected' : ''}>${esc(opt)}</option>`).join('');
-      return `<div class="field" data-field-wrap="${field.id}">
-        <label class="field-label" for="in-${field.id}">${esc(field.label)}</label>
+      return `<div class="field field-inline" data-field-wrap="${field.id}">
+        <label class="field-label" for="in-${field.id}">${esc(field.label)}${reasonMarkup(reason)}</label>
         <div class="field-control">
           <select id="in-${field.id}" data-setting="${field.id}"${disabledAttr} aria-describedby="${describedBy}">${options}</select>
         </div>
-        <p class="field-help" id="help-${field.id}">${fieldHelpHtml(field, reason)}</p>
+        <p class="field-help sr-only" id="help-${field.id}">${esc(helpText)}</p>
         <p class="field-error" id="err-${field.id}" role="alert" hidden></p>
       </div>`;
     }
@@ -453,67 +482,66 @@
         field.max != null ? `max="${field.max}"` : '',
         field.step != null ? `step="${field.step}"` : ''
       ].filter(Boolean).join(' ');
-      return `<div class="field" data-field-wrap="${field.id}">
-        <label class="field-label" for="in-${field.id}">${esc(field.label)}</label>
+      return `<div class="field field-inline" data-field-wrap="${field.id}">
+        <label class="field-label" for="in-${field.id}">${esc(field.label)}${reasonMarkup(reason)}</label>
         <div class="field-control">
           <input id="in-${field.id}" type="number" inputmode="decimal" data-setting="${field.id}" value="${esc(value)}" ${attrs}${disabledAttr} aria-describedby="${describedBy}">
-          ${field.unit ? `<span class="field-unit">${esc(field.unit)}</span>` : ''}
         </div>
-        <p class="field-help" id="help-${field.id}">${fieldHelpHtml(field, reason)}</p>
+        <p class="field-help sr-only" id="help-${field.id}">${esc(helpText)}</p>
         <p class="field-error" id="err-${field.id}" role="alert" hidden></p>
       </div>`;
     }
     if (field.type === 'range') {
-      return `<div class="field" data-field-wrap="${field.id}">
-        <label class="field-label" for="in-${field.id}">${esc(field.label)}</label>
-        <div class="range-row">
+      return `<div class="field field-inline" data-field-wrap="${field.id}">
+        <label class="field-label" for="in-${field.id}">${esc(field.label)}${reasonMarkup(reason)}</label>
+        <div class="field-control range-row">
           <input id="in-${field.id}" type="range" data-setting="${field.id}" min="${field.min}" max="${field.max}" step="${field.step}" value="${esc(value)}"${disabledAttr} aria-describedby="${describedBy}">
           <output for="in-${field.id}" data-output-for="${field.id}">${esc(value)}${field.unit || ''}</output>
         </div>
-        <p class="field-help" id="help-${field.id}">${fieldHelpHtml(field, reason)}</p>
+        <p class="field-help sr-only" id="help-${field.id}">${esc(helpText)}</p>
         <p class="field-error" id="err-${field.id}" role="alert" hidden></p>
       </div>`;
     }
     if (field.type === 'password') {
-      return `<div class="field" data-field-wrap="${field.id}">
-        <label class="field-label" for="in-${field.id}">${esc(field.label)}</label>
+      return `<div class="field field-stacked" data-field-wrap="${field.id}">
+        <label class="field-label" for="in-${field.id}">${esc(field.label)}${reasonMarkup(reason)}</label>
         <div class="field-control">
           <div class="password-wrap">
             <input id="in-${field.id}" type="password" data-setting="${field.id}" value="${esc(value == null ? '' : value)}" placeholder="${esc(field.placeholder || '')}" autocomplete="new-password" autocapitalize="off" spellcheck="false"${disabledAttr} aria-describedby="${describedBy}">
             <button type="button" class="show-secret" data-show-secret="${field.id}" aria-pressed="false" aria-label="Show ${esc(field.label)}"${reason ? ' disabled' : ''}>Show</button>
           </div>
         </div>
-        <p class="field-help" id="help-${field.id}">${fieldHelpHtml(field, reason)}</p>
+        <p class="field-help sr-only" id="help-${field.id}">${esc(helpText)}</p>
         <p class="field-error" id="err-${field.id}" role="alert" hidden></p>
       </div>`;
     }
     if (field.type === 'text') {
-      return `<div class="field" data-field-wrap="${field.id}">
-        <label class="field-label" for="in-${field.id}">${esc(field.label)}</label>
+      return `<div class="field field-stacked" data-field-wrap="${field.id}">
+        <label class="field-label" for="in-${field.id}">${esc(field.label)}${reasonMarkup(reason)}</label>
         <div class="field-control">
           <input id="in-${field.id}" type="text" data-setting="${field.id}" value="${esc(value == null ? '' : value)}" placeholder="${esc(field.placeholder || '')}" autocomplete="off" spellcheck="false"${disabledAttr} aria-describedby="${describedBy}">
         </div>
-        <p class="field-help" id="help-${field.id}">${fieldHelpHtml(field, reason)}</p>
+        <p class="field-help sr-only" id="help-${field.id}">${esc(helpText)}</p>
         <p class="field-error" id="err-${field.id}" role="alert" hidden></p>
       </div>`;
     }
     if (field.type === 'readonly') {
-      return `<div class="field" data-field-wrap="${field.id}">
+      return `<div class="field field-value" data-field-wrap="${field.id}">
         <span class="field-label">${esc(field.label)}</span>
         <div class="readonly-value">${esc(field.value)}</div>
       </div>`;
     }
     if (field.type === 'link') {
-      return `<div class="field" data-field-wrap="${field.id}">
+      return `<div class="field field-value" data-field-wrap="${field.id}">
         <span class="field-label">${esc(field.label)}</span>
-        <div><a class="button ghost" href="${esc(field.href)}" target="_blank" rel="noopener noreferrer">${esc(field.linkText || 'Open link')}</a></div>
+        <div><a class="button ghost pill-button" href="${esc(field.href)}" target="_blank" rel="noopener noreferrer">${esc(field.linkText || 'Open link')}</a></div>
       </div>`;
     }
     if (field.type === 'action') {
-      return `<div class="field" data-field-wrap="${field.id}">
+      return `<div class="field field-value" data-field-wrap="${field.id}">
         <span class="field-label">${esc(field.label)}</span>
         <div class="action-row">
-          <button type="button" class="button ${field.danger ? 'danger' : 'ghost'}" data-action="${field.action}">${esc(field.buttonLabel || field.label)}</button>
+          <button type="button" class="button ghost pill-button${field.danger ? ' danger-pill' : ''}" data-action="${field.action}">${esc(field.buttonLabel || field.label)}</button>
         </div>
         <p class="action-result" data-result-for="${field.id}" aria-live="polite"></p>
       </div>`;
@@ -534,16 +562,23 @@
     return '';
   }
 
+  function apiStateLabel(api, values) {
+    if (!values[api.id + 'Enable']) return 'Disabled';
+    return 'Not connected';
+  }
+
   function renderApi(api, values, query, isOpen, forceOpen) {
     const open = forceOpen || isOpen;
     const fieldsHtml = api.fields.map((field) => renderField(field, values)).join('');
     const reason = apiTestBlockReason(api, values);
     const status = state.apiStatus[api.id] || '';
+    const stateLabel = apiStateLabel(api, values);
     return `<div class="api-item${open ? ' is-open' : ''}${forceOpen ? ' is-search-open' : ''}" data-api-item="${api.id}">
       <button class="accordion-trigger" type="button" data-api-toggle="${api.id}" aria-expanded="${open ? 'true' : 'false'}" aria-controls="api-panel-${api.id}">
+        <span class="accordion-icon api-icon" aria-hidden="true"><svg class="icon"><use href="#i-upload"/></svg></span>
         <span class="accordion-copy">
           <b>${esc(api.title)}</b>
-          <span>${esc(api.subtitle)}</span>
+          <span>${esc(api.subtitle)} · <span data-api-state="${api.id}">${esc(stateLabel)}</span></span>
         </span>
         <svg class="icon accordion-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
       </button>
@@ -608,7 +643,7 @@
 
       html += `<article class="settings-item${open ? ' is-open' : ''}${forceOpen ? ' is-search-open' : ''}" data-category="${category.id}">
         <button class="accordion-trigger" type="button" data-category-toggle="${category.id}" aria-expanded="${open ? 'true' : 'false'}" aria-controls="panel-${category.id}">
-          <span class="accordion-index" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
+          <span class="accordion-icon" aria-hidden="true"><svg class="icon"><use href="#${category.icon || 'i-settings'}"/></svg></span>
           <span class="accordion-copy">
             <b>${esc(category.title)}</b>
             <span data-summary="${category.id}">${esc(summary)}</span>
@@ -645,6 +680,11 @@
       const field = FIELD_BY_ID[id];
       if (!field) return;
       output.textContent = `${state.draft[id]}${field.unit || ''}`;
+    });
+    ['wigle', 'wdgwars', 'wardrift'].forEach((id) => {
+      const api = API_BY_ID[id];
+      const target = $(`[data-api-state="${id}"]`);
+      if (api && target) target.textContent = apiStateLabel(api, state.draft);
     });
   }
 
@@ -687,6 +727,10 @@
         if (reason) control.setAttribute('title', reason);
         else control.removeAttribute('title');
       }
+      const labelRow = wrap.querySelector('.switch-row');
+      if (labelRow) labelRow.title = reason || field.help || '';
+      const helpEl = wrap.querySelector('.field-help');
+      if (helpEl) helpEl.textContent = fieldHelpText(field, reason);
       const reasonEl = wrap.querySelector('.field-reason');
       if (reasonEl) {
         reasonEl.textContent = reason || '';
@@ -705,6 +749,7 @@
     });
   }
 
+
   function fieldIdsEqual(a, b) {
     if (typeof a === 'number' || typeof b === 'number') return Number(a) === Number(b);
     return a === b;
@@ -720,10 +765,29 @@
 
   function updatePending() {
     const pending = hasPendingChanges();
+    const showBar = pending || state.activeTab === 'settings';
     const bar = $('#save-bar');
-    if (bar) bar.hidden = !pending;
+    if (bar) {
+      bar.hidden = !showBar;
+      bar.classList.toggle('is-pending', pending);
+    }
+    const label = $('#pending-text');
+    if (label) {
+      if (pending) {
+        const count = ALL_FIELDS.filter((field) => {
+          if (field.type === 'action' || field.type === 'readonly' || field.type === 'link' || field.id === 'theme') return false;
+          return !fieldIdsEqual(state.draft[field.id], state.settings[field.id]);
+        }).length;
+        label.textContent = `${count} unsaved ${count === 1 ? 'change' : 'changes'}`;
+      } else {
+        label.textContent = 'No pending changes';
+      }
+    }
     const shell = $('.app-shell');
-    if (shell) shell.classList.toggle('has-pending', pending);
+    if (shell) {
+      shell.classList.toggle('has-pending', pending);
+      shell.classList.toggle('has-savebar', showBar);
+    }
     document.body.classList.toggle('has-pending', pending);
   }
 
@@ -784,15 +848,8 @@
   function updatePageContext() {
     const context = $('.page-context');
     if (!context) return;
-    const mode = state.settings.surveyMode === 'Passive' ? 'PASSIVE SURVEY' : 'ACTIVE SURVEY';
-    const map = {
-      overview: `DEMO / ${mode}`,
-      map: 'DEMO / SURVEY ROUTE',
-      devices: 'DEMO / WIRELESS DISCOVERIES',
-      logs: 'DEMO / SURVEY ARCHIVE',
-      settings: 'DEMO / CONFIGURATION'
-    };
-    context.textContent = map[state.activeTab] || 'DEMO';
+    const mode = state.settings.surveyMode === 'Passive' ? 'PASSIVE SURVEY' : 'STANDARD DISCOVERY';
+    context.textContent = `DEMO / ${mode}`;
   }
 
   function applyAllPresentation() {
@@ -1127,6 +1184,10 @@
       state.settings.theme = value;
       state.draft.theme = value;
       writeStorage(STORAGE_THEME, pref);
+      $$('.theme-option').forEach((label) => {
+        const radio = label.querySelector('input[type="radio"]');
+        label.classList.toggle('is-selected', Boolean(radio && radio.checked));
+      });
       applyTheme();
       updateSummaries();
       return;
@@ -1172,17 +1233,36 @@
     const categoryToggle = event.target.closest('[data-category-toggle]');
     if (categoryToggle) {
       const id = categoryToggle.dataset.categoryToggle;
-      if (state.openCategories.has(id)) state.openCategories.delete(id);
-      else state.openCategories.add(id);
-      renderSettings();
+      const open = !state.openCategories.has(id);
+      if (open) state.openCategories.add(id); else state.openCategories.delete(id);
+      const item = categoryToggle.closest('.settings-item');
+      if (item) {
+        item.classList.toggle('is-open', open);
+        const panel = item.querySelector('.accordion-panel');
+        categoryToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (panel) {
+          panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+          if (open) panel.removeAttribute('inert'); else panel.setAttribute('inert', '');
+        }
+      }
+      updateExpandAllLabel();
       return;
     }
     const apiToggle = event.target.closest('[data-api-toggle]');
     if (apiToggle) {
       const id = apiToggle.dataset.apiToggle;
-      if (state.openApis.has(id)) state.openApis.delete(id);
-      else state.openApis.add(id);
-      renderSettings();
+      const open = !state.openApis.has(id);
+      if (open) state.openApis.add(id); else state.openApis.delete(id);
+      const item = apiToggle.closest('.api-item');
+      if (item) {
+        item.classList.toggle('is-open', open);
+        const panel = item.querySelector('.accordion-panel');
+        apiToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (panel) {
+          panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+          if (open) panel.removeAttribute('inert'); else panel.setAttribute('inert', '');
+        }
+      }
       return;
     }
     const apiTest = event.target.closest('[data-api-test]');
@@ -1341,7 +1421,7 @@
         return `<li>
           <svg class="icon" aria-hidden="true"><use href="${icon}"/></svg>
           <div class="discovery-name"><b>${esc(d.name)}</b><span>${esc(meta)}</span></div>
-          <div class="discovery-rssi"><b>${d.rssi} dBm</b><span class="signal" aria-hidden="true"><i style="width:${signalPercent(d.rssi)}%"></i></span></div>
+          <div class="discovery-rssi"><b>${d.rssi} dBm</b><span class="signal" aria-hidden="true"><i class="${d.rssi >= -60 ? '' : 'signal-amber'}" style="width:${signalPercent(d.rssi)}%"></i></span></div>
         </li>`;
       }).join('');
     }
@@ -1357,19 +1437,19 @@
     } else {
       metaParts.push('BLE', 'advertising');
     }
-    metaParts.push(maskedAddress(device));
     const openBadge = device.open ? '<span class="device-open-badge">OPEN</span>' : '';
     const typeLabel = device.type === 'wifi' ? 'Wi-Fi' : 'BLE';
+    const signalClass = device.rssi >= -60 ? '' : (device.rssi >= -80 ? ' signal-amber' : ' signal-weak');
     return `<li class="device-row">
       <button type="button" class="device-button" data-device-id="${esc(device.id)}" aria-label="${esc(`${device.name}, ${typeLabel}, ${device.rssi} dBm. Open details`)}">
         <svg class="icon" aria-hidden="true"><use href="${icon}"/></svg>
         <span class="device-main">
           <span class="device-name">${esc(device.name)}${openBadge}</span>
-          <span class="device-meta">${esc(metaParts.join(' · '))}</span>
+          <span class="device-meta">${esc(metaParts.join(' / '))}</span>
         </span>
         <span class="device-rssi">
           <span>${device.rssi} dBm</span>
-          <span class="signal" aria-hidden="true"><i style="width:${signalPercent(device.rssi)}%"></i></span>
+          <span class="signal" aria-hidden="true"><i class="${signalClass.trim()}" style="width:${signalPercent(device.rssi)}%"></i></span>
         </span>
       </button>
     </li>`;
@@ -1464,7 +1544,7 @@
   function setupMaps() {
     $$('.map-preview').forEach((preview) => {
       $$('.map-markers circle', preview).forEach((circle) => {
-        if (!circle.classList.contains('marker-ble') && !circle.classList.contains('marker-open')) {
+        if (!circle.classList.contains('marker-ble') && !circle.classList.contains('marker-open') && !circle.classList.contains('marker-fix')) {
           circle.classList.add('marker-wifi');
         }
       });
@@ -1643,6 +1723,7 @@ ${placemarks}
     if (title) title.textContent = TAB_TITLES[tab];
     document.title = `${TAB_TITLES[tab]} — Figlicious2`;
     updatePageContext();
+    updatePending();
     if (opts.updateHash !== false) {
       const hash = '#' + tab;
       if (window.location.hash !== hash) {
@@ -1695,7 +1776,19 @@ ${placemarks}
         const allOpen = SETTINGS_SCHEMA.every((c) => state.openCategories.has(c.id));
         if (allOpen) state.openCategories.clear();
         else SETTINGS_SCHEMA.forEach((c) => state.openCategories.add(c.id));
-        renderSettings();
+        $$('#settings-list .settings-item').forEach((item) => {
+          const id = item.dataset.category;
+          const open = state.openCategories.has(id);
+          item.classList.toggle('is-open', open);
+          const trigger = item.querySelector('[data-category-toggle]');
+          const panel = item.querySelector('.accordion-panel');
+          if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+          if (panel) {
+            panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+            if (open) panel.removeAttribute('inert'); else panel.setAttribute('inert', '');
+          }
+        });
+        updateExpandAllLabel();
       });
     }
     const settingsList = $('#settings-list');
@@ -1744,6 +1837,13 @@ ${placemarks}
     });
 
     bindLogs();
+    const mapExport = $('#map-export');
+    if (mapExport) {
+      mapExport.addEventListener('click', () => {
+        downloadText('figlicious2-demo-map.geojson', demoGeoJson(), 'application/geo+json;charset=utf-8');
+        toast('Exported illustrative DEMO map data — no live device connected.');
+      });
+    }
 
     if (window.matchMedia) {
       const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -1758,10 +1858,36 @@ ${placemarks}
     });
   }
 
+  function populateMapMarkers() {
+    $$('.map-preview .map-svg').forEach((svg, svgIndex) => {
+      const markers = $('.map-markers', svg);
+      const viewBox = svg.viewBox && svg.viewBox.baseVal ? svg.viewBox.baseVal : { width: 600, height: 360 };
+      if (!markers || markers.dataset.populated) return;
+      markers.dataset.populated = 'true';
+      let seed = 0x2f6e2b1 + svgIndex * 977;
+      const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296; };
+      const w = viewBox.width || 600;
+      const h = viewBox.height || 360;
+      for (let i = 0; i < 34; i += 1) {
+        const x = (0.04 + rnd() * 0.92) * w;
+        const y = (0.06 + rnd() * 0.88) * h;
+        const pick = rnd();
+        const cls = pick < 0.7 ? 'marker-wifi' : (pick < 0.92 ? 'marker-ble' : 'marker-open');
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', x.toFixed(1));
+        c.setAttribute('cy', y.toFixed(1));
+        c.setAttribute('r', pick < 0.92 ? '3.2' : '3.8');
+        c.setAttribute('class', cls);
+        markers.insertBefore(c, markers.firstChild);
+      }
+    });
+  }
+
   function init() {
     state.devices = createDemoDevices();
     applyTheme();
     createDeviceLoadMore();
+    populateMapMarkers();
     setupMaps();
     renderSettings();
     syncMapControls();

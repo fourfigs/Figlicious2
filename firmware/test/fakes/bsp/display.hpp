@@ -41,6 +41,13 @@ class Display {
     texts.emplace_back(text);
     return check(x, y, static_cast<int>(std::strlen(text)) * 8 * scale, 8 * scale);
   }
+  esp_err_t drawTinyText(int x, int y, const char* text, std::uint16_t,
+                         std::uint16_t, std::uint8_t scale = 1,
+                         std::uint8_t spacing = 6) {
+    texts.emplace_back(text);
+    return check(x, y, static_cast<int>(std::strlen(text)) * spacing * scale,
+                 8 * scale);
+  }
 
   bool invalid{false};
   bool fail{false};
