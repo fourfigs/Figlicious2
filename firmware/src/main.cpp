@@ -6,6 +6,7 @@
 #include <ctime>
 
 #include "good_karma.h"
+#include "collections_eap.h"
 #include "app/radios.hpp"
 #include "app/ble_fields.hpp"
 #include "board/board_profile.hpp"
@@ -739,7 +740,8 @@ extern "C" void app_main(void) {
       }
     } else {
       if (wasPressed && pressActive && !dragging &&
-          uiState.page != ui::Page::GoodKarma) {
+          uiState.page != ui::Page::GoodKarma &&
+          uiState.page != ui::Page::CollectionsEap) {
         const ui::Action action =
             ui::actionAt(layout, uiState, displayedView, pressX, pressY);
         bool acted = true;
@@ -787,6 +789,7 @@ extern "C" void app_main(void) {
           }
           case ui::Action::Export: runtime.send(app::Command::Export); break;
           case ui::Action::GoodKarma: uiState.page = ui::Page::GoodKarma; break;
+          case ui::Action::CollectionsEap: uiState.page = ui::Page::CollectionsEap; break;
           case ui::Action::KarmaPrevious:
             runtime.send(app::Command::KarmaPrevious);
             break;
@@ -903,6 +906,12 @@ extern "C" void app_main(void) {
       } else if (uiState.page == ui::Page::GoodKarma &&
                  pageBeforeInput != ui::Page::GoodKarma) {
         GoodKarma::setup();
+      if (pageBeforeInput == ui::Page::CollectionsEap &&
+          uiState.page != ui::Page::CollectionsEap) {
+        CollectionsEap::cleanup();
+      } else if (uiState.page == ui::Page::CollectionsEap &&
+                 pageBeforeInput != ui::Page::CollectionsEap) {
+        CollectionsEap::setup();
       }
       ui::clampScroll(layout, uiState, displayedView);
     }
@@ -910,6 +919,17 @@ extern "C" void app_main(void) {
     const TickType_t now = xTaskGetTickCount();
     if (uiState.page == ui::Page::GoodKarma) {
       GoodKarma::loop();
+      lastDraw = now;
+      vTaskDelay(pdMS_TO_TICKS(50));
+      continue;
+    }
+    if (uiState.page == ui::Page::CollectionsEap) {
+      CollectionsEap::loop();
+      if (CollectionsEap::isExitRequested()) {
+        CollectionsEap::cleanup();
+        uiState.page = ui::Page::Overview;
+        ui::clampScroll(layout, uiState, displayedView);
+      }
       lastDraw = now;
       vTaskDelay(pdMS_TO_TICKS(50));
       continue;
