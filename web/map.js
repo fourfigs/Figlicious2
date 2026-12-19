@@ -48,10 +48,12 @@
       if (view.follow && current.geo && !view.survey) map.easeTo({ center: [current.geo.lon, current.geo.lat], duration: 400 });
     });
     const status = byId('map-state');
-    if (status) status.textContent = view.survey
-      ? `${view.survey.id} · ${current.track.length} fixes · ${current.observations.length} observations`
-      : current.geo ? `Live position · ±${Math.round(current.geo.accuracy || 0)} m`
-        : 'No current position. Recorded points remain visible.';
+    if (status && view.maps.length) status.textContent =
+      `${view.region ? `Offline basemap: ${view.region}` : 'No offline basemap'} · ` +
+      (view.survey
+        ? `${view.survey.id} · ${current.track.length} fixes · ${current.observations.length} observations`
+        : current.geo ? `Live position · ±${Math.round(current.geo.accuracy || 0)} m`
+          : 'No current position. Recorded points remain visible.');
     const playback = byId('map-playback');
     if (playback) { playback.max = String(current.track.length); playback.value = String(view.playing ? view.playIndex : current.track.length); }
   }
@@ -102,28 +104,41 @@
     view.maps.forEach((map) => map.remove());
     view.maps = [];
     view.region = region;
-    if (!region) { byId('map-state').textContent = 'No offline map region installed.'; return; }
-    if (!window.maplibregl || !window.pmtiles) { byId('map-state').textContent = 'Local MapLibre/PMTiles assets are missing. Run the WebUI asset install step.'; return; }
+    if (!window.maplibregl || (region && !window.pmtiles)) { byId('map-state').textContent = 'Local MapLibre/PMTiles assets are missing. Run the WebUI asset install step.'; return; }
     try {
-      if (!window.__figPmProtocol) {
+      if (region && !window.__figPmProtocol) {
         window.__figPmProtocol = new pmtiles.Protocol();
         maplibregl.addProtocol('pmtiles', window.__figPmProtocol.tile);
       }
-      const url = `${location.origin}/maps/${encodeURIComponent(region)}`;
-      const archive = new pmtiles.PMTiles(url);
-      window.__figPmProtocol.add(archive);
-      const header = await archive.getHeader();
-      const style = { version: 8, sources: { osm: { type: 'raster', url: `pmtiles://${url}`,
-        tileSize: 256, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' } },
-        layers: [{ id: 'basemap', source: 'osm', type: 'raster' }] };
+      const current = data();
+      const lastRecorded = current.track.slice().reverse().find((point) => validPoint(point.coordinates));
+      let center = current.geo ? [current.geo.lon, current.geo.lat] : (lastRecorded?.coordinates || [0, 0]);
+      let zoom = current.geo || lastRecorded ? 12 : 2;
+      let maxZoom = 18;
+      const style = { version: 8, sources: {}, layers: [
+        { id: 'blank', type: 'background', paint: { 'background-color': '#e7dfc9' } }
+      ] };
+      if (region) {
+        const url = `${location.origin}/maps/${encodeURIComponent(region)}`;
+        const archive = new pmtiles.PMTiles(url);
+        window.__figPmProtocol.add(archive);
+        const header = await archive.getHeader();
+        center = [header.centerLon, header.centerLat];
+        zoom = Math.max(1, header.centerZoom || 10);
+        maxZoom = header.maxZoom || 18;
+        style.sources.osm = { type: 'raster', url: `pmtiles://${url}`, tileSize: 256,
+          attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' };
+        style.layers.push({ id: 'basemap', source: 'osm', type: 'raster' });
+      }
       for (const id of ['overview-map', 'survey-map']) {
-        const map = new maplibregl.Map({ container: id, style, center: [header.centerLon, header.centerLat],
-          zoom: Math.max(1, header.centerZoom || 10), maxZoom: header.maxZoom || 18, attributionControl: true });
+        const map = new maplibregl.Map({ container: id, style, center, zoom,
+          maxZoom, attributionControl: true });
         map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
         map.on('load', () => addOverlays(map));
         map.on('dragstart', () => { view.follow = false; const follow = byId('map-followLocation'); if (follow) follow.checked = false; });
         view.maps.push(map);
       }
+      refresh();
     } catch (error) { byId('map-state').textContent = `Map could not be opened: ${error.message}`; }
   }
   function exportGeoJson() {
@@ -174,8 +189,8 @@
       (maps.regions || []).forEach((name) => regionSelect.add(new Option(name, name)));
       const surveySelect = byId('map-survey');
       (sessions.sessions || []).forEach((session) => surveySelect.add(new Option(session.id, session.id)));
-      if (maps.regions?.length) { regionSelect.value = maps.regions[0]; await initMap(regionSelect.value); }
-      else byId('map-state').textContent = 'No offline map region installed.';
+      if (maps.regions?.length) regionSelect.value = maps.regions[0];
+      await initMap(regionSelect.value);
     } catch (_) { byId('map-state').textContent = 'Local map bridge unavailable.'; }
   }
   window.FigliciousMap = { exportGeoJson, exportGpx, exportWigle, refresh,
