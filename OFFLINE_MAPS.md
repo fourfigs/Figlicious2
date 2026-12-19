@@ -11,7 +11,7 @@ Figlicious2's offline-first map requirement.
 
 The WebUI accepts a **raster PMTiles** archive containing OSM-derived 256 px
 PNG/JPEG tiles. It uses MapLibre GL JS and PMTiles from `web/vendor/`, served by
-the local bridge. It does not fetch tiles from a public OSM server.
+the local bridge. A selected local region takes priority over internet tiles.
 
 1. Obtain an OSM-derived raster tileset from a provider that permits offline
    packaging, or render tiles from an OSM extract you have downloaded from an
@@ -23,8 +23,20 @@ the local bridge. It does not fetch tiles from a public OSM server.
 4. On a machine with npm connectivity, run `cd web && npm install && npm run build:maps`.
    This copies the JS and CSS into `web/vendor/`. Then start
    `python3 tools/live_server.py --port 8765` and open the local WebUI.
-5. Select the region on the Map page. If none is installed, the page labels
-   the plain background **No offline basemap** and keeps survey overlays available.
+5. Select the region on the Map page. With no region and no connection, survey
+   overlays remain on a plain background. When the browser reconnects, the
+   WebUI automatically draws the online OpenStreetMap basemap behind them.
+
+The online fallback requests only tiles for the map currently being viewed.
+It does not prefetch or build offline archives from OpenStreetMap's public tile
+server. The browser caches tiles according to the server's HTTP headers. The
+map shows OpenStreetMap attribution. Online tile requests reveal the viewed
+map area to the tile server; survey CSVs and device identifiers are not sent.
+If local MapLibre/PMTiles assets have not been installed yet, the WebUI fetches
+pinned copies from unpkg when connectivity returns. Install the local assets
+in step 4 for reliable offline use without that runtime dependency.
+For guaranteed offline coverage, install a PMTiles region from an offline
+licensed source as described above. See the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
 
 The bridge serves only files in `maps/`, with byte-range requests required by
 PMTiles. Survey CSVs and tracks stay in `.live/sessions/` on the local machine.

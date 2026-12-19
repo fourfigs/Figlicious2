@@ -1,11 +1,38 @@
-/* Local PMTiles basemap and survey overlay. No remote tile or telemetry calls. */
+/* Local survey overlays with PMTiles and interactive online OSM fallback. */
 (() => {
   'use strict';
   const $ = (selector) => document.querySelector(selector);
   const empty = { type: 'FeatureCollection', features: [] };
   const view = { maps: [], live: null, survey: null, region: '', filter: 'all', follow: true,
-    playing: false, playIndex: 0, timer: null };
+    playing: false, playIndex: 0, timer: null, onlineTileError: false,
+    onlineTileLoaded: false, initToken: 0 };
   const byId = (id) => document.getElementById(id);
+  const pendingScripts = new Map();
+  function loadScript(url) {
+    if (pendingScripts.has(url)) return pendingScripts.get(url);
+    const promise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = url;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error(`Could not load ${url}`));
+      document.head.appendChild(script);
+    });
+    pendingScripts.set(url, promise);
+    promise.catch(() => pendingScripts.delete(url));
+    return promise;
+  }
+  async function ensureLibraries(needPmtiles) {
+    if (!window.maplibregl && navigator.onLine) {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = 'https://unpkg.com/maplibre-gl@6.22.0/dist/maplibre-gl.css';
+      document.head.appendChild(css);
+      await loadScript('https://unpkg.com/maplibre-gl@6.22.0/dist/maplibre-gl.js');
+    }
+    if (needPmtiles && !window.pmtiles && navigator.onLine)
+      await loadScript('https://unpkg.com/pmtiles@3.2.0/dist/pmtiles.js');
+    return Boolean(window.maplibregl && (!needPmtiles || window.pmtiles));
+  }
   const validPoint = (coordinates) => Array.isArray(coordinates) && coordinates.length === 2 &&
     Number.isFinite(coordinates[0]) && Number.isFinite(coordinates[1]) &&
     Math.abs(coordinates[0]) <= 180 && Math.abs(coordinates[1]) <= 90;
@@ -28,7 +55,7 @@
     const geo = !history && view.live?.geo?.available && !view.live.geo.stale ? view.live.geo : null;
     return {
       route: { type: 'FeatureCollection', features: route.length >= 2 ? [feature({ type: 'LineString', coordinates: route })] : [] },
-      observations: { type: 'FeatureCollection', features: positions.map((o) => feature({ type: 'Point', coordinates: o.coordinates },
+      observationFeatures: { type: 'FeatureCollection', features: positions.map((o) => feature({ type: 'Point', coordinates: o.coordinates },
         { type: o.type, open: /^(open|none)$/i.test(o.security || ''), name: o.name || '', address: o.address || '', timestamp: o.timestamp || '' })) },
       position: { type: 'FeatureCollection', features: geo ? [feature({ type: 'Point', coordinates: [geo.lon, geo.lat] })] : [] },
       track, observations, geo
@@ -39,7 +66,7 @@
     view.maps.forEach((map) => {
       if (!map.isStyleLoaded()) return;
       map.getSource('route')?.setData(current.route);
-      map.getSource('observations')?.setData(current.observations);
+      map.getSource('observations')?.setData(current.observationFeatures);
       map.getSource('position')?.setData(current.position);
       map.setLayoutProperty('route-line', 'visibility', byId('map-showSurveyRoute')?.checked === false ? 'none' : 'visible');
       map.setLayoutProperty('wifi-points', 'visibility', byId('map-showWifiMarkers')?.checked === false ? 'none' : 'visible');
@@ -48,8 +75,13 @@
       if (view.follow && current.geo && !view.survey) map.easeTo({ center: [current.geo.lon, current.geo.lat], duration: 400 });
     });
     const status = byId('map-state');
+    const basemapStatus = view.region ? `Offline basemap: ${view.region}`
+      : !navigator.onLine ? 'Offline · cached tiles may remain'
+        : view.onlineTileError ? 'Online basemap unavailable'
+          : view.onlineTileLoaded ? 'Online OpenStreetMap basemap'
+            : 'Loading online basemap';
     if (status && view.maps.length) status.textContent =
-      `${view.region ? `Offline basemap: ${view.region}` : 'No offline basemap'} · ` +
+      `${basemapStatus} · ` +
       (view.survey
         ? `${view.survey.id} · ${current.track.length} fixes · ${current.observations.length} observations`
         : current.geo ? `Live position · ±${Math.round(current.geo.accuracy || 0)} m`
@@ -100,11 +132,27 @@
     box.append(title, address);
     new maplibregl.Popup().setLngLat(item.geometry.coordinates).setDOMContent(box).addTo(map);
   }
-  async function initMap(region) {
+  async function initMap(region, preserveViewport = false) {
+    const token = ++view.initToken;
+    const previous = preserveViewport && view.maps[1] ?
+      { center: view.maps[1].getCenter().toArray(), zoom: view.maps[1].getZoom() } : null;
     view.maps.forEach((map) => map.remove());
     view.maps = [];
     view.region = region;
-    if (!window.maplibregl || (region && !window.pmtiles)) { byId('map-state').textContent = 'Local MapLibre/PMTiles assets are missing. Run the WebUI asset install step.'; return; }
+    view.onlineTileError = false;
+    view.onlineTileLoaded = false;
+    try {
+      if (!await ensureLibraries(Boolean(region))) {
+        if (token !== view.initToken) return;
+        byId('map-state').textContent = 'Map libraries unavailable offline. Install the local WebUI assets.';
+        return;
+      }
+    } catch (_) {
+      if (token !== view.initToken) return;
+      byId('map-state').textContent = 'Map libraries unavailable. Will retry when online.';
+      return;
+    }
+    if (token !== view.initToken) return;
     try {
       if (region && !window.__figPmProtocol) {
         window.__figPmProtocol = new pmtiles.Protocol();
@@ -123,19 +171,42 @@
         const archive = new pmtiles.PMTiles(url);
         window.__figPmProtocol.add(archive);
         const header = await archive.getHeader();
+        if (token !== view.initToken) return;
         center = [header.centerLon, header.centerLat];
         zoom = Math.max(1, header.centerZoom || 10);
         maxZoom = header.maxZoom || 18;
         style.sources.osm = { type: 'raster', url: `pmtiles://${url}`, tileSize: 256,
           attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' };
         style.layers.push({ id: 'basemap', source: 'osm', type: 'raster' });
+      } else if (navigator.onLine) {
+        // Viewport requests only. Never prefetch or package public OSM tiles.
+        style.sources.osmOnline = { type: 'raster',
+          tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+          tileSize: 256, maxzoom: 19,
+          attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' };
+        style.layers.push({ id: 'basemap', source: 'osmOnline', type: 'raster' });
       }
+      if (previous) { center = previous.center; zoom = previous.zoom; }
       for (const id of ['overview-map', 'survey-map']) {
         const map = new maplibregl.Map({ container: id, style, center, zoom,
           maxZoom, attributionControl: true });
         map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
         map.on('load', () => addOverlays(map));
         map.on('dragstart', () => { view.follow = false; const follow = byId('map-followLocation'); if (follow) follow.checked = false; });
+        if (!region) map.on('error', (event) => {
+          if (event.sourceId === 'osmOnline' ||
+              String(event.error?.message || '').includes('tile.openstreetmap.org')) {
+            view.onlineTileError = true;
+            refresh();
+          }
+        });
+        if (!region) map.on('sourcedata', (event) => {
+          if (event.sourceId === 'osmOnline' && event.tile && !view.onlineTileLoaded) {
+            view.onlineTileLoaded = true;
+            view.onlineTileError = false;
+            refresh();
+          }
+        });
         view.maps.push(map);
       }
       refresh();
@@ -144,7 +215,7 @@
   function exportGeoJson() {
     const current = data();
     return JSON.stringify({ type: 'FeatureCollection', features: [
-      ...current.route.features, ...current.observations.features
+      ...current.route.features, ...current.observationFeatures.features
     ] }, null, 2);
   }
   const xml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) =>
@@ -171,6 +242,14 @@
     byId('map-followLocation')?.addEventListener('change', (event) => { view.follow = event.target.checked; refresh(); });
     byId('map-survey')?.addEventListener('change', (event) => loadSurvey(event.target.value).catch((e) => { byId('map-state').textContent = e.message; }));
     byId('map-region')?.addEventListener('change', (event) => initMap(event.target.value));
+    window.addEventListener('online', () => {
+      if (!view.region || !view.maps.length) initMap(view.region, true);
+    });
+    window.addEventListener('offline', refresh);
+    setInterval(() => {
+      if (navigator.onLine && (!view.maps.length || (!view.region && view.onlineTileError)))
+        initMap(view.region, true);
+    }, 45000);
     byId('map-play')?.addEventListener('click', () => {
       if (!view.survey) return;
       view.playing = !view.playing;
