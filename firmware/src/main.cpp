@@ -813,6 +813,7 @@ extern "C" void app_main(void) {
   bool needsFullDraw = true;
   ui::Snapshot displayedView{};
   TickType_t lastDraw = 0;
+  TickType_t lastDataDraw = 0;
   TickType_t fullUntil = 0;
   for (;;) {
     const ui::Page pageBeforeInput = uiState.page;
@@ -1071,20 +1072,23 @@ extern "C" void app_main(void) {
     }
     const auto nextView = runtime.snapshot();
     bool shouldDraw = false;
+    bool isFull = false;
     if (lastDraw == 0 || now < fullUntil) {
-      // First draw or post-action burst: always redraw
+      // First draw or post-action burst: always redraw (full clear)
       shouldDraw = true;
-    } else if (now - lastDraw >= pdMS_TO_TICKS(10000)) {
-      // Periodic refresh: only redraw if live data actually changed
+      isFull = true;
+    } else if (now - lastDraw >= pdMS_TO_TICKS(10000) &&
+               now - lastDataDraw >= pdMS_TO_TICKS(200)) {
+      // Periodic refresh: only redraw if live data actually changed,
+      // and no more than once every 200ms for data-driven updates.
       shouldDraw = snapshotChanged(displayedView, nextView);
+      isFull = false;
     }
 
     if (shouldDraw) {
       ui::clampScroll(layout, uiState, nextView);
-      const bool full =
-          needsFullDraw || uiState.page != drawnPage || now < fullUntil;
       const auto drawError =
-          ui::drawAppScreen(display, nextView, uiState, full);
+          ui::drawAppScreen(display, nextView, uiState, isFull);
       if (drawError != ESP_OK) {
         ESP_LOGE("FIG2", "screen draw failed: %s", esp_err_to_name(drawError));
         needsFullDraw = true;
@@ -1098,6 +1102,7 @@ extern "C" void app_main(void) {
         }
       }
       lastDraw = xTaskGetTickCount();
+      if (!isFull) lastDataDraw = lastDraw;
     }
     vTaskDelay(pdMS_TO_TICKS(50));
   }

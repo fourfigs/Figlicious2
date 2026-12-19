@@ -1103,13 +1103,13 @@ void drawTrendLine(Canvas& canvas, Rect plot, const unsigned* values,
 
 void drawOverview(Canvas& canvas, const ScreenLayout& layout,
                   const Snapshot& snapshot, const UiState& ui,
-                  const Theme& theme) {
+                  const Theme& theme, bool fullRedraw) {
   const int u = layout.unit;
   const Rect area = layout.content;
   const int scroll = ui.scroll[static_cast<int>(Page::Overview)];
   int y = area.y - scroll;
   canvas.clip(area);
-  canvas.fill(area, theme.bg);
+  if (fullRedraw) canvas.fill(area, theme.bg);
 
   // Heading scrolls with the overview content.
   canvas.tiny({area.x, y, area.w, 20 * u}, "Overview", theme.heading, theme.bg,
@@ -1296,12 +1296,12 @@ void drawOverview(Canvas& canvas, const ScreenLayout& layout,
 
 void drawMapPage(Canvas& canvas, const ScreenLayout& layout,
                  const Snapshot& snapshot, const UiState& ui,
-                 const Theme& theme) {
+                 const Theme& theme, bool fullRedraw) {
   const int u = layout.unit;
   const Rect area = layout.content;
   const Rect scrollArea = layout.mapScrollArea();
   canvas.clip(area);
-  canvas.fill(area, theme.bg);
+  if (fullRedraw) canvas.fill(area, theme.bg);
 
   // Fixed heading and filter chips above the scrolling map/details.
   const Rect heading = layout.mapHeading();
@@ -1315,7 +1315,7 @@ void drawMapPage(Canvas& canvas, const ScreenLayout& layout,
 
   const int scroll = ui.scroll[static_cast<int>(Page::Map)];
   canvas.clip(scrollArea);
-  canvas.fill(scrollArea, theme.bg);
+  if (fullRedraw) canvas.fill(scrollArea, theme.bg);
   const Rect mapBox = layout.mapBox(ui);  // y = scrollArea.y - scroll
   drawMapIllustration(canvas, mapBox, snapshot, ui, theme, ui.mapZoom, true,
                       layout);
@@ -1378,11 +1378,12 @@ void drawMapPage(Canvas& canvas, const ScreenLayout& layout,
 }
 
 void drawDevicesPage(Canvas& canvas, const ScreenLayout& layout,
-                     const Snapshot& snapshot, const Theme& theme) {
+                     const Snapshot& snapshot, const Theme& theme,
+                     bool fullRedraw) {
   const int u = layout.unit;
   const Rect area = layout.content;
   canvas.clip(area);
-  canvas.fill(area, theme.bg);
+  if (fullRedraw) canvas.fill(area, theme.bg);
 
   const Rect heading = layout.deviceHeading();
   canvas.tiny({heading.x, heading.y, heading.w, heading.h}, "Devices",
@@ -1503,13 +1504,13 @@ void drawDevicesPage(Canvas& canvas, const ScreenLayout& layout,
 
 void drawLogsPage(Canvas& canvas, const ScreenLayout& layout,
                   const Snapshot& snapshot, const UiState& ui,
-                  const Theme& theme) {
+                  const Theme& theme, bool fullRedraw) {
   const int u = layout.unit;
   const Rect area = layout.content;
   const int scroll = ui.scroll[static_cast<int>(Page::Logs)];
   int y = area.y - scroll;
   canvas.clip(area);
-  canvas.fill(area, theme.bg);
+  if (fullRedraw) canvas.fill(area, theme.bg);
 
   canvas.tiny({area.x, y, area.w, 20 * u}, "Logs", theme.heading, theme.bg,
               2 * u);
@@ -1628,11 +1629,11 @@ void drawLogsPage(Canvas& canvas, const ScreenLayout& layout,
 
 void drawSettingsPage(Canvas& canvas, const ScreenLayout& layout,
                       const Snapshot& snapshot, const UiState& ui,
-                      const Theme& theme) {
+                      const Theme& theme, bool fullRedraw) {
   const int u = layout.unit;
   const Rect scrollArea = layout.settingsScrollArea();
   canvas.clip(scrollArea);
-  canvas.fill(scrollArea, theme.bg);
+  if (fullRedraw) canvas.fill(scrollArea, theme.bg);
 
   SettingsRow rows[kMaxSettingsRows];
   const int count = buildSettingsRows(layout, ui, snapshot, rows, kMaxSettingsRows);
@@ -1883,10 +1884,11 @@ void drawSettingsPage(Canvas& canvas, const ScreenLayout& layout,
 }
 
 void drawGoodKarmaPage(Canvas& canvas, const ScreenLayout& layout,
-                       const Snapshot& snapshot, const Theme& theme) {
+                       const Snapshot& snapshot, const Theme& theme,
+                       bool fullRedraw) {
   const int u = layout.unit;
   canvas.clip(layout.content);
-  canvas.fill(layout.content, theme.bg);
+  if (fullRedraw) canvas.fill(layout.content, theme.bg);
   const Rect status = layout.karmaStatusRow();
   panel(canvas, status, theme, theme.card, theme.outline);
   canvas.fill({status.x, status.y, 3 * u, status.h}, theme.amber);
@@ -2029,14 +2031,14 @@ int drawAppScreen(bsp::Display& display, const Snapshot& snapshot,
     drawFooter(canvas, layout, ui.page, theme);
   }
   switch (ui.page) {
-    case Page::Overview: drawOverview(canvas, layout, snapshot, ui, theme); break;
-    case Page::Map: drawMapPage(canvas, layout, snapshot, ui, theme); break;
-    case Page::Devices: drawDevicesPage(canvas, layout, snapshot, theme); break;
-    case Page::Logs: drawLogsPage(canvas, layout, snapshot, ui, theme); break;
+    case Page::Overview: drawOverview(canvas, layout, snapshot, ui, theme, fullRedraw); break;
+    case Page::Map: drawMapPage(canvas, layout, snapshot, ui, theme, fullRedraw); break;
+    case Page::Devices: drawDevicesPage(canvas, layout, snapshot, theme, fullRedraw); break;
+    case Page::Logs: drawLogsPage(canvas, layout, snapshot, ui, theme, fullRedraw); break;
     case Page::Settings:
-      drawSettingsPage(canvas, layout, snapshot, ui, theme);
+      drawSettingsPage(canvas, layout, snapshot, ui, theme, fullRedraw);
       break;
-    case Page::GoodKarma: drawGoodKarmaPage(canvas, layout, snapshot, theme); break;
+    case Page::GoodKarma: drawGoodKarmaPage(canvas, layout, snapshot, theme, fullRedraw); break;
     case Page::CollectionsEap: break;
   }
   return canvas.error();
