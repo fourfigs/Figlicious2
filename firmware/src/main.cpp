@@ -681,7 +681,7 @@ inline bool snapshotChanged(const figlicious::ui::Snapshot& a,
       a.wifiUp != b.wifiUp || a.bleUp != b.bleUp || a.sdUp != b.sdUp ||
       a.activeScan != b.activeScan || a.darkTheme != b.darkTheme ||
       a.wifi != b.wifi || a.ble != b.ble || a.rid != b.rid ||
-      a.drops != b.drops || a.heap != b.heap || a.stack != b.stack ||
+      a.drops != b.drops ||
       a.hasWifiSignal != b.hasWifiSignal || a.hasBleSignal != b.hasBleSignal ||
       a.wifiRssi != b.wifiRssi || a.bleRssi != b.bleRssi ||
       std::strcmp(a.latestWifi, b.latestWifi) != 0 ||
@@ -1078,9 +1078,9 @@ extern "C" void app_main(void) {
       shouldDraw = true;
       isFull = true;
     } else if (now - lastDraw >= pdMS_TO_TICKS(10000) &&
-               now - lastDataDraw >= pdMS_TO_TICKS(200)) {
+               now - lastDataDraw >= pdMS_TO_TICKS(500)) {
       // Periodic refresh: only redraw if live data actually changed,
-      // and no more than once every 200ms for data-driven updates.
+      // and no more than once every 500ms for data-driven updates.
       shouldDraw = snapshotChanged(displayedView, nextView);
       isFull = false;
     }
