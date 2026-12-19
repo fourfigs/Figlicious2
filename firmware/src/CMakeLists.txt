@@ -2,18 +2,17 @@ idf_component_register(
   SRCS
     "main.cpp"
     "diagnostics.cpp"
-    "../good_karma.cpp"
-    "../collections_eap.cpp"
-    "../wifi_fixeruppers.cpp"
     "app/radios.cpp"
     "bsp/backlight.cpp"
     "bsp/display.cpp"
+    "bsp/gnss_cyd2usb.cpp"
     "bsp/ldr.cpp"
     "bsp/rgb_led.cpp"
     "bsp/sd_card.cpp"
     "bsp/touch.cpp"
     "ui/app_screen.cpp"
     "ui/smoke_screen.cpp"
+    "../../src/core/gps/nmea_parser.cpp"
   INCLUDE_DIRS "." "../../src" ".."
   REQUIRES
     driver
@@ -39,4 +38,9 @@ if(FIGLICIOUS_ARDUINO_COMPAT)
     FIGLICIOUS_CYD_INVERT_COLORS=0
   )
   target_link_libraries(${COMPONENT_LIB} PRIVATE idf::arduino_foundation)
+  target_sources(${COMPONENT_LIB} PRIVATE
+    "../good_karma.cpp"
+    "../collections_eap.cpp"
+    "../wifi_fixeruppers.cpp"
+  )
 endif()
