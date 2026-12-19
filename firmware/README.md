@@ -42,6 +42,7 @@ All existing board profile GPIO assignments are preserved. Display uses SPI2 (GP
 
 ```sh
 pio run -d firmware -e cyd-2432s028-dualusb
+pio run -d firmware -e cyd-2432s028-dualusb-noninverted
 pio run -d firmware -e cyd-2432s028r
 pio run -d firmware -e cyd-2432s028c
 pio run -d firmware -e cyd-2432s028-dualusb-lab
@@ -49,6 +50,9 @@ pio run -d firmware -e cyd-2432s028-dualusb-lab
 ```
 
 The custom `partitions.csv` reserves a 3 MiB factory application in the 4 MiB flash. This is a single-image layout with no OTA slot. No build command flashes a device.
+The UI requires `CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384`. Existing generated
+`sdkconfig.<environment>` files retain their settings; update this value in
+those files or regenerate them when upgrading from the previous 8192-byte stack.
 
 ### Experimental Arduino component
 
