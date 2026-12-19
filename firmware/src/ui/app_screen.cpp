@@ -466,6 +466,11 @@ void drawTabIcon(Canvas& canvas, Rect box, int index, std::uint16_t color) {
       canvas.fill({x + 2, y + 2, 8, 8}, color);
       canvas.fill({x + 4, y + 4, 4, 4}, kLight.brand);
       break;
+    case 5:  // GPS - satellite dish / location pin
+      canvas.fill({x + 4, y + 1, 4, 10}, color);
+      canvas.fill({x + 2, y + 11, 8, 1}, color);
+      canvas.fill({x + 4, y + 11, 4, 1}, color);
+      break;
   }
 }
 
@@ -533,12 +538,13 @@ void drawFooter(Canvas& canvas, const ScreenLayout& layout, Page page,
     case Page::Map: active = 1; break;
     case Page::Devices: active = 2; break;
     case Page::Logs: active = 3; break;
-    case Page::Settings:
+    case Page::Settings: active = 4; break;
+    case Page::Gps: active = 5; break;
     case Page::GoodKarma:
     case Page::CollectionsEap: active = 4; break;
   }
-  constexpr const char* labels[] = {"Overview", "Map", "Devices", "Logs", "Settings"};
-  for (int i = 0; i < 5; ++i) {
+  constexpr const char* labels[] = {"Overview", "Map", "Devices", "Logs", "Settings", "GPS"};
+  for (int i = 0; i < 6; ++i) {
     const Rect tab = layout.tab(i);
     const bool isActive = i == active;
     const std::uint16_t iconColor = isActive ? theme.amber : theme.footerInk;
@@ -1945,6 +1951,107 @@ void drawGoodKarmaPage(Canvas& canvas, const ScreenLayout& layout,
   canvas.clearClip();
 }
 
+void drawGpsPage(Canvas& canvas, const ScreenLayout& layout,
+                 const Snapshot& snapshot, const Theme& theme,
+                 bool fullRedraw) {
+  const int u = layout.unit;
+  const Rect area = layout.content;
+  canvas.clip(area);
+  if (fullRedraw) canvas.fill(area, theme.bg);
+
+  // Header
+  canvas.fill({0, 0, layout.width, layout.status.y + layout.status.h}, theme.bg);
+  canvas.text({8 * u, 6 * u, layout.width - 16 * u, 12 * u},
+              "GNSS / GPS", theme.heading, theme.bg, u, true);
+  canvas.fill({0, layout.status.y + layout.status.h - 1,
+               layout.width, 1}, theme.divider);
+
+  // GPS status card
+  const Rect card = {area.x, area.y + 20 * u, area.w, 110 * u};
+  panel(canvas, card, theme, theme.card, theme.outline);
+
+  const int textX = card.x + 8 * u;
+  const int valueX = card.x + card.w / 2 + 4 * u;
+  const int lineH = 14 * u;
+
+  // Fix status
+  canvas.tiny({textX, card.y + 8 * u, card.w / 2 - 8 * u, lineH},
+              "FIX", theme.muted, theme.card, u);
+  const char* fixLabel = snapshot.gpsHasFix
+      ? (snapshot.gpsFixQuality >= 4 ? "3D FIX" :
+         snapshot.gpsFixQuality > 0 ? "2D FIX" : "FIX")
+      : "NO FIX";
+  const uint16_t fixColor = snapshot.gpsHasFix
+      ? (snapshot.gpsFixQuality >= 4 ? theme.leaf : theme.amber)
+      : theme.muted;
+  canvas.tiny({valueX, card.y + 8 * u, card.w / 2 - 12 * u, lineH},
+              fixLabel, fixColor, theme.card, u, true);
+
+  // Satellites
+  canvas.tiny({textX, card.y + 22 * u, card.w / 2 - 8 * u, lineH},
+              "SATS", theme.muted, theme.card, u);
+  char satsBuf[16];
+  std::snprintf(satsBuf, sizeof(satsBuf), "%u", snapshot.gpsSatellites);
+  canvas.tiny({valueX, card.y + 22 * u, card.w / 2 - 12 * u, lineH},
+              satsBuf, snapshot.gpsHasFix ? theme.ink : theme.muted,
+              theme.card, u, true);
+
+  // Latitude
+  canvas.tiny({textX, card.y + 36 * u, card.w / 2 - 8 * u, lineH},
+              "LAT", theme.muted, theme.card, u);
+  char latBuf[32];
+  std::snprintf(latBuf, sizeof(latBuf), "%.6f %c",
+                snapshot.gpsHasFix ? snapshot.gpsLatitude : 0.0,
+                snapshot.gpsHasFix ? (snapshot.gpsLatitude >= 0 ? 'N' : 'S') : ' ');
+  canvas.tiny({valueX, card.y + 36 * u, card.w / 2 - 12 * u, lineH},
+              latBuf, snapshot.gpsHasFix ? theme.ink : theme.muted,
+              theme.card, u, true);
+
+  // Longitude
+  canvas.tiny({textX, card.y + 50 * u, card.w / 2 - 8 * u, lineH},
+              "LON", theme.muted, theme.card, u);
+  char lonBuf[32];
+  std::snprintf(lonBuf, sizeof(lonBuf), "%.6f %c",
+                snapshot.gpsHasFix ? snapshot.gpsLongitude : 0.0,
+                snapshot.gpsHasFix ? (snapshot.gpsLongitude >= 0 ? 'E' : 'W') : ' ');
+  canvas.tiny({valueX, card.y + 50 * u, card.w / 2 - 12 * u, lineH},
+              lonBuf, snapshot.gpsHasFix ? theme.ink : theme.muted,
+              theme.card, u, true);
+
+  // Altitude
+  canvas.tiny({textX, card.y + 64 * u, card.w / 2 - 8 * u, lineH},
+              "ALT", theme.muted, theme.card, u);
+  char altBuf[16];
+  std::snprintf(altBuf, sizeof(altBuf), "%.1f m",
+                snapshot.gpsHasFix ? snapshot.gpsAltitude : 0.0);
+  canvas.tiny({valueX, card.y + 64 * u, card.w / 2 - 12 * u, lineH},
+              altBuf, snapshot.gpsHasFix ? theme.ink : theme.muted,
+              theme.card, u, true);
+
+  // HDOP
+  canvas.tiny({textX, card.y + 78 * u, card.w / 2 - 8 * u, lineH},
+              "HDOP", theme.muted, theme.card, u);
+  char hdopBuf[16];
+  std::snprintf(hdopBuf, sizeof(hdopBuf), "%.1f", snapshot.gpsHdop);
+  canvas.tiny({valueX, card.y + 78 * u, card.w / 2 - 12 * u, lineH},
+              hdopBuf, snapshot.gpsHasFix ? theme.ink : theme.muted,
+              theme.card, u, true);
+
+  // Receiver status
+  const Rect statusRow = {area.x, card.y + card.h + 8 * u, area.w, 24 * u};
+  panel(canvas, statusRow, theme, theme.card, theme.outline);
+  canvas.tiny({statusRow.x + 8 * u, statusRow.y + 6 * u, statusRow.w - 16 * u, lineH},
+              snapshot.gpsEnabled ? "RECEIVER: ONLINE" : "RECEIVER: OFFLINE",
+              snapshot.gpsEnabled ? theme.leaf : theme.muted,
+              theme.card, u);
+
+  // Footer hint
+  const Rect footerHint = {area.x, area.y + area.h - 20 * u, area.w, 16 * u};
+  canvas.tiny(footerHint, "Tap anywhere to return", theme.muted, theme.bg, u, true);
+
+  canvas.clearClip();
+}
+
 void drawConfirm(Canvas& canvas, const ScreenLayout& layout, const Theme& theme) {
   const int u = layout.unit;
   canvas.clearClip();
@@ -2040,6 +2147,7 @@ int drawAppScreen(bsp::Display& display, const Snapshot& snapshot,
       break;
     case Page::GoodKarma: drawGoodKarmaPage(canvas, layout, snapshot, theme, fullRedraw); break;
     case Page::CollectionsEap: break;
+    case Page::Gps: drawGpsPage(canvas, layout, snapshot, theme, fullRedraw); break;
   }
   return canvas.error();
 }
@@ -2056,8 +2164,8 @@ Action actionAt(const ScreenLayout& layout, const UiState& ui,
   }
   constexpr Action tabs[] = {Action::TabOverview, Action::TabMap,
                              Action::TabDevices, Action::TabLogs,
-                             Action::TabSettings};
-  for (int i = 0; i < 5; ++i) {
+                             Action::TabSettings, Action::TabGps};
+  for (int i = 0; i < 6; ++i) {
     if (layout.tab(i).contains(x, y)) return tabs[i];
   }
   const int u = layout.unit;
@@ -2174,6 +2282,8 @@ Action actionAt(const ScreenLayout& layout, const UiState& ui,
     }
     case Page::CollectionsEap:
       break;
+    case Page::Gps:
+      break;
   }
   return Action::None;
 }
@@ -2251,6 +2361,7 @@ int maxScroll(const ScreenLayout& layout, const UiState& ui,
     case Page::Devices:
     case Page::GoodKarma:
     case Page::CollectionsEap:
+    case Page::Gps:
       return 0;
   }
   return std::max(0, contentHeight - viewportHeight);

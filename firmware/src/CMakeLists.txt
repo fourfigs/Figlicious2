@@ -6,6 +6,7 @@ idf_component_register(
     "bsp/backlight.cpp"
     "bsp/display.cpp"
     "bsp/gnss_cyd2usb.cpp"
+    "bsp/gps_module.cpp"
     "bsp/ldr.cpp"
     "bsp/rgb_led.cpp"
     "bsp/sd_card.cpp"

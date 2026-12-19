@@ -137,6 +137,28 @@ class Runtime final {
     View out;
     if (xSemaphoreTake(mutex_, portMAX_DELAY) == pdTRUE) {
       out = view_;
+      out.gpsEnabled = gpsEnabled_;
+      if (gpsFix_.valid) {
+        out.gpsHasFix = true;
+        out.gpsLatitude = gpsFix_.latitude;
+        out.gpsLongitude = gpsFix_.longitude;
+        out.gpsAltitude = gpsFix_.altitudeMeters;
+        out.gpsSpeed = 0.0;  // not available from NmeaFix directly
+        out.gpsCourse = 0.0; // not available from NmeaFix directly
+        out.gpsSatellites = gpsFix_.quality.satellites;
+        out.gpsHdop = gpsFix_.quality.hdop;
+        out.gpsFixQuality = static_cast<int>(gpsFix_.type == core::GpsFixType::ThreeD ? 4 :
+                                               gpsFix_.type == core::GpsFixType::TwoD ? 1 : 0);
+        if (gpsFix_.type == core::GpsFixType::ThreeD)
+          std::snprintf(out.gpsStatusText, sizeof(out.gpsStatusText), "3D");
+        else if (gpsFix_.type == core::GpsFixType::TwoD)
+          std::snprintf(out.gpsStatusText, sizeof(out.gpsStatusText), "2D");
+        else
+          std::snprintf(out.gpsStatusText, sizeof(out.gpsStatusText), "NO FIX");
+      } else {
+        out.gpsHasFix = false;
+        std::snprintf(out.gpsStatusText, sizeof(out.gpsStatusText), "NO FIX");
+      }
       xSemaphoreGive(mutex_);
     }
     return out;
@@ -491,30 +513,36 @@ class Runtime final {
     const auto& fix = gnss.lastFix();
     const auto& stats = gnss.stats();
 
+    gpsEnabled_ = true;
     // Always feed character count for statistics
     wardriver_.onGpsChars(stats.sentencesTotal);
 
     if (gnss.state() == bsp::GnssCyd2Usb::State::Fix2D || gnss.state() == bsp::GnssCyd2Usb::State::Fix3D) {
-      core::GpsFix gpsFix;
-      gpsFix.latitude = fix.latitude;
-      gpsFix.longitude = fix.longitude;
-      gpsFix.altitudeMeters = fix.altitudeMeters;
-      gpsFix.accuracyMeters = fix.hdop * 5.0; // heuristic
-      gpsFix.type = (fix.fixQuality >= 4) ? core::GpsFixType::ThreeD 
-                : (fix.fixQuality > 0) ? core::GpsFixType::TwoD 
+      gpsFix_.latitude = fix.latitude;
+      gpsFix_.longitude = fix.longitude;
+      gpsFix_.altitudeMeters = fix.altitudeMeters;
+      gpsFix_.accuracyMeters = fix.hdop * 5.0; // heuristic
+      gpsFix_.type = (fix.fixQuality >= 4) ? core::GpsFixType::ThreeD
+                : (fix.fixQuality > 0) ? core::GpsFixType::TwoD
                 : core::GpsFixType::None;
-      gpsFix.quality.satellites = fix.satellites;
-      gpsFix.quality.hdop = static_cast<float>(fix.hdop);
-      gpsFix.quality.valid = fix.valid;
-      gpsFix.utc = fix.utc;
-      wardriver_.onGpsFix(gpsFix);
+      gpsFix_.quality.satellites = fix.satellites;
+      gpsFix_.quality.hdop = static_cast<float>(fix.hdop);
+      gpsFix_.quality.valid = fix.valid;
+      gpsFix_.utc = fix.utc;
+      gpsFix_.valid = true;
+      wardriver_.onGpsFix(gpsFix_);
     } else if (gnss.state() == bsp::GnssCyd2Usb::State::ReceivingNoFix) {
+      gpsFix_.valid = false;
+      gpsFix_.type = core::GpsFixType::None;
       wardriver_.onGpsNoFix(
-        core::GpsNoFixEvent{core::GpsNoFixReason::WaitingForSatellites, 
+        core::GpsNoFixEvent{core::GpsNoFixReason::WaitingForSatellites,
                             clock_.nowUtc(), "no valid fix"});
     } else if (gnss.state() == bsp::GnssCyd2Usb::State::NoReceiver) {
+      gpsFix_.valid = false;
+      gpsFix_.type = core::GpsFixType::None;
+      gpsEnabled_ = false;
       wardriver_.onGpsNoFix(
-        core::GpsNoFixEvent{core::GpsNoFixReason::NoReceiver, 
+        core::GpsNoFixEvent{core::GpsNoFixReason::NoReceiver,
                             clock_.nowUtc(), "no NMEA data"});
     }
   }
@@ -585,6 +613,9 @@ class Runtime final {
   core::BleSubsystem ble_;
   core::WardriverEngine wardriver_;
   core::DroneDetector drone_;
+  // GPS fix data for the UI snapshot
+  core::GpsFix gpsFix_{};
+  bool gpsEnabled_{false};
 };
 
 struct SavedCalibration {
@@ -697,7 +728,13 @@ inline bool snapshotChanged(const figlicious::ui::Snapshot& a,
       a.karmaClients != b.karmaClients || a.karmaOffset != b.karmaOffset ||
       a.karmaSelected != b.karmaSelected || a.karmaCollecting != b.karmaCollecting ||
       a.karmaApUp != b.karmaApUp ||
-      std::strcmp(a.karmaTarget, b.karmaTarget) != 0) {
+      std::strcmp(a.karmaTarget, b.karmaTarget) != 0 ||
+      a.gpsEnabled != b.gpsEnabled || a.gpsHasFix != b.gpsHasFix ||
+      a.gpsLatitude != b.gpsLatitude || a.gpsLongitude != b.gpsLongitude ||
+      a.gpsAltitude != b.gpsAltitude || a.gpsSpeed != b.gpsSpeed ||
+      a.gpsCourse != b.gpsCourse || a.gpsSatellites != b.gpsSatellites ||
+      a.gpsHdop != b.gpsHdop || a.gpsFixQuality != b.gpsFixQuality ||
+      std::strcmp(a.gpsStatusText, b.gpsStatusText) != 0) {
     return true;
   }
   for (int i = 0; i < figlicious::ui::kMaxDeviceRows; ++i) {
@@ -860,6 +897,7 @@ extern "C" void app_main(void) {
           case ui::Action::TabDevices: uiState.page = ui::Page::Devices; break;
           case ui::Action::TabLogs: uiState.page = ui::Page::Logs; break;
           case ui::Action::TabSettings: uiState.page = ui::Page::Settings; break;
+          case ui::Action::TabGps: uiState.page = ui::Page::Gps; break;
           case ui::Action::MapFilterAll: uiState.mapFilter = 0; break;
           case ui::Action::MapFilterWifi: uiState.mapFilter = 1; break;
           case ui::Action::MapFilterBle: uiState.mapFilter = 2; break;
@@ -1044,6 +1082,13 @@ extern "C" void app_main(void) {
                  pageBeforeInput != ui::Page::CollectionsEap) {
         CollectionsEap::setup();
       }
+      if (pageBeforeInput == ui::Page::Gps &&
+          uiState.page != ui::Page::Gps) {
+        // GPS page exit: nothing to clean up (GNSS driver keeps running)
+      } else if (uiState.page == ui::Page::Gps &&
+                 pageBeforeInput != ui::Page::Gps) {
+        // GPS page entry: nothing to set up (GNSS driver already running)
+      }
 #endif
       ui::clampScroll(layout, uiState, displayedView);
     }
@@ -1069,6 +1114,14 @@ extern "C" void app_main(void) {
       vTaskDelay(pdMS_TO_TICKS(50));
       continue;
 #endif
+    }
+    if (uiState.page == ui::Page::Gps) {
+      // GPS page: just redraw with current snapshot data
+      // No special loop needed - GNSS driver runs in background task
+      // The periodic redraw below will pick up GPS data changes
+      lastDraw = now;
+      vTaskDelay(pdMS_TO_TICKS(50));
+      continue;
     }
     const auto nextView = runtime.snapshot();
     bool shouldDraw = false;

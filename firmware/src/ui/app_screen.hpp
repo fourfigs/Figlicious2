@@ -18,7 +18,8 @@ enum class Page : std::uint8_t {
   Logs,
   Settings,
   GoodKarma,
-  CollectionsEap
+  CollectionsEap,
+  Gps
 };
 
 enum class Action : std::uint8_t {
@@ -28,6 +29,7 @@ enum class Action : std::uint8_t {
   TabDevices,
   TabLogs,
   TabSettings,
+  TabGps,
   MapFilterAll,
   MapFilterWifi,
   MapFilterBle,
@@ -110,6 +112,19 @@ struct Snapshot {
   int karmaSelected{-1};
   bool karmaCollecting{false}, karmaApUp{false};
   char karmaTarget[33]{};
+
+  // GPS fix data (populated by Runtime from GnssCyd2Usb / NmeaParser)
+  bool gpsEnabled{false};          // GPS receiver enabled
+  bool gpsHasFix{false};           // GPS has a valid fix
+  double gpsLatitude{0.0};         // Decimal degrees
+  double gpsLongitude{0.0};        // Decimal degrees
+  double gpsAltitude{0.0};         // Meters above sea level
+  double gpsSpeed{0.0};            // km/h
+  double gpsCourse{0.0};           // Degrees (0-360)
+  int gpsSatellites{0};            // Number of satellites
+  double gpsHdop{0.0};             // Horizontal dilution of precision
+  int gpsFixQuality{0};            // 0=none, 1=GPS, 2=DGPS, 4=RTK fixed, 5=RTK float
+  char gpsStatusText[16]{};        // "NO FIX", "2D", "3D", "SEARCHING"
 };
 
 inline int signalLength(int rssi, int maxLength) {
@@ -172,8 +187,8 @@ struct ScreenLayout {
         footer{0, h - 42 * unit, w, 42 * unit} {}
 
   Rect tab(int index) const {
-    const int left = width * index / 5;
-    const int right = width * (index + 1) / 5;
+    const int left = width * index / 6;
+    const int right = width * (index + 1) / 6;
     return {left, footer.y, right - left, footer.h};
   }
 
