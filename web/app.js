@@ -191,14 +191,14 @@
       title: 'Map & visualization',
       summary: (v) => `${v.mapStyle} map / ${v.showSurveyRoute ? 'Survey trail' : 'Trail hidden'}`,
       fields: [
-        { id: 'mapStyle', label: 'Map style', type: 'select', default: 'Street', options: ['Street', 'Terrain', 'Satellite', 'Offline'], disabled: 'Map rendering is illustrative in this handoff; offline basemaps are not implemented.' },
+        { id: 'mapStyle', label: 'Map style', type: 'select', default: 'Offline', options: ['Offline'], help: 'Install a local raster PMTiles region to enable the basemap.' },
         { id: 'showWifiMarkers', label: 'Show Wi-Fi markers', type: 'toggle', default: true },
         { id: 'showBleMarkers', label: 'Show BLE markers', type: 'toggle', default: true },
         { id: 'showSurveyRoute', label: 'Show survey route', type: 'toggle', default: true },
-        { id: 'clusterMarkers', label: 'Cluster markers', type: 'toggle', default: true },
-        { id: 'followLocation', label: 'Follow current location', type: 'toggle', default: false, disabled: 'Requires a GNSS fix; no receiver is detected.' },
-        { id: 'markerColor', label: 'Color markers by', type: 'select', default: 'Device type', options: ['Device type', 'Signal strength', 'Security', 'Frequency'] },
-        { id: 'offlineCaching', label: 'Offline map caching', type: 'toggle', default: false, disabled: 'Offline map caching is not implemented in the current firmware.' }
+        { id: 'clusterMarkers', label: 'Cluster markers', type: 'toggle', default: false, disabled: 'Marker clustering is unavailable.' },
+        { id: 'followLocation', label: 'Follow current location', type: 'toggle', default: true, help: 'Follows a fresh browser or device position when available.' },
+        { id: 'markerColor', label: 'Color markers by', type: 'select', default: 'Device type', options: ['Device type'], disabled: 'Only device type colors are available.' },
+        { id: 'offlineCaching', label: 'Offline map caching', type: 'toggle', default: false, disabled: 'Offline regions are installed manually; see OFFLINE_MAPS.md.' }
       ]
     },
     {
@@ -1702,7 +1702,7 @@
       if (buttons[1]) buttons[1].disabled = true;
     });
     const mapCheckboxes = $$('#page-map .toggle-grid .switch-row input');
-    const ids = ['showWifiMarkers', 'showBleMarkers', 'showSurveyRoute', 'clusterMarkers', 'followLocation', 'offlineCaching'];
+    const ids = ['showWifiMarkers', 'showBleMarkers', 'showSurveyRoute', 'clusterMarkers', 'followLocation'];
     mapCheckboxes.forEach((input, index) => {
       const id = ids[index];
       if (!id) return;
@@ -1728,7 +1728,7 @@
   }
 
   function syncMapControls() {
-    const ids = ['showWifiMarkers', 'showBleMarkers', 'showSurveyRoute', 'clusterMarkers', 'followLocation', 'offlineCaching'];
+    const ids = ['showWifiMarkers', 'showBleMarkers', 'showSurveyRoute', 'clusterMarkers', 'followLocation'];
     ids.forEach((id) => {
       const input = $(`#map-${id}`);
       if (!input) return;
@@ -1749,86 +1749,22 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Logs export (illustrative DEMO data only)
+  // Local survey exports
   // ---------------------------------------------------------------------------
 
-  function demoWigleCsv() {
-    const lines = ['MAC,SSID,AuthMode,FirstSeen,Channel,RSSI,Latitude,Longitude,Altitude,Accuracy,Type'];
-    state.devices.filter((d) => d.type === 'wifi').slice(0, 25).forEach((d) => {
-      const auth = d.security === 'Open' ? '[ESS]' : (d.security === 'WPA3' ? '[WPA3-PSK-CCMP][ESS]' : '[WPA2-PSK-CCMP][ESS]');
-      lines.push([d.address, `"${d.name.replace(/"/g, '""')}"`, auth, '', d.channel, d.rssi, '', '', '', '', 'WIFI'].join(','));
-    });
-    return lines.join('\n');
-  }
-
-  function demoGeoJson() {
-    const features = state.devices.slice(0, 25).map((d) => ({
-      type: 'Feature',
-      geometry: null,
-      properties: {
-        name: d.name,
-        type: d.type,
-        address: d.address,
-        vendor: d.vendor,
-        rssi_dbm: d.rssi,
-        band: d.band,
-        channel: d.channel,
-        security: d.security || null,
-        location_status: 'no_fix'
-      }
-    }));
-    return JSON.stringify({
-      type: 'FeatureCollection',
-      note: 'Illustrative DEMO export. No GNSS fix was available, so geometries are null.',
-      features
-    }, null, 2);
-  }
-
-  function demoGpx() {
-    return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Figlicious2 DEMO export" xmlns="http://www.topografix.com/GPX/1/1">
-  <metadata><name>Figlicious2 DEMO survey</name><desc>No GNSS fix available: track points omitted. Illustrative demo data only.</desc></metadata>
-  <trk><name>figlicious2-demo</name><trkseg/></trk>
-</gpx>`;
-  }
-
-  function demoKml() {
-    const placemarks = state.devices.slice(0, 25).map((d) =>
-      `    <Placemark><name>${esc(d.name)}</name><description>${esc(`${d.type.toUpperCase()} ${d.address} · ${d.rssi} dBm · no GNSS fix`)}</description></Placemark>`).join('\n');
-    return `<?xml version="1.0" encoding="UTF-8"?>
-<kml xmlns="http://www.opengis.net/kml/2.2">
-  <Document>
-    <name>Figlicious2 DEMO survey</name>
-${placemarks}
-  </Document>
-</kml>`;
-  }
-
   function bindLogs() {
-    $$('.format-button').forEach((button) => {
-      button.addEventListener('click', () => {
-        const label = button.textContent.trim();
-        if (label.includes('WiGLE')) {
-          downloadText('figlicious2-demo-wigle.csv', demoWigleCsv(), 'text/csv;charset=utf-8');
-        } else if (label.includes('GeoJSON')) {
-          downloadText('figlicious2-demo.geojson', demoGeoJson(), 'application/geo+json;charset=utf-8');
-        } else {
-          downloadText('figlicious2-demo.gpx', demoGpx(), 'application/gpx+xml;charset=utf-8');
-          downloadText('figlicious2-demo.kml', demoKml(), 'application/vnd.google-earth.kml+xml;charset=utf-8');
-        }
-        toast(`Exported illustrative DEMO ${label} data — no live device connected.`);
-      });
-    });
-    $$('.session-list .text-button').forEach((button) => {
-      button.addEventListener('click', (event) => {
-        event.preventDefault();
-        const row = button.closest('.session-row');
-        const filename = row && row.querySelector('b') ? row.querySelector('b').textContent.trim() : 'session.csv';
-        const content = demoWigleCsv();
-        downloadText(filename.endsWith('.csv') ? filename : filename + '.csv', content, 'text/csv;charset=utf-8');
-        toast('Downloaded illustrative DEMO session — no live device connected.');
-      });
-    });
+    $$('.format-button').forEach((button) => button.addEventListener('click', () => {
+      const maps = window.FigliciousMap;
+      if (!maps) { toast('Map data is not ready.'); return; }
+      const label = button.textContent.trim();
+      if (label.includes('WiGLE')) downloadText('figlicious2-wigle.csv', maps.exportWigle(), 'text/csv;charset=utf-8');
+      else if (label.includes('GeoJSON')) downloadText('figlicious2.geojson', maps.exportGeoJson(), 'application/geo+json;charset=utf-8');
+      else downloadText('figlicious2.gpx', maps.exportGpx(), 'application/gpx+xml;charset=utf-8');
+      toast(`Exported local ${label} survey data.`);
+    }));
+    $$('.session-list .text-button').forEach((button) => button.addEventListener('click', () => {
+      window.location.href = '/api/session.csv';
+    }));
   }
 
   // ---------------------------------------------------------------------------
@@ -1874,6 +1810,7 @@ ${placemarks}
     const targetScroll = opts.focusMain === false ? 0 : (state.tabScroll[tab] || 0);
     window.requestAnimationFrame(() => {
       window.scrollTo({ top: targetScroll, behavior: 'auto' });
+      if (window.FigliciousMap) FigliciousMap.resize();
       if (opts.focusMain !== false) {
         const main = $('#main');
         if (main) main.focus({ preventScroll: true });
@@ -1981,8 +1918,8 @@ ${placemarks}
     const mapExport = $('#map-export');
     if (mapExport) {
       mapExport.addEventListener('click', () => {
-        downloadText('figlicious2-demo-map.geojson', demoGeoJson(), 'application/geo+json;charset=utf-8');
-        toast('Exported illustrative DEMO map data — no live device connected.');
+        downloadText('figlicious2-map.geojson', window.FigliciousMap ? FigliciousMap.exportGeoJson() : '{"type":"FeatureCollection","features":[]}', 'application/geo+json;charset=utf-8');
+        toast('Exported local survey map data.');
       });
     }
 
@@ -2025,10 +1962,9 @@ ${placemarks}
   }
 
   function init() {
-    state.devices = createDemoDevices();
+    state.devices = [];
     applyTheme();
     createDeviceLoadMore();
-    populateMapMarkers();
     setupMaps();
     renderSettings();
     syncMapControls();
@@ -2040,6 +1976,16 @@ ${placemarks}
     updatePending();
     updateStatusBar();
     bindGlobalEvents();
+    if (window.FigliciousLive) {
+      FigliciousLive.subscribe((snapshot) => {
+        state.live = snapshot;
+        state.devices = snapshot.devices || [];
+        updateStatusBar();
+        updateOverview(snapshot);
+        renderDevices();
+      });
+      FigliciousLive.start();
+    }
     const hashTab = (window.location.hash || '').replace(/^#/, '');
     activateTab(TABS.includes(hashTab) ? hashTab : 'overview', { updateHash: false, focusMain: false });
   }

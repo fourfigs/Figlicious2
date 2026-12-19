@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "scripts": { "build:maps": "node tools/vendor_maps.mjs" },
+  "dependencies": { "maplibre-gl": "6.22.0", "pmtiles": "3.2.0" }
+}

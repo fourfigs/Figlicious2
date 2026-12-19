@@ -725,7 +725,7 @@ void categorySummary(int category, const Snapshot& snapshot, const UiState& ui,
       std::snprintf(out, size, "%s", snapshot.darkTheme ? "Dark Fig / Dark"
                                                          : "Fig & Cream / Light");
       break;
-    case 6: std::snprintf(out, size, "Demo map / no GNSS"); break;
+    case 6: std::snprintf(out, size, "No offline map / no fix"); break;
     case 7: std::snprintf(out, size, "Unavailable / no buzzer"); break;
     case 8: std::snprintf(out, size, "Performance mode"); break;
     case 9: std::snprintf(out, size, "ESP32 CYD / Hardware profile"); break;
@@ -804,7 +804,7 @@ void fieldValue(int category, int index, const Snapshot& snapshot,
       break;
     case 6:
       switch (index) {
-        case 0: set("Demo only"); break;
+        case 0: set("No map installed"); break;
         case 1: set("On"); break;
         case 2: set("On"); break;
         case 3: set("No GNSS"); break;
@@ -1036,115 +1036,23 @@ Rect apiRevealRect(const SettingsRow& row, int u) {
 }
 
 // ---------------------------------------------------------------------------
-// Shared map illustration. This is explicitly a DEMO preview: offline map
-// tiles and GNSS route recording are not implemented by the firmware.
+// No basemap is drawn until a georeferenced SD tile renderer is available.
+// An empty state avoids presenting invented roads, routes, or observations.
 // ---------------------------------------------------------------------------
-
 void drawMapIllustration(Canvas& canvas, Rect box, const Snapshot& snapshot,
                          const UiState& ui, const Theme& theme, int zoom,
                          bool controls, const ScreenLayout& layout) {
   (void)snapshot;
+  (void)zoom;
   const int u = layout.unit;
   canvas.fill(box, theme.mapBase);
   canvas.border(box, theme.outline);
-  const int bw = box.w;
-  const int bh = box.h;
-  const int cx = bw / 2;
-  const int cy = bh / 2;
-  const int scalePct = 80 + 20 * std::max(1, std::min(3, zoom));  // 100/120/140%
-  auto xAt = [&](int pct) {
-    const int v = cx + (bw * pct / 100 - cx) * scalePct / 100;
-    return box.x + std::max(0, std::min(bw, v));
-  };
-  auto yAt = [&](int pct) {
-    const int v = cy + (bh * pct / 100 - cy) * scalePct / 100;
-    return box.y + std::max(0, std::min(bh, v));
-  };
-  auto block = [&](int xPct, int yPct, int wPct, int hPct, std::uint16_t color) {
-    const int x0 = xAt(xPct);
-    const int y0 = yAt(yPct);
-    const int x1 = xAt(xPct + wPct);
-    const int y1 = yAt(yPct + hPct);
-    if (x1 > x0 && y1 > y0) canvas.fill({x0, y0, x1 - x0, y1 - y0}, color);
-  };
-  // Street blocks/roads.
-  block(4, 6, 20, 16, theme.mapBlock);
-  block(29, 5, 19, 17, theme.mapBlock);
-  block(53, 7, 18, 15, theme.mapBlock);
-  block(76, 5, 19, 18, theme.mapBlock);
-  block(5, 28, 20, 14, theme.mapBlock);
-  block(30, 27, 19, 14, theme.mapBlock);
-  block(54, 29, 17, 12, theme.mapBlock);
-  block(76, 28, 18, 14, theme.mapBlock);
-  block(5, 48, 20, 15, theme.mapBlock);
-  block(30, 47, 19, 14, theme.mapBlock);
-  block(54, 48, 17, 14, theme.mapBlock);
-  block(76, 47, 18, 14, theme.mapBlock);
-  block(5, 69, 20, 15, theme.mapBlock);
-  block(30, 68, 19, 14, theme.mapBlock);
-  block(54, 69, 17, 14, theme.mapBlock);
-  block(76, 68, 18, 15, theme.mapBlock);
-  // Parks.
-  block(38, 31, 14, 14, theme.mapPark);
-  block(9, 69, 10, 11, theme.mapPark);
-  // Road grid.
-  const std::uint16_t roadColor = theme.mapRoad;
-  for (int pct : {22, 43, 67}) {
-    const int y = yAt(pct);
-    canvas.fill({box.x, y, bw, std::max(1, 2 * u)}, roadColor);
-    const int x = xAt(pct);
-    canvas.fill({x, box.y, std::max(1, 2 * u), bh}, roadColor);
-  }
-  // Route preview (illustrative demo path; not a recorded survey).
-  const int route[][2] = {{10, 84}, {25, 78}, {39, 70}, {51, 60},
-                          {63, 56}, {73, 42}, {86, 34}};
-  for (std::size_t i = 0; i + 1 < sizeof(route) / sizeof(route[0]); ++i) {
-    const int x0 = xAt(route[i][0]);
-    const int y0 = yAt(route[i][1]);
-    const int x1 = xAt(route[i + 1][0]);
-    const int y1 = yAt(route[i + 1][1]);
-    const int steps = std::max(2, std::max(std::abs(x1 - x0), std::abs(y1 - y0)) / 2);
-    for (int s = 0; s <= steps; ++s) {
-      const int x = x0 + (x1 - x0) * s / steps;
-      const int y = y0 + (y1 - y0) * s / steps;
-      canvas.fill({x - u, y - u, 3 * u, 3 * u}, theme.mapRoute);
-    }
-  }
-  // Marker clusters, filtered by the Map page chips. Overview passes filter 0.
-  const int wifiPts[][2] = {{20, 75}, {33, 64}, {46, 58}, {59, 49}, {72, 38}, {84, 44}};
-  const int blePts[][2] = {{27, 47}, {61, 71}, {78, 60}, {40, 40}};
-  const int openPts[][2] = {{16, 62}, {69, 25}};
-  const int marker = 2 + (zoom > 1 ? 1 : 0);
-  if (ui.mapFilter == 0 || ui.mapFilter == 1) {
-    for (const auto& p : wifiPts) {
-      canvas.fill({xAt(p[0]), yAt(p[1]), marker * 2 * u, marker * 2 * u}, theme.mapWifi);
-    }
-  }
-  if (ui.mapFilter == 0 || ui.mapFilter == 2) {
-    for (const auto& p : blePts) {
-      canvas.fill({xAt(p[0]), yAt(p[1]), marker * 2 * u, marker * 2 * u}, theme.mapBle);
-    }
-  }
-  if (ui.mapFilter == 0 || ui.mapFilter == 3) {
-    for (const auto& p : openPts) {
-      const int s = marker * 2 * u + 2 * u;
-      canvas.fill({xAt(p[0]), yAt(p[1]), s, s}, theme.mapOpen);
-      canvas.border({xAt(p[0]) - u, yAt(p[1]) - u, s + 2 * u, s + 2 * u}, theme.bg);
-    }
-  }
-  // Current fix marker is illustrative only (no GNSS); shown as demo circle.
-  const int fx = xAt(86);
-  const int fy = yAt(34);
-  canvas.fill({fx - 4 * u, fy - 4 * u, 8 * u, 8 * u}, theme.amber);
-  canvas.fill({fx - 2 * u, fy - 2 * u, 4 * u, 4 * u}, theme.bg);
-
-  // Demo badge.
-  const int badgeW = 30 * u;
-  const int badgeH = 12 * u;
-  const Rect badge{box.x + 4 * u, box.y + 4 * u, badgeW, badgeH};
-  canvas.fill(badge, theme.amber);
-  canvas.tiny(badge, "DEMO", theme.onAmber, theme.amber, u, true);
-
+  canvas.tiny({box.x + 6 * u, box.y + box.h / 2 - 14 * u,
+               box.w - 12 * u, 12 * u}, "NO OFFLINE MAP", theme.ink,
+              theme.mapBase, u, true);
+  canvas.tiny({box.x + 6 * u, box.y + box.h / 2,
+               box.w - 12 * u, 12 * u}, "No GNSS fix", theme.muted,
+              theme.mapBase, u, true);
   if (controls) {
     const Rect in = layout.mapZoomButton(ui, true);
     const Rect out = layout.mapZoomButton(ui, false);
@@ -1156,7 +1064,6 @@ void drawMapIllustration(Canvas& canvas, Rect box, const Snapshot& snapshot,
     }
   }
 }
-
 
 constexpr int kOverviewHeight = 400;
 constexpr int kMapHeight = 280;
@@ -1291,7 +1198,7 @@ void drawOverview(Canvas& canvas, const ScreenLayout& layout,
                    "Session", theme.muted, theme.card, u);
   y += chartH + gap;
 
-  // Live survey map preview (DEMO, no GNSS fix).
+  // Live survey map state (no basemap or GNSS fix).
   const int previewH = 76 * u;
   const Rect preview{area.x, y, area.w, previewH};
   panel(canvas, preview, theme, theme.card, theme.outline);
@@ -1299,7 +1206,7 @@ void drawOverview(Canvas& canvas, const ScreenLayout& layout,
               "Live survey map", theme.ink, theme.card, u);
   canvas.tinyRight({preview.x + 5 * u, preview.y + 3 * u, preview.w - 10 * u,
                     10 * u},
-                   "Demo / no GNSS", theme.muted, theme.card, u);
+                   "No map / no fix", theme.muted, theme.card, u);
   UiState previewUi = ui;
   previewUi.mapFilter = 0;
   previewUi.mapZoom = 1;
@@ -1412,7 +1319,7 @@ void drawMapPage(Canvas& canvas, const ScreenLayout& layout,
                       layout);
   int y = mapBox.y + mapBox.h + 4 * u;
 
-  // Marker legend + honest demo note.
+  // Marker legend and no-fix state.
   const int legendH = 16 * u;
   const int ly = y;
   int lx = area.x + 2 * u;
@@ -1426,7 +1333,7 @@ void drawMapPage(Canvas& canvas, const ScreenLayout& layout,
   legend("Wi-Fi", theme.mapWifi);
   legend("BLE", theme.mapBle);
   legend("Open", theme.mapOpen);
-  canvas.tinyRight({area.x, ly, area.w - 2 * u, legendH}, "DEMO / NO GNSS",
+  canvas.tinyRight({area.x, ly, area.w - 2 * u, legendH}, "NO FIX",
                    theme.amber, theme.bg, u);
   y += legendH + 4 * u;
 
@@ -1453,8 +1360,8 @@ void drawMapPage(Canvas& canvas, const ScreenLayout& layout,
   const char* lines[] = {
       "GNSS receiver   Not detected",
       "Survey route    Unavailable (no fix)",
-      "Basemap         Illustrative / DEMO",
-      "Offline cache   Not implemented"};
+      "Basemap         Not installed",
+      "OSM tiles       Unavailable"};
   for (int i = 0; i < 4; ++i) {
     canvas.tiny({details.x + 5 * u, details.y + (14 + i * 11) * u,
                  details.w - 10 * u, 10 * u},

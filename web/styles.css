@@ -2202,3 +2202,11 @@ html[data-reduced-motion="true"] *::after {
 [data-theme="dark"] .bar i.bar-amber { background: var(--accent); }
 [data-theme="dark"] .bar i.bar-olive { background: var(--leaf); }
 .map-svg-large { height: clamp(260px, 42vw, 500px); }
+
+.osm-map { width: 100%; height: 260px; background: var(--map-base); }
+.osm-map-large { height: clamp(300px, 42vw, 500px); }
+.map-selectors { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; }
+.map-selectors label { display: inline-flex; align-items: center; gap: 6px; }
+.map-selectors select { max-width: 180px; }
+.map-state { color: var(--muted); margin: 8px 0; }
+.map-preview:has(.maplibregl-map) .map-empty { display: none; }

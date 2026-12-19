@@ -43,6 +43,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB_DIR = ROOT / "web"
 LIVE_DIR = ROOT / ".live"
 SESSIONS_DIR = LIVE_DIR / "sessions"
+MAPS_DIR = ROOT / "maps"
 CSV_HEADER = [
     "timestamp",
     "ssid",
@@ -329,6 +330,7 @@ class BridgeState:
         self.session_id = datetime.now().strftime("live_%Y%m%d_%H%M%S")
         self.csv_name = f"session_{self.session_id}.csv"
         self.csv_path = SESSIONS_DIR / self.csv_name
+        self.track_path = SESSIONS_DIR / f"track_{self.session_id}.csv"
         self._csv_file = None
         self._csv_writer = None
         self.wifi: Dict[str, Any] = {
@@ -350,6 +352,7 @@ class BridgeState:
         self.network = parse_network()
         self.host = parse_host()
         self.latest_geo: Optional[Dict[str, Any]] = None
+        self._geo_received = 0.0
         self.logs: deque = deque(maxlen=500)
         self._seen_wifi: Dict[str, Dict[str, Any]] = {}
         self._last_written: Dict[str, Tuple[int, float]] = {}
@@ -546,7 +549,7 @@ class BridgeState:
             should_write = should_write or abs(rssi_value - previous[0]) >= 5 or now - previous[1] >= 60
         if not should_write:
             return
-        geo = self.latest_geo or {}
+        geo = self.latest_geo if time.monotonic() - self._geo_received <= 15 else {}
         self._csv_writer.writerow(
             [
                 now_iso(),
@@ -679,6 +682,48 @@ class BridgeState:
             items.append(data)
         return items[:30]
 
+    def survey(self, session_id: str) -> Optional[Dict[str, Any]]:
+        """Read one locally recorded survey without inferring missing fixes."""
+        if not re.fullmatch(r"live_[0-9]{8}_[0-9]{6}", session_id):
+            return None
+        csv_path = SESSIONS_DIR / f"session_{session_id}.csv"
+        track_path = SESSIONS_DIR / f"track_{session_id}.csv"
+        if not csv_path.is_file():
+            return None
+        if session_id == self.session_id:
+            with self._lock:
+                if self._csv_file:
+                    self._csv_file.flush()
+
+        def coordinate(row: Dict[str, str]) -> Optional[List[float]]:
+            try:
+                lat = float(row["latitude"])
+                lon = float(row["longitude"])
+            except (KeyError, ValueError, TypeError):
+                return None
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                return None
+            return [lon, lat]
+
+        observations = []
+        with csv_path.open(newline="", encoding="utf-8") as stream:
+            for row in csv.DictReader(stream):
+                observations.append({
+                    "timestamp": row.get("timestamp"), "type": "wifi",
+                    "name": row.get("ssid"), "address": row.get("bssid"),
+                    "rssi": row.get("rssi"), "channel": row.get("channel"),
+                    "security": row.get("security"), "coordinates": coordinate(row),
+                })
+        track = []
+        if track_path.is_file():
+            with track_path.open(newline="", encoding="utf-8") as stream:
+                for row in csv.DictReader(stream):
+                    point = coordinate(row)
+                    if point is not None:
+                        track.append({"timestamp": row.get("timestamp"),
+                                      "coordinates": point})
+        return {"id": session_id, "track": track, "observations": observations}
+
     # -- geolocation ------------------------------------------------------
 
     def set_location(self, payload: Dict[str, Any]) -> None:
@@ -695,6 +740,7 @@ class BridgeState:
         except (TypeError, ValueError):
             accuracy_value = None
         with self._lock:
+            self._geo_received = time.monotonic()
             self.latest_geo = {
                 "lat": lat,
                 "lon": lon,
@@ -704,6 +750,14 @@ class BridgeState:
                 "speed": payload.get("speed"),
                 "timestamp": payload.get("timestamp") or now_iso(),
             }
+            # A location is recorded once, at reception. Never backfill a later
+            # fix onto observations collected while the receiver had no fix.
+            with self.track_path.open("a", newline="", encoding="utf-8") as stream:
+                writer = csv.writer(stream)
+                if stream.tell() == 0:
+                    writer.writerow(["timestamp", "latitude", "longitude", "accuracy_m"])
+                writer.writerow([self.latest_geo["timestamp"], lat, lon,
+                                 accuracy_value if accuracy_value is not None else ""])
 
     # -- snapshot ----------------------------------------------------------
 
@@ -792,6 +846,55 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if path == "/api/sessions":
             self._json({"sessions": bridge.sessions()})
+            return
+        if path.startswith("/api/surveys/"):
+            survey_id = path.removeprefix("/api/surveys/")
+            survey = bridge.survey(survey_id)
+            if survey is None:
+                self.send_error(404, "Survey not found")
+            else:
+                self._json(survey)
+            return
+        if path == "/api/maps":
+            names = sorted(p.name for p in MAPS_DIR.glob("*.pmtiles") if p.is_file())
+            self._json({"regions": names})
+            return
+        if path.startswith("/maps/"):
+            name = path.removeprefix("/maps/")
+            if not re.fullmatch(r"[A-Za-z0-9_-]+\.pmtiles", name):
+                self.send_error(400, "Invalid map name")
+                return
+            archive = MAPS_DIR / name
+            if not archive.is_file():
+                self.send_error(404, "Map not installed")
+                return
+            size = archive.stat().st_size
+            requested = self.headers.get("Range", "")
+            if not re.fullmatch(r"bytes=\d+-\d*", requested):
+                self.send_error(416, "Byte range required")
+                return
+            first, last = requested[6:].split("-", 1)
+            start = int(first)
+            end = min(size - 1, int(last) if last else size - 1)
+            if start >= size or end < start:
+                self.send_error(416, "Invalid byte range")
+                return
+            self.send_response(206)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            self.send_header("Content-Length", str(end - start + 1))
+            self.send_header("Cache-Control", "private, max-age=3600")
+            self.end_headers()
+            with archive.open("rb") as stream:
+                stream.seek(start)
+                remaining = end - start + 1
+                while remaining:
+                    chunk = stream.read(min(65536, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
             return
         if path == "/api/session.csv":
             self._file(bridge.csv_path, bridge.csv_name)

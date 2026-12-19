@@ -86,15 +86,12 @@
           <article class="card map-card">
             <div class="card-head"><h2>Live survey map</h2></div>
             <div class="map-preview">
-              <svg class="map-svg live-map" viewBox="0 0 600 260" role="img" aria-label="Live survey map. Positions appear when the bridge and location are available.">
-                <rect class="map-base" width="600" height="260"/>
-                <g class="map-live-layer"></g>
-              </svg>
+              <div id="overview-map" class="osm-map" role="img" aria-label="Offline OpenStreetMap survey map"></div>
               <div class="map-empty" data-map-empty>
-                <b>Waiting for live telemetry</b>
-                <span>Start <code>tools/live_server.py</code> and allow location.</span>
+                <b>Offline map unavailable</b>
+                <span>Install a local map region; see OFFLINE_MAPS.md.</span>
               </div>
-              <div class="map-controls" aria-hidden="true"><button type="button" tabindex="-1">+</button><button type="button" tabindex="-1">−</button></div>
+
             </div>
           </article>
 
@@ -139,18 +136,22 @@
           <button class="chip" data-map-filter="ble">BLE</button>
           <button class="chip" data-map-filter="open">Open networks</button>
         </div>
+        <div class="map-selectors">
+          <label>Offline region <select id="map-region"><option value="">No region</option></select></label>
+          <label>Survey <select id="map-survey"><option value="">Live survey</option></select></label>
+          <button class="button ghost" id="map-play" type="button">Play history</button>
+          <input id="map-playback" type="range" min="0" max="0" value="0" aria-label="Historical playback position">
+        </div>
+        <p id="map-state" class="map-state" role="status">Checking local maps…</p>
         <article class="card map-card map-card-large">
           <div class="map-preview">
-            <svg class="map-svg map-svg-large live-map" viewBox="0 0 600 360" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Live survey route. Positions appear when the bridge and location are available.">
-              <rect class="map-base" width="600" height="360"/>
-              <g class="map-live-layer"></g>
-            </svg>
+            <div id="survey-map" class="osm-map osm-map-large" role="img" aria-label="Offline OpenStreetMap survey map"></div>
             <div class="map-empty" data-map-empty>
-              <b>Waiting for live position</b>
-              <span>Allow location to draw the live survey track and geotagged observations.</span>
+              <b>Offline map unavailable</b>
+              <span>Install a local map region to view survey positions.</span>
               <button class="button primary" type="button" data-enable-location>Enable live location</button>
             </div>
-            <div class="map-controls" aria-hidden="true"><button type="button" tabindex="-1">+</button><button type="button" tabindex="-1">−</button></div>
+
           </div>
         </article>
         <div class="map-legend-bar">
@@ -173,8 +174,8 @@
             <label class="switch-row"><span>Show BLE markers</span><input type="checkbox" checked><i></i></label>
             <label class="switch-row"><span>Show survey route</span><input type="checkbox" checked><i></i></label>
             <label class="switch-row"><span>Cluster markers</span><input type="checkbox" checked><i></i></label>
-            <label class="switch-row"><span>Follow current location</span><input type="checkbox"><i></i></label>
-            <label class="switch-row"><span>Offline map caching</span><input type="checkbox"><i></i></label>
+            <label class="switch-row"><span>Follow current location</span><input id="map-follow" type="checkbox" checked><i></i></label>
+
           </div>
         </article>
       </section>
@@ -282,7 +283,11 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   <noscript><p class="noscript">Figlicious2 needs JavaScript for the interactive settings and live device list.</p></noscript>
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <script src="vendor/maplibre-gl.js"></script>
+  <script src="vendor/pmtiles.js"></script>
   <script src="live.js"></script>
   <script src="app.js"></script>
+  <script src="map.js"></script>
 </body>
 </html>

@@ -245,7 +245,7 @@
         device.history.push(network.rssi);
         if (device.history.length > MAX_HISTORY) device.history.shift();
       }
-      if (geo) {
+      if (geo && now - geo.updatedAt <= GEO_STALE_MS) {
         device.lat = geo.lat;
         device.lon = geo.lon;
         device.accuracy = geo.accuracy;
@@ -292,12 +292,8 @@
         device.history.push(device.rssi);
         if (device.history.length > MAX_HISTORY) device.history.shift();
       }
-      if (geo) {
-        device.lat = geo.lat;
-        device.lon = geo.lon;
-        device.accuracy = geo.accuracy;
-        device.geoAt = geo.timestamp;
-      }
+      // Host-known Bluetooth entries are not live advertisements. Their
+      // position must not be inferred from the browser's current fix.
     });
   }
 
