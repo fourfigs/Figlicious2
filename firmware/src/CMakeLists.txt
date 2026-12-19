@@ -3,6 +3,7 @@ idf_component_register(
     "main.cpp"
     "diagnostics.cpp"
     "../good_karma.cpp"
+    "../resource_gather.cpp"
     "app/radios.cpp"
     "bsp/backlight.cpp"
     "bsp/display.cpp"
