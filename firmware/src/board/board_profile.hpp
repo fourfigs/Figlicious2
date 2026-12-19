@@ -23,7 +23,7 @@
 namespace figlicious::board {
 
 #ifndef FIGLICIOUS_CYD_INVERT_COLORS
-#define FIGLICIOUS_CYD_INVERT_COLORS 1
+#define FIGLICIOUS_CYD_INVERT_COLORS 0
 #endif
 
 inline constexpr int kNoPin = -1;
