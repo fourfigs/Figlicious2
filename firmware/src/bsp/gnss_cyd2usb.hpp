@@ -34,7 +34,7 @@ public:
     Fix3D,
   };
 
-  explicit GnssCyd2Usb(Config cfg = {});
+  explicit GnssCyd2Usb(Config cfg);
   ~GnssCyd2Usb();
 
   // Acquire GPIO1 from console, start UART0 RX-only

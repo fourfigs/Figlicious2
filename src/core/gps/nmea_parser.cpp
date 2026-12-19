@@ -1,5 +1,5 @@
 // NMEA 0183 parser implementation
-#include "src/core/gps/nmea_parser.hpp"
+#include "nmea_parser.hpp"
 
 #include <algorithm>
 #include <cctype>

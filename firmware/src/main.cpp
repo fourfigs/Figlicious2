@@ -492,7 +492,7 @@ class Runtime final {
     const auto& stats = gnss.stats();
 
     // Always feed character count for statistics
-    wardriver_.gps().onGpsChars(stats.sentencesTotal);
+    wardriver_.onGpsChars(stats.sentencesTotal);
 
     if (gnss.state() == bsp::GnssCyd2Usb::State::Fix2D || gnss.state() == bsp::GnssCyd2Usb::State::Fix3D) {
       core::GpsFix gpsFix;
@@ -507,13 +507,13 @@ class Runtime final {
       gpsFix.quality.hdop = static_cast<float>(fix.hdop);
       gpsFix.quality.valid = fix.valid;
       gpsFix.utc = fix.utc;
-      wardriver_.gps().onFix(gpsFix);
+      wardriver_.onGpsFix(gpsFix);
     } else if (gnss.state() == bsp::GnssCyd2Usb::State::ReceivingNoFix) {
-      wardriver_.gps().onGpsNoFix(
+      wardriver_.onGpsNoFix(
         core::GpsNoFixEvent{core::GpsNoFixReason::WaitingForSatellites, 
                             clock_.nowUtc(), "no valid fix"});
     } else if (gnss.state() == bsp::GnssCyd2Usb::State::NoReceiver) {
-      wardriver_.gps().onGpsNoFix(
+      wardriver_.onGpsNoFix(
         core::GpsNoFixEvent{core::GpsNoFixReason::NoReceiver, 
                             clock_.nowUtc(), "no NMEA data"});
     }
@@ -713,10 +713,10 @@ extern "C" void app_main(void) {
     vTaskDelay(pdMS_TO_TICKS(1000));
 
   // Initialize GNSS if board supports it
-  bsp::GnssCyd2Usb* gnss = nullptr;
 #if defined(FIGLICIOUS_GNSS_ENABLED) && FIGLICIOUS_GNSS_ENABLED == 1
+  bsp::GnssCyd2Usb* gnss = nullptr;
   if (board.gnssRxGpio >= 0 && board.gnssUsesConsoleUart) {
-    gnss = new bsp::GnssCyd2Usb();
+    gnss = new bsp::GnssCyd2Usb(bsp::GnssCyd2Usb::Config{});
     if (gnss->begin() != ESP_OK) {
       ESP_LOGW("FIG2", "GNSS initialization failed");
       delete gnss;
