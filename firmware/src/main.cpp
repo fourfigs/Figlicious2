@@ -1026,7 +1026,7 @@ extern "C" void app_main(void) {
       continue;
 #endif
     }
-    if (lastDraw == 0 || now - lastDraw >= pdMS_TO_TICKS(1000) ||
+    if (lastDraw == 0 || now - lastDraw >= pdMS_TO_TICKS(10000) ||
         now < fullUntil) {
       const auto nextView = runtime.snapshot();
       ui::clampScroll(layout, uiState, nextView);
