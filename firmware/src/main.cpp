@@ -5,7 +5,7 @@
 #include <cstring>
 #include <ctime>
 
-#include "app/good_karma.hpp"
+#include "good_karma.h"
 #include "app/radios.hpp"
 #include "app/ble_fields.hpp"
 #include "board/board_profile.hpp"
@@ -100,7 +100,6 @@ class Runtime final {
                 message(alert.detail.empty() ? alert.subject.c_str() : alert.detail.c_str());
               }),
               wifiRadio_(queue_), bleRadio_(queue_),
-              karma_(wifiRadio_),
               wifi_(&wifiRadio_, nullptr, &log_, &alerts_, &clock_),
               ble_(&bleRadio_, nullptr, nullptr, &log_, &alerts_, &clock_),
               wardriver_(clock_, &log_, &alerts_),
@@ -271,31 +270,6 @@ class Runtime final {
           item.open = false;
         }
       }
-      const auto karmaStatus = karma_.engine().status();
-      if (karmaOffset_ >= karmaStatus.ssidCount)
-        karmaOffset_ = karmaStatus.ssidCount == 0
-                           ? 0
-                           : (karmaStatus.ssidCount - 1) / 2 * 2;
-      view_.karmaCount = static_cast<unsigned>(karmaStatus.ssidCount);
-      view_.karmaProbes = karmaStatus.probes;
-      view_.karmaClients = static_cast<unsigned>(karmaStatus.clients);
-      view_.karmaOffset = static_cast<unsigned>(karmaOffset_);
-      view_.karmaSelected = karmaStatus.selected;
-      view_.karmaCollecting = karma_.collecting();
-      view_.karmaApUp = karma_.attacking();
-      std::snprintf(view_.karmaTarget, sizeof(view_.karmaTarget), "%.32s",
-                    karmaStatus.selectedSsid.c_str());
-      const auto& karmaEntries = karma_.engine().entries();
-      for (std::size_t i = 0; i < 2; ++i) {
-        auto& item = view_.karmaItems[i];
-        item = {};
-        const std::size_t index = karmaOffset_ + i;
-        if (index >= karmaStatus.ssidCount) continue;
-        const auto& entry = karmaEntries[index];
-        std::snprintf(item.ssid, sizeof(item.ssid), "%.32s", entry.ssid.c_str());
-        item.probes = entry.probes;
-        item.selected = static_cast<int>(index) == karmaStatus.selected;
-      }
       xSemaphoreGive(mutex_);
     }
   }
@@ -365,76 +339,18 @@ class Runtime final {
       return;
     }
     if (cmd == Command::KarmaEnter) {
-      if (wifi_.status().mode == core::WifiMode::Scanner) {
-        const auto stop = wifi_.stopScanner();
-        if (!stop.isOk()) { message(stop.error.detail.c_str()); return; }
-      }
-      if (!wifi_.status().started) {
-        const auto start = wifi_.start({});
-        if (!start.isOk()) { message(start.error.detail.c_str()); return; }
-      }
-      const auto started = karma_.start();
-      if (started.isOk()) {
-        lastKarmaProbeLog_ = 0;
-        ESP_LOGI("FIG2", "Good Karma: collection started");
-        message("Listening for probe requests");
-      } else {
-        ESP_LOGW("FIG2", "Good Karma: start failed: %s",
-                 started.error.detail.c_str());
-        message(started.error.detail.c_str());
-      }
       return;
     }
     if (cmd == Command::KarmaLeave) {
-      const auto stopped = karma_.stop();
-      karmaOffset_ = 0;
-      ESP_LOGI("FIG2", "Good Karma: stopped");
-      if (!stopped.isOk()) message(stopped.error.detail.c_str());
-      if (!snapshot().wifiEnabled) {
-        if (wifi_.status().started) wifi_.stop();
-      } else if (wifi_.status().started &&
-                 wifi_.status().mode == core::WifiMode::Idle) {
-        const auto scanner = wifi_.startScanner(wifiRequest());
-        if (!scanner.isOk()) message(scanner.error.detail.c_str());
-      }
       return;
     }
     if (cmd == Command::KarmaPrevious || cmd == Command::KarmaNext) {
-      const std::size_t count = karma_.engine().ssidCount();
-      if (cmd == Command::KarmaPrevious) {
-        if (karmaOffset_ >= 2) karmaOffset_ -= 2;
-      } else if (karmaOffset_ + 2 < count) {
-        karmaOffset_ += 2;
-      }
       return;
     }
     if (cmd == Command::KarmaFirst || cmd == Command::KarmaSecond) {
-      const std::size_t index =
-          karmaOffset_ + (cmd == Command::KarmaSecond ? 1 : 0);
-      const auto selected = karma_.select(index);
-      if (!selected.isOk()) message("No probed SSID selected");
-      else {
-        const auto* entry = karma_.engine().selectedEntry();
-        ESP_LOGI("FIG2", "Good Karma: selected %s",
-                 entry ? entry->ssid.c_str() : "?");
-      }
       return;
     }
     if (cmd == Command::KarmaAttack) {
-      const auto status = karma_.toggleAttack();
-      if (!status.isOk()) {
-        ESP_LOGW("FIG2", "Good Karma: attack toggle failed: %s",
-                 status.error.detail.c_str());
-        message(status.error.detail.c_str());
-      } else if (karma_.attacking()) {
-        const auto* entry = karma_.engine().selectedEntry();
-        ESP_LOGI("FIG2", "Good Karma: rogue AP up on %.32s",
-                 entry ? entry->ssid.c_str() : "?");
-        message("Rogue AP active");
-      } else {
-        ESP_LOGI("FIG2", "Good Karma: rogue AP stopped, collecting again");
-        message("Listening for probe requests");
-      }
       return;
     }
     if (cmd == Command::Active) {
@@ -493,24 +409,6 @@ class Runtime final {
       probe.rssiDbm = event.rssi;
       probe.at = clock_.nowUtc();
       wifi_.onProbe(probe);
-      const bool collecting = karma_.collecting() && !karma_.attacking();
-      karma_.observeProbe(probe);
-      if (collecting) {
-        const std::uint32_t nowMs =
-            static_cast<std::uint32_t>(esp_timer_get_time() / 1000);
-        if (lastKarmaProbeLog_ == 0 ||
-            nowMs - lastKarmaProbeLog_ >= 2000) {
-          lastKarmaProbeLog_ = nowMs;
-          const auto karma = karma_.engine().status();
-          ESP_LOGI("FIG2",
-                   "Good Karma: %lu probes, %u ssids, %u clients, "
-                   "last '%.32s' ch%u %ddBm",
-                   static_cast<unsigned long>(karma.probes),
-                   static_cast<unsigned>(karma.ssidCount),
-                   static_cast<unsigned>(karma.clients), probe.ssid.c_str(),
-                   static_cast<unsigned>(probe.channel), probe.rssiDbm);
-        }
-      }
       return;
     }
     if (event.kind == RadioEvent::Kind::WifiAp) {
@@ -623,7 +521,6 @@ class Runtime final {
       for (int n = 0; n < FIGLICIOUS_EVENT_QUEUE_CAPACITY &&
                       xQueueReceive(queue_, &event, 0) == pdTRUE; ++n)
         process(event);
-      karma_.tick(static_cast<std::uint32_t>(esp_timer_get_time() / 1000));
       update();
       vTaskDelay(pdMS_TO_TICKS(100));
     }
@@ -635,14 +532,12 @@ class Runtime final {
   bool activeScan_{false};
   std::size_t deviceOffset_{0};
   std::uint8_t deviceFilter_{0};
-  std::size_t karmaOffset_{0};
-  std::uint32_t lastKarmaProbeLog_{0};
+  int screenW_{320};
+  int screenH_{240};
   unsigned historyWifi_[12]{};
   unsigned historyBle_[12]{};
   std::uint8_t historyCount_{0};
   std::uint32_t lastHistoryMs_{0};
-  int screenW_{320};
-  int screenH_{240};
   std::vector<core::MacAddress> hiddenWifi_{};
   core::MacAddress lastWifiAddress_{};
   View view_{};
@@ -651,7 +546,6 @@ class Runtime final {
   core::CallbackAlertSink alerts_;
   WifiRadio wifiRadio_;
   BleRadio bleRadio_;
-  GoodKarmaService karma_;
   core::WifiSubsystem wifi_;
   core::BleSubsystem ble_;
   core::WardriverEngine wardriver_;
@@ -844,7 +738,8 @@ extern "C" void app_main(void) {
         lastY = y;
       }
     } else {
-      if (wasPressed && pressActive && !dragging) {
+      if (wasPressed && pressActive && !dragging &&
+          uiState.page != ui::Page::GoodKarma) {
         const ui::Action action =
             ui::actionAt(layout, uiState, displayedView, pressX, pressY);
         bool acted = true;
@@ -1004,15 +899,21 @@ extern "C" void app_main(void) {
     if (uiState.page != pageBeforeInput) {
       if (pageBeforeInput == ui::Page::GoodKarma &&
           uiState.page != ui::Page::GoodKarma) {
-        runtime.send(app::Command::KarmaLeave);
+        GoodKarma::cleanup();
       } else if (uiState.page == ui::Page::GoodKarma &&
                  pageBeforeInput != ui::Page::GoodKarma) {
-        runtime.send(app::Command::KarmaEnter);
+        GoodKarma::setup();
       }
       ui::clampScroll(layout, uiState, displayedView);
     }
     wasPressed = sample.pressed;
     const TickType_t now = xTaskGetTickCount();
+    if (uiState.page == ui::Page::GoodKarma) {
+      GoodKarma::loop();
+      lastDraw = now;
+      vTaskDelay(pdMS_TO_TICKS(50));
+      continue;
+    }
     if (lastDraw == 0 || now - lastDraw >= pdMS_TO_TICKS(1000) ||
         now < fullUntil) {
       const auto nextView = runtime.snapshot();

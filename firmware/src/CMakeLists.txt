@@ -2,7 +2,6 @@ idf_component_register(
   SRCS
     "main.cpp"
     "diagnostics.cpp"
-    "app/good_karma.cpp"
     "app/radios.cpp"
     "bsp/backlight.cpp"
     "bsp/display.cpp"
@@ -12,7 +11,7 @@ idf_component_register(
     "bsp/touch.cpp"
     "ui/app_screen.cpp"
     "ui/smoke_screen.cpp"
-  INCLUDE_DIRS "." "../../src"
+  INCLUDE_DIRS "." "../../src" ".."
   REQUIRES
     driver
     bt
