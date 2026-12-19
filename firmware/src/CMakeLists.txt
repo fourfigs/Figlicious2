@@ -2,6 +2,7 @@ idf_component_register(
   SRCS
     "main.cpp"
     "diagnostics.cpp"
+    "../good_karma.cpp"
     "app/radios.cpp"
     "bsp/backlight.cpp"
     "bsp/display.cpp"
