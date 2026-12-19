@@ -7,6 +7,7 @@
 
 #include "good_karma.h"
 #include "collections_eap.h"
+#include "wifi_fixeruppers.h"
 #include "app/radios.hpp"
 #include "app/ble_fields.hpp"
 #include "board/board_profile.hpp"

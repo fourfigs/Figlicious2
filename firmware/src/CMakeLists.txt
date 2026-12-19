@@ -4,6 +4,7 @@ idf_component_register(
     "diagnostics.cpp"
     "../good_karma.cpp"
     "../collections_eap.cpp"
+    "../wifi_fixeruppers.cpp"
     "app/radios.cpp"
     "bsp/backlight.cpp"
     "bsp/display.cpp"

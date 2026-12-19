@@ -9,7 +9,7 @@
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 #include "good_karma.h"
-#include "wifi_attacks.h"
+#include "wifi_fixeruppers.h"
 #include "touch_buttons.h"
 #include "shared.h"
 #include "utils.h"

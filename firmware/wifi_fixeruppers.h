@@ -1,9 +1,9 @@
-#ifndef WIFI_ATTACKS_H
-#define WIFI_ATTACKS_H
+#ifndef WIFI_FIXERUPPERS_H
+#define WIFI_FIXERUPPERS_H
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-// Figlicious2 WiFi Attack Modules
-// COMPLETE FIGLICIOUS WIFI ATTACK SUITE - Adapted for CYD Touch Interface
+// Figlicious2 WiFi Fixer Upper Modules
+// COMPLETE FIGLICIOUS WIFI FIXER UPPER SUITE - Adapted for CYD Touch Interface
 // Created: 2026-02-06
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 //
@@ -471,12 +471,12 @@ void cleanup();
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 // Initialize WiFi in promiscuous mode
-void wifiPromiscuousInit();
+void wifiFixerupperInit();
 
 // Initialize WiFi in AP mode (for beacon spam)
-void wifiAPInit();
+void wifiFixerupperAPInit();
 
 // Cleanup WiFi and release resources
-void wifiCleanup();
+void wifiFixerupperCleanup();
 
-#endif // WIFI_ATTACKS_H
+#endif // WIFI_FIXERUPPERS_H
