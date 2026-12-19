@@ -670,6 +670,49 @@ bool calibrate(bsp::Display& display, bsp::Touch& touch) {
 }  // namespace
 }  // namespace figlicious::app
 
+// Returns true if the snapshot changed in a way that requires a screen redraw.
+// uptimeSeconds is intentionally ignored: it changes every second but does not
+// affect the visual layout. Comparing against the last drawn view prevents the
+// screen from being rewritten on every periodic refresh when live scan data
+// (BLE/WiFi counts, RSSI, device list) has not actually changed.
+inline bool snapshotChanged(const figlicious::ui::Snapshot& a,
+                            const figlicious::ui::Snapshot& b) {
+  if (a.wifiEnabled != b.wifiEnabled || a.bleEnabled != b.bleEnabled ||
+      a.wifiUp != b.wifiUp || a.bleUp != b.bleUp || a.sdUp != b.sdUp ||
+      a.activeScan != b.activeScan || a.darkTheme != b.darkTheme ||
+      a.wifi != b.wifi || a.ble != b.ble || a.rid != b.rid ||
+      a.drops != b.drops || a.heap != b.heap || a.stack != b.stack ||
+      a.hasWifiSignal != b.hasWifiSignal || a.hasBleSignal != b.hasBleSignal ||
+      a.wifiRssi != b.wifiRssi || a.bleRssi != b.bleRssi ||
+      std::strcmp(a.latestWifi, b.latestWifi) != 0 ||
+      std::strcmp(a.latestBle, b.latestBle) != 0 ||
+      std::strcmp(a.message, b.message) != 0 ||
+      a.deviceOffset != b.deviceOffset || a.deviceRecords != b.deviceRecords ||
+      a.wifiRecords != b.wifiRecords || a.bleRecords != b.bleRecords ||
+      a.wifiOpenRecords != b.wifiOpenRecords || a.deviceFilter != b.deviceFilter ||
+      a.historyCount != b.historyCount ||
+      std::memcmp(a.historyWifi, b.historyWifi, sizeof(a.historyWifi)) != 0 ||
+      std::memcmp(a.historyBle, b.historyBle, sizeof(a.historyBle)) != 0 ||
+      a.karmaCount != b.karmaCount || a.karmaProbes != b.karmaProbes ||
+      a.karmaClients != b.karmaClients || a.karmaOffset != b.karmaOffset ||
+      a.karmaSelected != b.karmaSelected || a.karmaCollecting != b.karmaCollecting ||
+      a.karmaApUp != b.karmaApUp ||
+      std::strcmp(a.karmaTarget, b.karmaTarget) != 0) {
+    return true;
+  }
+  for (int i = 0; i < figlicious::ui::kMaxDeviceRows; ++i) {
+    if (std::memcmp(&a.deviceItems[i], &b.deviceItems[i],
+                    sizeof(a.deviceItems[i])) != 0)
+      return true;
+  }
+  for (int i = 0; i < 2; ++i) {
+    if (std::memcmp(&a.karmaItems[i], &b.karmaItems[i],
+                    sizeof(a.karmaItems[i])) != 0)
+      return true;
+  }
+  return false;
+}
+
 extern "C" void app_main(void) {
   using namespace figlicious;
   const auto& board = board::activeBoard();
@@ -1026,9 +1069,17 @@ extern "C" void app_main(void) {
       continue;
 #endif
     }
-    if (lastDraw == 0 || now - lastDraw >= pdMS_TO_TICKS(10000) ||
-        now < fullUntil) {
-      const auto nextView = runtime.snapshot();
+    const auto nextView = runtime.snapshot();
+    bool shouldDraw = false;
+    if (lastDraw == 0 || now < fullUntil) {
+      // First draw or post-action burst: always redraw
+      shouldDraw = true;
+    } else if (now - lastDraw >= pdMS_TO_TICKS(10000)) {
+      // Periodic refresh: only redraw if live data actually changed
+      shouldDraw = snapshotChanged(displayedView, nextView);
+    }
+
+    if (shouldDraw) {
       ui::clampScroll(layout, uiState, nextView);
       const bool full =
           needsFullDraw || uiState.page != drawnPage || now < fullUntil;
