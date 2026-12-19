@@ -534,7 +534,8 @@ void drawFooter(Canvas& canvas, const ScreenLayout& layout, Page page,
     case Page::Devices: active = 2; break;
     case Page::Logs: active = 3; break;
     case Page::Settings:
-    case Page::GoodKarma: active = 4; break;
+    case Page::GoodKarma:
+    case Page::CollectionsEap: active = 4; break;
   }
   constexpr const char* labels[] = {"Overview", "Map", "Devices", "Logs", "Settings"};
   for (int i = 0; i < 5; ++i) {
@@ -639,7 +640,7 @@ constexpr const char* kCat11Fields[] = {
     "View diagnostic logs", "Restart device", "Factory reset"};
 constexpr const char* kCat12Fields[] = {
     "Firmware", "Hardware", "Project repository", "Credits & licenses",
-    "Good Karma"};
+    "Good Karma", "Collections EAP"};
 
 struct CategoryDef {
   const char* const* fields;
@@ -684,6 +685,7 @@ Action fieldAction(int category, int index) {
     if (index == 7) return Action::RestartPrompt;
   } else if (category == 12) {
     if (index == 4) return Action::GoodKarma;
+    if (index == 5) return Action::CollectionsEap;
   }
   return Action::None;
 }
@@ -2035,6 +2037,7 @@ int drawAppScreen(bsp::Display& display, const Snapshot& snapshot,
       drawSettingsPage(canvas, layout, snapshot, ui, theme);
       break;
     case Page::GoodKarma: drawGoodKarmaPage(canvas, layout, snapshot, theme); break;
+    case Page::CollectionsEap: break;
   }
   return canvas.error();
 }
@@ -2167,6 +2170,8 @@ Action actionAt(const ScreenLayout& layout, const UiState& ui,
       }
       break;
     }
+    case Page::CollectionsEap:
+      break;
   }
   return Action::None;
 }
@@ -2243,6 +2248,7 @@ int maxScroll(const ScreenLayout& layout, const UiState& ui,
       break;
     case Page::Devices:
     case Page::GoodKarma:
+    case Page::CollectionsEap:
       return 0;
   }
   return std::max(0, contentHeight - viewportHeight);

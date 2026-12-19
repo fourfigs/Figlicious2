@@ -17,7 +17,8 @@ enum class Page : std::uint8_t {
   Devices,
   Logs,
   Settings,
-  GoodKarma
+  GoodKarma,
+  CollectionsEap
 };
 
 enum class Action : std::uint8_t {
@@ -46,6 +47,7 @@ enum class Action : std::uint8_t {
   KarmaAttack,
   KarmaFirst,
   KarmaSecond,
+  CollectionsEap,
   SettingsCategory,
   SettingsApiToggle,
   SettingsApiReveal,
