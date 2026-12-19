@@ -4,15 +4,14 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <utility>
 
-#include "good_karma.h"
-#include "collections_eap.h"
-#include "wifi_fixeruppers.h"
 #include "app/radios.hpp"
 #include "app/ble_fields.hpp"
 #include "board/board_profile.hpp"
 #include "bsp/backlight.hpp"
 #include "bsp/display.hpp"
+#include "bsp/gnss_cyd2usb.hpp"
 #include "bsp/sd_card.hpp"
 #include "bsp/touch.hpp"
 #include "ui/app_screen.hpp"
@@ -486,6 +485,40 @@ class Runtime final {
     const bool closeOk = std::fclose(file) == 0;
     message(writeOk && closeOk ? "CSV saved to SD" : "CSV write failed");
   }
+
+  // Process GNSS data from the polling task
+  void processGnss(const bsp::GnssCyd2Usb& gnss) {
+    const auto& fix = gnss.lastFix();
+    const auto& stats = gnss.stats();
+
+    // Always feed character count for statistics
+    wardriver_.gps().onGpsChars(stats.sentencesTotal);
+
+    if (gnss.state() == bsp::GnssCyd2Usb::State::Fix2D || gnss.state() == bsp::GnssCyd2Usb::State::Fix3D) {
+      core::GpsFix gpsFix;
+      gpsFix.latitude = fix.latitude;
+      gpsFix.longitude = fix.longitude;
+      gpsFix.altitudeMeters = fix.altitudeMeters;
+      gpsFix.accuracyMeters = fix.hdop * 5.0; // heuristic
+      gpsFix.type = (fix.fixQuality >= 4) ? core::GpsFixType::ThreeD 
+                : (fix.fixQuality > 0) ? core::GpsFixType::TwoD 
+                : core::GpsFixType::None;
+      gpsFix.quality.satellites = fix.satellites;
+      gpsFix.quality.hdop = static_cast<float>(fix.hdop);
+      gpsFix.quality.valid = fix.valid;
+      gpsFix.utc = fix.utc;
+      wardriver_.gps().onFix(gpsFix);
+    } else if (gnss.state() == bsp::GnssCyd2Usb::State::ReceivingNoFix) {
+      wardriver_.gps().onGpsNoFix(
+        core::GpsNoFixEvent{core::GpsNoFixReason::WaitingForSatellites, 
+                            clock_.nowUtc(), "no valid fix"});
+    } else if (gnss.state() == bsp::GnssCyd2Usb::State::NoReceiver) {
+      wardriver_.gps().onGpsNoFix(
+        core::GpsNoFixEvent{core::GpsNoFixReason::NoReceiver, 
+                            clock_.nowUtc(), "no NMEA data"});
+    }
+  }
+
   void run() {
     core::WardriverSessionConfig session;
     session.sessionId = "boot-session";
@@ -678,6 +711,20 @@ extern "C" void app_main(void) {
     ESP_LOGE("FIG2", "splash draw failed: %s", esp_err_to_name(splashError));
   else
     vTaskDelay(pdMS_TO_TICKS(1000));
+
+  // Initialize GNSS if board supports it
+  bsp::GnssCyd2Usb* gnss = nullptr;
+#if defined(FIGLICIOUS_GNSS_ENABLED) && FIGLICIOUS_GNSS_ENABLED == 1
+  if (board.gnssRxGpio >= 0 && board.gnssUsesConsoleUart) {
+    gnss = new bsp::GnssCyd2Usb();
+    if (gnss->begin() != ESP_OK) {
+      ESP_LOGW("FIG2", "GNSS initialization failed");
+      delete gnss;
+      gnss = nullptr;
+    }
+  }
+#endif
+
   bsp::Touch touch;
   const bool touchReady = touch.init(board.touch) == ESP_OK;
   if (touchReady && !app::loadCalibration(touch, display.rotation())) {
@@ -695,6 +742,23 @@ extern "C" void app_main(void) {
   if (xTaskCreate(app::Runtime::entry, "fig_core", 12288, &runtime, 5, nullptr) != pdPASS) {
     ESP_LOGE("FIG2", "core task failed"); return;
   }
+
+  // GNSS polling task
+#if defined(FIGLICIOUS_GNSS_ENABLED) && FIGLICIOUS_GNSS_ENABLED == 1
+  if (gnss != nullptr) {
+    xTaskCreate([](void* arg) {
+      auto* ctx = static_cast<std::pair<bsp::GnssCyd2Usb*, app::Runtime*>*>(arg);
+      auto* g = ctx->first;
+      auto* rt = ctx->second;
+      for (;;) {
+        g->poll();
+        rt->processGnss(*g);
+        vTaskDelay(pdMS_TO_TICKS(100));
+      }
+    }, "gnss_poll", 4096, new std::pair<bsp::GnssCyd2Usb*, app::Runtime*>(gnss, &runtime), 5, nullptr);
+  }
+#endif
+
   const ui::ScreenLayout layout(display.width(), display.height());
   ui::UiState uiState{};
   ui::Page drawnPage = ui::Page::Overview;
@@ -789,20 +853,40 @@ extern "C" void app_main(void) {
             break;
           }
           case ui::Action::Export: runtime.send(app::Command::Export); break;
-          case ui::Action::GoodKarma: uiState.page = ui::Page::GoodKarma; break;
-          case ui::Action::CollectionsEap: uiState.page = ui::Page::CollectionsEap; break;
-          case ui::Action::KarmaPrevious:
-            runtime.send(app::Command::KarmaPrevious);
+          case ui::Action::GoodKarma: 
+#ifdef FIGLICIOUS_ARDUINO_COMPAT
+            uiState.page = ui::Page::GoodKarma; 
+#endif
             break;
-          case ui::Action::KarmaNext: runtime.send(app::Command::KarmaNext); break;
+          case ui::Action::CollectionsEap: 
+#ifdef FIGLICIOUS_ARDUINO_COMPAT
+            uiState.page = ui::Page::CollectionsEap; 
+#endif
+            break;
+          case ui::Action::KarmaPrevious:
+#ifdef FIGLICIOUS_ARDUINO_COMPAT
+            runtime.send(app::Command::KarmaPrevious);
+#endif
+            break;
+          case ui::Action::KarmaNext: 
+#ifdef FIGLICIOUS_ARDUINO_COMPAT
+            runtime.send(app::Command::KarmaNext); 
+#endif
+            break;
           case ui::Action::KarmaAttack:
+#ifdef FIGLICIOUS_ARDUINO_COMPAT
             runtime.send(app::Command::KarmaAttack);
+#endif
             break;
           case ui::Action::KarmaFirst:
+#ifdef FIGLICIOUS_ARDUINO_COMPAT
             runtime.send(app::Command::KarmaFirst);
+#endif
             break;
           case ui::Action::KarmaSecond:
+#ifdef FIGLICIOUS_ARDUINO_COMPAT
             runtime.send(app::Command::KarmaSecond);
+#endif
             break;
           case ui::Action::SettingsCategory: {
             const int category = ui::settingsCategoryAt(
@@ -901,12 +985,14 @@ extern "C" void app_main(void) {
       dragging = false;
     }
     if (uiState.page != pageBeforeInput) {
+#ifdef FIGLICIOUS_ARDUINO_COMPAT
       if (pageBeforeInput == ui::Page::GoodKarma &&
           uiState.page != ui::Page::GoodKarma) {
         GoodKarma::cleanup();
       } else if (uiState.page == ui::Page::GoodKarma &&
                  pageBeforeInput != ui::Page::GoodKarma) {
         GoodKarma::setup();
+      }
       if (pageBeforeInput == ui::Page::CollectionsEap &&
           uiState.page != ui::Page::CollectionsEap) {
         CollectionsEap::cleanup();
@@ -914,17 +1000,21 @@ extern "C" void app_main(void) {
                  pageBeforeInput != ui::Page::CollectionsEap) {
         CollectionsEap::setup();
       }
+#endif
       ui::clampScroll(layout, uiState, displayedView);
     }
     wasPressed = sample.pressed;
     const TickType_t now = xTaskGetTickCount();
     if (uiState.page == ui::Page::GoodKarma) {
+#ifdef FIGLICIOUS_ARDUINO_COMPAT
       GoodKarma::loop();
       lastDraw = now;
       vTaskDelay(pdMS_TO_TICKS(50));
       continue;
+#endif
     }
     if (uiState.page == ui::Page::CollectionsEap) {
+#ifdef FIGLICIOUS_ARDUINO_COMPAT
       CollectionsEap::loop();
       if (CollectionsEap::isExitRequested()) {
         CollectionsEap::cleanup();
@@ -934,6 +1024,7 @@ extern "C" void app_main(void) {
       lastDraw = now;
       vTaskDelay(pdMS_TO_TICKS(50));
       continue;
+#endif
     }
     if (lastDraw == 0 || now - lastDraw >= pdMS_TO_TICKS(1000) ||
         now < fullUntil) {

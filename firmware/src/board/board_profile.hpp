@@ -28,10 +28,15 @@ namespace figlicious::board {
 
 inline constexpr int kNoPin = -1;
 
+static inline bool isInputOnlyGpio(int gpio) {
+  return gpio >= 34 && gpio <= 39;
+}
+
 enum class BoardVariant : std::uint8_t {
-  Esp32_2432S028R,       // classic CYD, micro-USB, ILI9341, XPT2046
-  Esp32_2432S028DualUsb, // "CYD2USB", micro-USB + USB-C, ST7789, XPT2046
-  Esp32_2432S028C,       // USB-C capacitive, ST7789, CST820 (not driven yet)
+  Esp32_2432S028R,        // classic CYD, micro-USB, ILI9341, XPT2046
+  Esp32_2432S028DualUsb,  // "CYD2USB", micro-USB + USB-C, ST7789, XPT2046
+  Esp32_2432S028C,        // USB-C capacitive, ST7789, CST820 (not driven yet)
+  Esp32c5Pancake,         // C5Lab Pancake, ESP32-C5, dedicated UART1
 };
 
 enum class PanelController : std::uint8_t {
@@ -103,9 +108,14 @@ struct BoardProfile {
   int speakerGpio{kNoPin};
   std::uint32_t flashBytes{4u * 1024u * 1024u};
   bool hasPsram{false};
+  // GNSS UART configuration (board-specific)
+  int gnssRxGpio{kNoPin};      // RX from GNSS TX
+  int gnssTxGpio{kNoPin};      // TX to GNSS RX (kNoPin if RX-only)
+  bool gnssUsesConsoleUart{false}; // true for CYD2USB-HaleHound (UART0 handoff)
 };
 
 // Classic ESP32-2432S028R: single micro-USB, ILI9341, XPT2046.
+// GNSS: UART0 RX-only on GPIO1 (HaleHound wiring) — requires console handoff.
 inline constexpr BoardProfile kEsp32_2432S028R{
     "esp32-2432s028r",
     "ESP32-2432S028R (classic CYD)",
@@ -138,6 +148,11 @@ inline constexpr BoardProfile kEsp32_2432S028R{
     34, // LDR, ADC1 channel 6
     0,  // BOOT button
     26, // speaker
+    4u * 1024u * 1024u, // flashBytes
+    false, // hasPsram
+    1,   // gnssRxGpio: GPIO1 (UART0 RX) for HaleHound wiring
+    kNoPin, // gnssTxGpio: RX-only
+    true,  // gnssUsesConsoleUart
 };
 
 // CYD2USB (the reported board): micro-USB + USB-C, ST7789 with inverted
@@ -176,6 +191,11 @@ inline constexpr BoardProfile kEsp32_2432S028DualUsb{
     34,
     0,
     26,
+    4u * 1024u * 1024u, // flashBytes
+    false, // hasPsram
+    1,       // gnssRxGpio: GPIO1 (UART0 RX) for HaleHound wiring
+    kNoPin,  // gnssTxGpio: RX-only
+    true,    // gnssUsesConsoleUart
 };
 
 // ESP32-2432S028C: USB-C, ST7789, CST820 capacitive touch, backlight GPIO27.
@@ -213,6 +233,11 @@ inline constexpr BoardProfile kEsp32_2432S028C{
     34,
     0,
     26,
+    4u * 1024u * 1024u, // flashBytes
+    false, // hasPsram
+    1,       // gnssRxGpio: GPIO1 (UART0 RX) for HaleHound wiring
+    kNoPin,  // gnssTxGpio: RX-only
+    true,    // gnssUsesConsoleUart
 };
 
 #ifndef FIGLICIOUS_CYD_VARIANT
@@ -265,6 +290,11 @@ inline const char* validateBoard(const BoardProfile& b) {
     }
   };
 
+  // ADD: Exemption for touch IRQ pin
+  auto isExemptInputPin = [&](int pin) {
+    return pin == b.touch.irq;  // XPT2046 IRQ on GPIO 34-39
+  };
+
   add(b.display.spi.sck);
   add(b.display.spi.mosi);
   add(b.display.spi.miso);
@@ -295,6 +325,8 @@ inline const char* validateBoard(const BoardProfile& b) {
   add(b.ldrAdcGpio);
   add(b.bootButtonGpio);
   add(b.speakerGpio);
+  add(b.gnssRxGpio);
+  add(b.gnssTxGpio);
 
   for (std::size_t i = 0; i < count; ++i) {
     for (std::size_t j = i + 1; j < count; ++j) {
@@ -305,28 +337,18 @@ inline const char* validateBoard(const BoardProfile& b) {
   }
 
   // GPIO 34/35/36/39 are input-only on the ESP32. Catch output assignments
-  // (MISO/IRQ/LDR are intentionally excluded).
-  const int inputOnly[] = {34, 35, 36, 39};
-  auto isInputOnly = [&](int pin) {
-    for (const int candidate : inputOnly) {
-      if (pin == candidate) {
-        return true;
-      }
+  // (touch.irq is exempt - it's an input-only IRQ pin).
+  int outputPins[] = {
+    b.display.spi.sck, b.display.spi.mosi, b.display.cs, b.display.dc,
+    b.display.rst, b.display.backlight,
+    b.touch.spi.sck, b.touch.spi.mosi, b.touch.cs,
+    b.sd.spi.sck, b.sd.spi.mosi, b.sd.cs,
+    b.rgb.red, b.rgb.green, b.rgb.blue, b.speakerGpio
+  };
+  for (int p : outputPins) {
+    if (p >= 0 && isInputOnlyGpio(p) && !isExemptInputPin(p)) {
+      return "output assigned to an ESP32 input-only GPIO (34/35/36/39)";
     }
-    return false;
-  };
-  auto checkOutput = [&](int pin) {
-    return pin >= 0 && isInputOnly(pin);
-  };
-  if (checkOutput(b.display.spi.sck) || checkOutput(b.display.spi.mosi) ||
-      checkOutput(b.display.cs) || checkOutput(b.display.dc) ||
-      checkOutput(b.display.rst) || checkOutput(b.display.backlight) ||
-      checkOutput(b.touch.spi.sck) || checkOutput(b.touch.spi.mosi) ||
-      checkOutput(b.touch.cs) || checkOutput(b.sd.spi.sck) ||
-      checkOutput(b.sd.spi.mosi) || checkOutput(b.sd.cs) ||
-      checkOutput(b.rgb.red) || checkOutput(b.rgb.green) ||
-      checkOutput(b.rgb.blue) || checkOutput(b.speakerGpio)) {
-    return "output assigned to an ESP32 input-only GPIO (34/35/36/39)";
   }
 
   return nullptr;
