@@ -849,6 +849,14 @@
       btn.classList.toggle('is-active', on);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    // Sync status row toggle switches
+    $$('.status-row .status-toggle').forEach((btn) => {
+      const action = btn.dataset.action;
+      let on = false;
+      if (action === 'wifi24') on = Boolean(state.draft.wifi24);
+      else if (action === 'ble') on = Boolean(state.draft.ble);
+      btn.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
   }
 
   function updateStatusBar() {
@@ -937,13 +945,13 @@
       loraEl.title = active ? 'LoRa is running (long-range scan).' : 'LoRa is stopped.';
     }
 
-    // Upload status
+    // Upload status — wardride API uploads
     const uploadEl = $('[data-field="upload-status"]');
     if (uploadEl) {
-      const enabled = Boolean(state.draft.allowExternalDataUploads);
-      uploadEl.textContent = enabled ? 'ON' : 'OFF';
-      uploadEl.classList.toggle('positive', enabled);
-      uploadEl.title = enabled ? 'External data uploads enabled.' : 'External data uploads disabled.';
+      const active = Boolean(state.draft.wardrive);
+      uploadEl.textContent = active ? 'ACTIVE' : 'IDLE';
+      uploadEl.classList.toggle('positive', active);
+      uploadEl.title = active ? 'Wardrive API uploads in progress.' : 'Wardrive API uploads idle.';
     }
 
     updatePageContext();
