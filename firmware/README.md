@@ -79,65 +79,69 @@ has not been flashed or verified on hardware.
 On first boot, tap the two displayed calibration targets on XPT2046 boards. Calibration detects reversed touch axes and is stored per portrait rotation; upgrading from the older calibration format requests two new taps. The touch UI is designed for the rotated 240x320 portrait panel (rotation 0). Insert a FAT-formatted SD card before reset. CSV export writes `/sdcard/figlicious_observations.csv` and overwrites it on each export; logs append to `/sdcard/figlicious.log`. Hold BOOT during reset to enter the original diagnostics screen.
 
 The main interface follows the Figlicious2 design system: the original banner
-(light or dark variant) in the header, a compact four-part status strip
-(`GPS N/A`, `SD ready`/`No SD`, `Passive`/`Active`, battery `N/A`), a
-scrollable content area with drag-to-scroll and a scrollbar affordance, and a
-persistent 42 px bottom navigation bar with five destinations: `Overview`,
-`Map`, `Devices`, `Logs`, and `Settings`. The active tab uses an amber icon,
-label, and underline; there is no hamburger menu. Actions fire on touch release
-when the gesture was not a drag. Per-page scroll positions and Settings drafts
-are kept while navigating. The layout scales for larger displays while the CYD
-profile targets the 240x320 portrait screen with no horizontal scrolling.
-Compact 5x7 text is used for dense labels while headings and names keep the
-8x8 font.
+(light or dark variant) in the header, a compact status strip (`GPS Fix`/`No`,
+`SD OK`/`No`, battery percentage, and a chevron for quick Wi-Fi/BLE/LoRa
+toggles), a scrollable content area with drag-to-scroll and a scrollbar
+affordance, and a persistent 42 px bottom navigation bar with six destinations:
+`Overview`, `Wardrive`, `Wi-Fi`, `Bluetooth`, `Drone`, and `LoRa`. The active
+tab uses an amber tile with a dark icon and label on a plum footer. Tapping the
+brand banner opens Settings, while the header chevron opens a quick-toggle
+popover over the content. Actions fire on touch release when the gesture was
+not a drag. Per-page scroll positions, sub-tabs, and Settings drafts are kept
+while navigating. The layout scales for larger displays while the CYD profile
+targets the 240x320 portrait screen with no horizontal scrolling. Compact 5x7
+text is used for dense labels while headings and names keep the 8x8 font.
 
-The five pages show:
+The six primary pages show:
 
-- **Overview** — 2x2 cards for Wi-Fi and BLE totals with session deltas,
-  distance (`N/A`, no GNSS), and session elapsed time with recording state; a
-  discovery-activity chart sampled from real session counts; an illustrative
-  `DEMO / NO GNSS` map preview; band and open-network distributions; and recent
-  Wi-Fi/BLE observations.
-- **Map** — fixed heading and `All`, `Wi-Fi`, `BLE`, `Open` marker filters over
-  a scrollable, explicitly labelled `DEMO` street map with route, markers,
-  zoom controls, legend, `Satellites`/`HDOP`/`Speed` (`N/A`), and honest
-  GNSS/basemap/offline-cache notes. It is not live position data.
-- **Devices** — heading, a compact `Search devices...` field affordance (no
-  on-device keyboard), `All`/`Wi-Fi`/`BLE` filter chips with counts, and a
-  paged two-line row list showing the name, band/channel/security (or
-  `BLE / advertising`), RSSI, and signal bar. Tap a Wi-Fi row to toggle its
-  Overview latest-signal visibility marker; BLE rows are not toggled. Station
-  capture and 5 GHz are not supported.
-- **Logs** — a purple MicroSD storage card (capacity shown as `N/A` because the
-  SD driver does not expose free space), the current boot session card with
-  live write/record status, an honest previous-sessions empty card, export
-  format pills with `WiGLE CSV` active when SD is mounted (`GeoJSON` and
-  `GPX / KML` shown disabled), an upload queue card (`0 pending / 0 failed`,
-  external uploads disabled), and current session diagnostics. The on-demand
-  WiGLE CSV export is disabled when no card is mounted.
-- **Settings** — `Settings`, a display-only `Search settings...` affordance,
-  `CONFIGURATION` with `Expand all`/`Collapse all`, all 13 independently
-  collapsible categories collapsed by default in spec order with icon tiles,
-  chevrons, and one-line summaries, and a bottom Apply changes / Discard block
-  with pending-change feedback. `API integrations` nests independent `WiGLE`,
-  `WDGWars`, and `Wardrift` accordions with disabled enable/automatic-upload
-  switches, API name, masked credential with Show/Hide, `Test connection`
-  (`Unavailable`), and no on-device credential storage. Every Section 5 field
-  is represented; only supported controls change device behaviour (Wi-Fi/BLE
-  scanner toggles, passive/active survey mode as drafts applied together,
-  Light/Dark theme, touch calibration, restart confirmation, and Good Karma).
-  Unsupported or unavailable features (GNSS, 5 GHz, OLED, buzzer, battery,
-  uploads, config server, offline maps, etc.) show honest `N/A`, `NOT
-  SUPPORTED`, or `NOT IMPLEMENTED` values without fake interactive controls.
+- **Overview** — a `Wardrive (Live)` summary card with elapsed time, Wi-Fi/BLE
+  counts, distance, and `Running`/`Idle` badge; an `All time` card with
+  cumulative Wi-Fi networks, Bluetooth devices, and runs; a cumulative
+  `Discoveries` chart from real session history; and a `RECENT` list with
+  `All`/`Wi-Fi`/`BLE` filter pills, collapse toggle, and empty states. The
+  `Live`/`All time`/`Recent` sub-tabs sit above the cards.
+- **Wardrive** — `Live`/`Map`/`History` sub-tabs. Live pairs an explicitly
+  labelled `DEMO MAP` with `Current Session` AP/BLE/distance/speed stats and a
+  `Position` card that opens the GPS page (or shows `No GNSS fix`). Map shows
+  the demo basemap full width; History is honest about archived sessions.
+- **Wi-Fi** — `Discover`/`Channels`/`Reconnect`/`Tools` sub-tabs with a nearby
+  SSID table (RSSI, channel, security), a 2.4 GHz channel-utilization chart,
+  and honest empty/not-configured states. Passive scanning only; 5 GHz is not
+  supported by this radio.
+- **Bluetooth** — `Nearby`/`Signals`/`History` sub-tabs with a nearby BLE
+  device table (type, RSSI, address), a BLE signal trend chart with signal
+  history, and honest empty/history states.
+- **Drone** — `Remote ID`/`Alerts`/`History` sub-tabs with an aircraft table
+  (Remote ID, type, distance, altitude, last seen) and a `Receiver Status`
+  card for ASTM F3411 listening state, decoded count, unique aircraft, and
+  uptime. The receiver detector reports only what it can actually observe.
+- **LoRa** — `Status`/`Traffic`/`History` sub-tabs. Module status reports
+  `Not detected`/`--` when no LoRa hardware is present; link RSSI/SNR and
+  online/offline state plus a 30-minute RX/TX activity chart remain honest
+  until module data is supplied.
+
+Settings (including `API integrations`, the 13 collapsible categories with
+`Expand all`/`Collapse all`, and the Apply/Discard block), Good Karma, EAP
+Collections, and GPS remain reachable as secondary pages. `Settings` is opened
+from the header brand banner and includes a display-only
+`Search settings...` affordance, `CONFIGURATION`, icon tiles, chevrons, and
+one-line summaries. `API integrations` nests independent `WiGLE`, `WDGWars`,
+and `Wardrift` accordions with disabled enable/automatic-upload switches, API
+name, masked credential with Show/Hide, and `Test connection` (`Unavailable`).
+Every Section 5 field is represented; only supported controls change device
+behaviour (Wi-Fi/BLE scanner toggles, passive/active survey mode as drafts
+applied together, Light/Dark theme, touch calibration, restart confirmation,
+and Good Karma). Unsupported or unavailable features (GNSS, 5 GHz, OLED,
+buzzer, battery, uploads, config server, offline maps, etc.) show honest `N/A`,
+`NOT SUPPORTED`, or `NOT IMPLEMENTED` values without fake interactive controls.
 
 Good Karma is reached from Settings. It listens for probe requests while hopping
 channels, lists probed SSIDs two at a time with `<`/`>` paging, and `GO`/`STOP`
 starts or stops an open rogue AP cloned to the selected probed SSID. Leaving the
 subpage stops the rogue AP and restores the background Wi-Fi scanner when Wi-Fi
 is enabled. Good Karma does not run a captive portal, collect credentials, or
-deauthenticate clients. The fixed footer remains visible on the subpage with
-Settings highlighted, and the separate BOOT diagnostics dashboard retains its
-original fixed layout.
+deauthenticate clients. The fixed footer remains visible on the subpage, and
+the separate BOOT diagnostics dashboard retains its original fixed layout.
 
 Scanning is passive by default. `Settings > Survey & scanning > Survey mode`
 selects active Wi-Fi and BLE discovery as a pending change; tapping `Apply
@@ -148,13 +152,19 @@ The embedded UI uses the Fig & Cream palette by default and a Dark Fig palette
 when `Settings > Display & appearance > Theme` selects `Light` or `Dark` (no
 System option on the device). Theme changes apply immediately without
 re-rendering away drafts, scroll positions, or the active page, and the choice
-is persisted in NVS and survives a power cycle. Colors are approximated by the panels' RGB565
-format. A one-second logo splash is shown at startup. Embedded artwork is
-generated from `../assets/FigliciousBANNER.svg`,
+is persisted in NVS and survives a power cycle. Colors are approximated by the
+panels' RGB565 format. A one-second logo splash is shown at startup. Embedded
+artwork is generated from `../assets/FigliciousBANNER.svg`,
 `../assets/FigliciousBANNER_Dark.svg`, and `../assets/FigliciousLOGO.svg`; on
 macOS, regenerate `src/ui/brand_assets.hpp` from the repository root with
 `node firmware/tools/generate_brand_assets.js` (uses `sips` to rasterize the
 SVGs and composite light/dark backgrounds). The SVG artwork is authoritative.
+
+Screen updates are incremental: after the first full draw, the brand banner and
+footer are left in place and touch navigation repaints only the content area.
+Overview live updates repaint only the cards whose data changed, and Overview
+touch actions (sub-tabs, recent filters, collapse toggle, header quick-toggle
+popover) repaint only the affected region instead of clearing the panel.
 
 ## Static WebUI handoff
 

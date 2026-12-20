@@ -19,8 +19,12 @@ class Display {
   int width() const { return width_; }
   int height() const { return height_; }
 
+  struct FillCall {
+    int x, y, w, h;
+  };
   esp_err_t fillRect(int x, int y, int w, int h, std::uint16_t) {
     if (x == 0 && y == 0 && w == width_ && h == height_) ++fullFills;
+    fills.push_back({x, y, w, h});
     return check(x, y, w, h);
   }
   esp_err_t drawRect(int x, int y, int w, int h, std::uint16_t) {
@@ -55,6 +59,7 @@ class Display {
   bool bitmapHasDetail{false};
   int bitmaps{0};
   int fullFills{0};
+  std::vector<FillCall> fills;
   std::vector<std::string> texts;
 
  private:

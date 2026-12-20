@@ -1,8 +1,10 @@
 #include "ui/app_screen.hpp"
 
 #include <algorithm>
+#include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 
 #include "bsp/display.hpp"
 #include "ui/brand_assets.hpp"
@@ -21,67 +23,88 @@ struct Theme {
   std::uint16_t chipActiveBg, chipActiveInk, toggleOff, toggleOn, toggleKnob;
   std::uint16_t toggleKnobOn, footerInk, mapRoute, mapWifi, mapBle, mapOpen;
   std::uint16_t trackOnBrand, barTrack;
+  std::uint16_t badgeBg, badgeInk, chartArea, popoverBg, popoverOutline;
+  std::uint16_t switchOn, switchOff, switchKnob, subTabBg, subTabInk;
+  std::uint16_t tabActiveBg, tabActiveInk, cardBorder;
 };
 
-// Semantic tokens from the Figlicious2 design specification. Values are
-// converted directly to RGB565; no ad-hoc colours are introduced per page.
+// Fig & Cream (light) and Dark Fig palettes derived from the mockups.
 constexpr Theme kLight{
     rgb565(0xFA, 0xF5, 0xEE),  // bg canvas
-    rgb565(0xFF, 0xFC, 0xF8),  // card
-    rgb565(0xF1, 0xEA, 0xDB),  // elevated
+    rgb565(0xFF, 0xFB, 0xF5),  // card
+    rgb565(0xF3, 0xE8, 0xD8),  // elevated
     rgb565(0x4A, 0x15, 0x4B),  // brand
-    rgb565(0xE0, 0x7A, 0x22),  // amber
-    rgb565(0x24, 0x0A, 0x24),  // ink
-    rgb565(0x6E, 0x47, 0x6E),  // muted
-    rgb565(0xE6, 0xDE, 0xC8),  // outline
-    rgb565(0xE6, 0xDE, 0xC8),  // divider
-    rgb565(0x6E, 0x7B, 0x2C),  // leaf
-    rgb565(0xE7, 0xDF, 0xC9),  // map base
-    rgb565(0xF4, 0xEF, 0xE2),  // map block
-    rgb565(0xFA, 0xF5, 0xEE),  // map road
-    rgb565(0xD6, 0xDD, 0xBA),  // map park
-    rgb565(0xFA, 0xF5, 0xEE),  // on brand (cream)
-    rgb565(0x24, 0x0A, 0x24),  // on amber (dark ink)
+    rgb565(0xF2, 0x8C, 0x1E),  // amber
+    rgb565(0x24, 0x10, 0x24),  // ink
+    rgb565(0x7E, 0x5B, 0x78),  // muted
+    rgb565(0xEA, 0xDC, 0xC9),  // outline
+    rgb565(0xEF, 0xE3, 0xD3),  // divider
+    rgb565(0x6E, 0x8B, 0x34),  // leaf
+    rgb565(0xEC, 0xE4, 0xD2),  // map base
+    rgb565(0xF7, 0xF2, 0xE6),  // map block
+    rgb565(0xFF, 0xFD, 0xF8),  // map road
+    rgb565(0xD6, 0xDF, 0xBC),  // map park
+    rgb565(0xFF, 0xF7, 0xEC),  // on brand
+    rgb565(0x3B, 0x16, 0x06),  // on amber
     rgb565(0x4A, 0x15, 0x4B),  // heading
     rgb565(0x4A, 0x15, 0x4B),  // data
-    rgb565(0x4A, 0x15, 0x4B),  // highlight
+    rgb565(0x7B, 0x2D, 0x75),  // highlight
     rgb565(0x4A, 0x15, 0x4B),  // control
-    rgb565(0xF1, 0xE9, 0xDB),  // chip background
+    rgb565(0xF3, 0xE8, 0xD8),  // chip background
     rgb565(0x4A, 0x15, 0x4B),  // chip ink
-    rgb565(0x4A, 0x15, 0x4B),  // active chip background
-    rgb565(0xFA, 0xF5, 0xEE),  // active chip ink
-    rgb565(0xD9, 0xCE, 0xB4),  // toggle off
-    rgb565(0x4A, 0x15, 0x4B),  // toggle on
-    rgb565(0xFF, 0xFC, 0xF8),  // toggle knob
-    rgb565(0xFA, 0xF5, 0xEE),  // toggle knob on
-    rgb565(0xE6, 0xDE, 0xC8),  // footer inactive
-    rgb565(0x4A, 0x15, 0x4B),  // map route
+    rgb565(0xF2, 0x8C, 0x1E),  // active chip background
+    rgb565(0x3B, 0x16, 0x06),  // active chip ink
+    rgb565(0xD8, 0xCC, 0xBC),  // toggle off
+    rgb565(0x7C, 0x9A, 0x2B),  // toggle on
+    rgb565(0xFF, 0xFD, 0xF8),  // toggle knob
+    rgb565(0xFF, 0xFF, 0xFF),  // toggle knob on
+    rgb565(0xFF, 0xF3, 0xE2),  // footer inactive
+    rgb565(0xF2, 0x8C, 0x1E),  // map route
     rgb565(0x4A, 0x15, 0x4B),  // map Wi-Fi marker
-    rgb565(0xE0, 0x7A, 0x22),  // map BLE marker
-    rgb565(0x6E, 0x7B, 0x2C),  // map open marker
-    rgb565(0x6E, 0x47, 0x6E),  // track on brand
-    rgb565(0xE6, 0xDE, 0xC8)   // bar track
+    rgb565(0xF2, 0x8C, 0x1E),  // map BLE marker
+    rgb565(0x6E, 0x8B, 0x34),  // map open marker
+    rgb565(0xE6, 0xCD, 0xB8),  // track on brand
+    rgb565(0xEF, 0xE3, 0xD3),  // bar track
+    rgb565(0x6F, 0x8C, 0x25),  // badge background
+    rgb565(0xFF, 0xF8, 0xEC),  // badge ink
+    rgb565(0xEE, 0xDF, 0xE6),  // chart area
+    rgb565(0xFB, 0xF5, 0xED),  // popover background
+    rgb565(0xE1, 0xD2, 0xBD),  // popover outline
+    rgb565(0x7C, 0x9A, 0x2B),  // switch on
+    rgb565(0xC9, 0xBF, 0xB2),  // switch off
+    rgb565(0xFF, 0xFF, 0xFF),  // switch knob
+    rgb565(0xF4, 0xE9, 0xD8),  // sub-tab background
+    rgb565(0x4A, 0x15, 0x4B),  // sub-tab ink
+    rgb565(0xF2, 0x8C, 0x1E),  // active footer tile
+    rgb565(0x3B, 0x16, 0x06),  // active footer ink
+    rgb565(0xEA, 0xDC, 0xC9)   // card border
 };
 
 constexpr Theme kDark{
     rgb565(0x1B, 0x10, 0x1B), rgb565(0x2B, 0x1B, 0x2B),
-    rgb565(0x38, 0x26, 0x38), rgb565(0x4A, 0x15, 0x4B),
-    rgb565(0xE0, 0x7A, 0x22), rgb565(0xFA, 0xF5, 0xEE),
-    rgb565(0xC8, 0xAF, 0xC9), rgb565(0x86, 0x6A, 0x86),
-    rgb565(0x57, 0x41, 0x57), rgb565(0xB7, 0xC6, 0x6A),
+    rgb565(0x38, 0x26, 0x38), rgb565(0x34, 0x10, 0x30),
+    rgb565(0xF5, 0x9E, 0x2D), rgb565(0xF8, 0xED, 0xF3),
+    rgb565(0xC9, 0xB0, 0xCA), rgb565(0x5A, 0x3F, 0x58),
+    rgb565(0x4B, 0x33, 0x4A), rgb565(0x9D, 0xBB, 0x55),
     rgb565(0x2A, 0x25, 0x30), rgb565(0x38, 0x26, 0x38),
     rgb565(0x49, 0x3B, 0x4C), rgb565(0x30, 0x40, 0x2A),
-    rgb565(0xFA, 0xF5, 0xEE), rgb565(0x24, 0x0A, 0x24),
-    rgb565(0xD7, 0xAC, 0xD6), rgb565(0xD7, 0xAC, 0xD6),
+    rgb565(0xFA, 0xF5, 0xEE), rgb565(0x2A, 0x10, 0x2A),
+    rgb565(0xF7, 0xE8, 0xF2), rgb565(0xF7, 0xE8, 0xF2),
     rgb565(0xD7, 0xAC, 0xD6), rgb565(0xD7, 0xAC, 0xD6),
     rgb565(0x38, 0x26, 0x38), rgb565(0xFA, 0xF5, 0xEE),
-    rgb565(0x4A, 0x15, 0x4B), rgb565(0xFA, 0xF5, 0xEE),
-    rgb565(0x57, 0x41, 0x57), rgb565(0xC8, 0xAF, 0xC9),
-    rgb565(0xFA, 0xF5, 0xEE), rgb565(0xFA, 0xF5, 0xEE),
-    rgb565(0xE6, 0xDE, 0xC8), rgb565(0xD7, 0xAC, 0xD6),
-    rgb565(0xD7, 0xAC, 0xD6), rgb565(0xE0, 0x7A, 0x22),
-    rgb565(0xB7, 0xC6, 0x6A), rgb565(0x6E, 0x47, 0x6E),
-    rgb565(0x57, 0x41, 0x57)
+    rgb565(0xF5, 0x9E, 0x2D), rgb565(0x2A, 0x10, 0x2A),
+    rgb565(0x5A, 0x43, 0x58), rgb565(0x7C, 0x9A, 0x2B),
+    rgb565(0xFA, 0xF5, 0xEE), rgb565(0xFF, 0xFF, 0xFF),
+    rgb565(0xF3, 0xE4, 0xEE), rgb565(0xF5, 0x9E, 0x2D),
+    rgb565(0xD7, 0xAC, 0xD6), rgb565(0xF5, 0x9E, 0x2D),
+    rgb565(0x9D, 0xBB, 0x55), rgb565(0x6E, 0x47, 0x6E),
+    rgb565(0x4B, 0x33, 0x4A), rgb565(0x70, 0x8A, 0x2A),
+    rgb565(0xFA, 0xF5, 0xEE), rgb565(0x43, 0x28, 0x44),
+    rgb565(0x2B, 0x1B, 0x2B), rgb565(0x5A, 0x3F, 0x58),
+    rgb565(0x7C, 0x9A, 0x2B), rgb565(0x5A, 0x43, 0x58),
+    rgb565(0xFF, 0xF7, 0xEE), rgb565(0x38, 0x26, 0x38),
+    rgb565(0xFA, 0xF5, 0xEE), rgb565(0xA3, 0x5A, 0x1E),
+    rgb565(0xFF, 0xCB, 0x70), rgb565(0x5A, 0x3F, 0x58)
 };
 
 const Theme& themeFor(bool dark) { return dark ? kDark : kLight; }
@@ -111,7 +134,16 @@ class Canvas {
       : display_(display), clip_{0, 0, display.width(), display.height()} {}
 
   void clip(Rect r) { clip_ = intersect(r, {0, 0, display_.width(), display_.height()}); }
+  void clipIntersect(Rect r) {
+    clip_ = intersect(clip_, intersect(r, {0, 0, display_.width(), display_.height()}));
+  }
   void clearClip() { clip_ = {0, 0, display_.width(), display_.height()}; }
+  // When repainting the area behind a dismissed overlay, glyph cells that only
+  // partially intersect the clip must still be redrawn at their original
+  // position so no stale overlay pixels remain. This is safe because the
+  // underlying page is unchanged, so the overhanging pixels reproduce the same
+  // content that was already there.
+  void setRestoreUnderlay(bool on) { restoreUnderlay_ = on; }
   Rect currentClip() const { return clip_; }
 
   void fill(Rect r, std::uint16_t color) {
@@ -142,21 +174,50 @@ class Canvas {
   void text(Rect r, const char* value, std::uint16_t fg, std::uint16_t bg,
             int scale = 1, bool centered = false) {
     if (error_ != ESP_OK || value == nullptr || scale < 1) return;
-    if (r.w < 8 * scale || r.h < 8 * scale) return;
+    const int cell = 8 * scale;
+    if (r.w < cell || r.h < cell) return;
+    const int y = r.y + (r.h - cell) / 2;
+    const std::size_t length =
+        std::min(std::strlen(value), static_cast<std::size_t>(r.w / cell));
+    if (length == 0) return;
+    const int baseX =
+        centered ? r.x + (r.w - static_cast<int>(length) * cell) / 2 : r.x;
+    if (restoreUnderlay_) {
+      if (y + cell <= clip_.y || y >= clip_.y + clip_.h) return;
+      const int textRight = baseX + static_cast<int>(length) * cell;
+      if (textRight <= clip_.x || baseX >= clip_.x + clip_.w) return;
+      const int visLeft = std::max(baseX, clip_.x);
+      const int visRight = std::min(textRight, clip_.x + clip_.w);
+      std::size_t first = static_cast<std::size_t>((visLeft - baseX) / cell);
+      std::size_t last = static_cast<std::size_t>(
+          (visRight - baseX + cell - 1) / cell);
+      if (first > length) first = length;
+      if (last > length) last = length;
+      if (last <= first) return;
+      char clipped[96];
+      const std::size_t count =
+          std::min<std::size_t>(last - first, sizeof(clipped) - 1);
+      std::memcpy(clipped, value + first, count);
+      clipped[count] = '\0';
+      error_ = display_.drawText(baseX + static_cast<int>(first) * cell, y,
+                                 clipped, fg, bg,
+                                 static_cast<std::uint8_t>(scale));
+      return;
+    }
     const int left = std::max(r.x, clip_.x);
     const int right = std::min(r.x + r.w, clip_.x + clip_.w);
-    if (right - left < 8 * scale) return;
-    const int y = r.y + (r.h - 8 * scale) / 2;
-    if (y < clip_.y || y + 8 * scale > clip_.y + clip_.h) return;
+    if (right - left < cell) return;
+    if (y < clip_.y || y + cell > clip_.y + clip_.h) return;
     char clipped[96];
-    const std::size_t maxChars = std::min<std::size_t>(
-        sizeof(clipped) - 1, static_cast<std::size_t>((right - left) / (8 * scale)));
-    const std::size_t length = std::min(std::strlen(value), maxChars);
-    if (length == 0) return;
-    std::memcpy(clipped, value, length);
-    clipped[length] = '\0';
+    const std::size_t visible = std::min<std::size_t>(
+        sizeof(clipped) - 1,
+        static_cast<std::size_t>((right - left) / cell));
+    const std::size_t show = std::min(length, visible);
+    if (show == 0) return;
+    std::memcpy(clipped, value, show);
+    clipped[show] = '\0';
     const int x = centered
-                      ? left + (right - left - static_cast<int>(length) * 8 * scale) / 2
+                      ? left + (right - left - static_cast<int>(show) * cell) / 2
                       : left;
     error_ = display_.drawText(x, y, clipped, fg, bg,
                                static_cast<std::uint8_t>(scale));
@@ -167,22 +228,52 @@ class Canvas {
             int scale = 1, bool centered = false, int spacing = 6) {
     if (error_ != ESP_OK || value == nullptr || scale < 1) return;
     if (spacing < 5) spacing = 5;
-    if (r.w < spacing * scale || r.h < 8 * scale) return;
+    const int cellW = spacing * scale;
+    const int cellH = 8 * scale;
+    if (r.w < cellW || r.h < cellH) return;
+    const int y = r.y + (r.h - cellH) / 2;
+    const std::size_t length =
+        std::min(std::strlen(value), static_cast<std::size_t>(r.w / cellW));
+    if (length == 0) return;
+    const int baseX =
+        centered ? r.x + (r.w - static_cast<int>(length) * cellW) / 2 : r.x;
+    if (restoreUnderlay_) {
+      if (y + cellH <= clip_.y || y >= clip_.y + clip_.h) return;
+      const int textRight = baseX + static_cast<int>(length) * cellW;
+      if (textRight <= clip_.x || baseX >= clip_.x + clip_.w) return;
+      const int visLeft = std::max(baseX, clip_.x);
+      const int visRight = std::min(textRight, clip_.x + clip_.w);
+      std::size_t first = static_cast<std::size_t>((visLeft - baseX) / cellW);
+      std::size_t last = static_cast<std::size_t>(
+          (visRight - baseX + cellW - 1) / cellW);
+      if (first > length) first = length;
+      if (last > length) last = length;
+      if (last <= first) return;
+      char clipped[128];
+      const std::size_t count =
+          std::min<std::size_t>(last - first, sizeof(clipped) - 1);
+      std::memcpy(clipped, value + first, count);
+      clipped[count] = '\0';
+      error_ = display_.drawTinyText(baseX + static_cast<int>(first) * cellW, y,
+                                     clipped, fg, bg,
+                                     static_cast<std::uint8_t>(scale),
+                                     static_cast<std::uint8_t>(spacing));
+      return;
+    }
     const int left = std::max(r.x, clip_.x);
     const int right = std::min(r.x + r.w, clip_.x + clip_.w);
-    if (right - left < spacing * scale) return;
-    const int y = r.y + (r.h - 8 * scale) / 2;
-    if (y < clip_.y || y + 8 * scale > clip_.y + clip_.h) return;
+    if (right - left < cellW) return;
+    if (y < clip_.y || y + cellH > clip_.y + clip_.h) return;
     char clipped[128];
     const std::size_t maxChars = std::min<std::size_t>(
         sizeof(clipped) - 1,
-        static_cast<std::size_t>((right - left) / (spacing * scale)));
-    const std::size_t length = std::min(std::strlen(value), maxChars);
-    if (length == 0) return;
-    std::memcpy(clipped, value, length);
-    clipped[length] = '\0';
+        static_cast<std::size_t>((right - left) / cellW));
+    const std::size_t show = std::min(length, maxChars);
+    if (show == 0) return;
+    std::memcpy(clipped, value, show);
+    clipped[show] = '\0';
     const int x = centered
-                      ? left + (right - left - static_cast<int>(length) * spacing * scale) / 2
+                      ? left + (right - left - static_cast<int>(show) * cellW) / 2
                       : left;
     error_ = display_.drawTinyText(x, y, clipped, fg, bg,
                                    static_cast<std::uint8_t>(scale),
@@ -209,6 +300,7 @@ class Canvas {
  private:
   bsp::Display& display_;
   Rect clip_;
+  bool restoreUnderlay_{false};
   esp_err_t error_{ESP_OK};
 };
 
@@ -281,20 +373,6 @@ void scrollbar(Canvas& canvas, Rect area, int totalHeight, int scroll, int u,
   const int maxScrollValue = totalHeight - area.h;
   const int y = area.y + (maxScrollValue > 0 ? travel * scroll / maxScrollValue : 0);
   canvas.fill({x, y, trackWidth, thumb}, theme.muted);
-}
-
-void formatNumber(unsigned value, char* out, std::size_t size) {
-  if (value >= 1000000) {
-    std::snprintf(out, size, "%lu.%luM",
-                  static_cast<unsigned long>(value / 1000000),
-                  static_cast<unsigned long>((value / 100000) % 10));
-  } else if (value >= 10000) {
-    std::snprintf(out, size, "%lu,%03lu",
-                  static_cast<unsigned long>(value / 1000),
-                  static_cast<unsigned long>(value % 1000));
-  } else {
-    std::snprintf(out, size, "%lu", static_cast<unsigned long>(value));
-  }
 }
 
 void formatDuration(std::uint32_t seconds, char* out, std::size_t size) {
@@ -440,151 +518,342 @@ void drawCategoryIcon(Canvas& canvas, Rect tile, int category,
 }
 
 void drawTabIcon(Canvas& canvas, Rect box, int index, std::uint16_t color) {
+  // Draw a 12x12-unit icon centered in box. The caller sizes box to 12*unit.
   const int x = box.x;
   const int y = box.y;
+  const int u = box.w >= 24 ? 2 : 1;
   switch (index) {
-    case 0:  // Overview - dashboard grid
-      canvas.fill({x + 1, y + 1, 4, 4}, color);
-      canvas.fill({x + 7, y + 1, 4, 4}, color);
-      canvas.fill({x + 1, y + 7, 4, 4}, color);
-      canvas.fill({x + 7, y + 7, 4, 4}, color);
+    case 0:  // Overview - house
+      canvas.fill({x + 5 * u, y + u, 2 * u, u}, color);
+      canvas.fill({x + 3 * u, y + 2 * u, 6 * u, u}, color);
+      canvas.fill({x + u, y + 3 * u, 10 * u, u}, color);
+      canvas.fill({x + 2 * u, y + 4 * u, 8 * u, 6 * u}, color);
+      canvas.fill({x + 5 * u, y + 6 * u, 2 * u, 4 * u}, kLight.brand);
       break;
-    case 1:  // Map - folded map
-      canvas.fill({x + 1, y + 2, 3, 8}, color);
-      canvas.fill({x + 5, y + 1, 3, 10}, color);
-      canvas.fill({x + 9, y + 2, 2, 8}, color);
+    case 1:  // Wardrive - car
+      canvas.fill({x + 3 * u, y + 2 * u, 6 * u, 2 * u}, color);
+      canvas.fill({x + 2 * u, y + 4 * u, 8 * u, 4 * u}, color);
+      canvas.fill({x + u, y + 5 * u, 10 * u, 2 * u}, color);
+      canvas.fill({x + 2 * u, y + 8 * u, 2 * u, 2 * u}, color);
+      canvas.fill({x + 8 * u, y + 8 * u, 2 * u, 2 * u}, color);
       break;
-    case 2:  // Devices - Wi-Fi
-      drawWifiIcon(canvas, x + 1, y + 1, 1, color);
+    case 2:  // Wi-Fi
+      drawWifiIcon(canvas, x + u, y + u, u, color);
       break;
-    case 3:  // Logs - document
-      drawDocIcon(canvas, {x + 2, y + 1, 8, 10}, color);
+    case 3:  // Bluetooth
+      drawBleIcon(canvas, x + u, y + u, u, color);
       break;
-    default:  // Settings - gear
-      canvas.fill({x + 4, y, 4, 12}, color);
-      canvas.fill({x, y + 4, 12, 4}, color);
-      canvas.fill({x + 2, y + 2, 8, 8}, color);
-      canvas.fill({x + 4, y + 4, 4, 4}, kLight.brand);
+    case 4:  // Drone
+      canvas.fill({x + 5 * u, y + 5 * u, 2 * u, 2 * u}, color);
+      canvas.fill({x + 2 * u, y + 2 * u, 2 * u, 2 * u}, color);
+      canvas.fill({x + 8 * u, y + 2 * u, 2 * u, 2 * u}, color);
+      canvas.fill({x + 2 * u, y + 8 * u, 2 * u, 2 * u}, color);
+      canvas.fill({x + 8 * u, y + 8 * u, 2 * u, 2 * u}, color);
+      canvas.fill({x + 3 * u, y + 3 * u, u, u}, color);
+      canvas.fill({x + 8 * u, y + 3 * u, u, u}, color);
+      canvas.fill({x + 3 * u, y + 8 * u, u, u}, color);
+      canvas.fill({x + 8 * u, y + 8 * u, u, u}, color);
+      canvas.fill({x + 4 * u, y + 5 * u, u, u}, color);
+      canvas.fill({x + 7 * u, y + 5 * u, u, u}, color);
+      canvas.fill({x + 5 * u, y + 4 * u, 2 * u, u}, color);
+      canvas.fill({x + 5 * u, y + 7 * u, 2 * u, u}, color);
       break;
-    case 5:  // GPS - satellite dish / location pin
-      canvas.fill({x + 4, y + 1, 4, 10}, color);
-      canvas.fill({x + 2, y + 11, 8, 1}, color);
-      canvas.fill({x + 4, y + 11, 4, 1}, color);
+    case 5:  // LoRa - antenna tower
+      canvas.fill({x + 5 * u, y + 4 * u, 2 * u, 8 * u}, color);
+      canvas.fill({x + 3 * u, y + 10 * u, 6 * u, u}, color);
+      canvas.fill({x + 4 * u, y + 2 * u, u, 2 * u}, color);
+      canvas.fill({x + 7 * u, y + 2 * u, u, 2 * u}, color);
+      canvas.fill({x + 3 * u, y + u, u, u}, color);
+      canvas.fill({x + 8 * u, y + u, u, u}, color);
+      canvas.fill({x + 2 * u, y, u, u}, color);
+      canvas.fill({x + 9 * u, y, u, u}, color);
       break;
+    default:
+      canvas.fill({x + 3 * u, y + 3 * u, 6 * u, 6 * u}, color);
+      break;
+  }
+  (void)index;
+}
+
+void drawPageTitleIcon(Canvas& canvas, int x, int y, int u, int pageIndex,
+                       std::uint16_t color) {
+  switch (pageIndex) {
+    case 1: {  // Wardrive location pin
+      canvas.fill({x + 3 * u, y, 4 * u, 2 * u}, color);
+      canvas.fill({x + 2 * u, y + 2 * u, 6 * u, 3 * u}, color);
+      canvas.fill({x + 3 * u, y + 5 * u, 4 * u, 2 * u}, color);
+      canvas.fill({x + 4 * u, y + 7 * u, 2 * u, 2 * u}, color);
+      canvas.fill({x + 4 * u, y + 2 * u, 2 * u, 2 * u}, kLight.bg);
+      break;
+    }
+    case 2: drawWifiIcon(canvas, x + u, y + u, u, color); break;
+    case 3: drawBleIcon(canvas, x + u, y + u, u, color); break;
+    case 4:
+      drawTabIcon(canvas, {x, y, 12 * u, 12 * u}, 4, color);
+      break;
+    case 5:
+      drawTabIcon(canvas, {x, y, 12 * u, 12 * u}, 5, color);
+      break;
+    default: break;
   }
 }
 
-void drawHeader(Canvas& canvas, const ScreenLayout& layout, const Snapshot& snapshot,
-                const Theme& theme) {
-  const int u = layout.unit;
-  canvas.fill({0, 0, layout.width, layout.status.y + layout.status.h}, theme.bg);
-  // Banner stays centered and keeps its exact aspect ratio (136x40 raster).
-  const std::uint16_t* banner = snapshot.darkTheme ? brand::kBannerDark : brand::kBanner;
-  const int bannerWidth = brand::kBannerWidth * u;
-  canvas.bitmap((layout.width - bannerWidth) / 2, 0,
-                brand::kBannerWidth, brand::kBannerHeight, banner, u);
+void drawChevronRight(Canvas& canvas, int x, int y, std::uint16_t color, int u) {
+  canvas.fill({x, y, u, u}, color);
+  canvas.fill({x + u, y + u, u, u}, color);
+  canvas.fill({x + 2 * u, y + 2 * u, u, u}, color);
+  canvas.fill({x + u, y + 3 * u, u, u}, color);
+  canvas.fill({x, y + 4 * u, u, u}, color);
+}
 
-  // Compact status row: Wi-Fi on/off toggle, BLE on/off toggle,
-  // battery charge, GPS fix status. Each toggle shows depressed
-  // (filled accent) when its radio is on.
-  const Rect status = layout.status;
-  const int colW = layout.width / 4;
-  auto colX = [&](int index) { return index * colW + 4 * u; };
-  const int textH = 8 * u;
-  const int iconY = status.y + (status.h - 10 * u) / 2;
-  const int textY = status.y + (status.h - textH) / 2;
-  const int textW = colW - 16 * u;
-
-  // Col 1: Wi-Fi toggle button.
-  const int col1 = colX(0);
-  drawCategoryIcon(canvas, {col1, iconY, 10 * u, 10 * u}, 4,
-                   snapshot.wifiEnabled ? theme.amber : theme.muted);
-  canvas.tiny({col1 + 11 * u, textY, textW, textH}, "Wifi",
-              snapshot.wifiEnabled ? theme.ink : theme.muted,
-              theme.bg, u, false, 5);
-  const Rect wifiBtn{col1 + 11 * u + textW + 2 * u, iconY, 10 * u, 10 * u};
-  canvas.fill(wifiBtn, snapshot.wifiEnabled ? theme.amber : theme.card);
-  canvas.border(wifiBtn, snapshot.wifiEnabled ? theme.amber : theme.outline);
-  canvas.tiny(wifiBtn, snapshot.wifiEnabled ? "1" : "0",
-              snapshot.wifiEnabled ? theme.onAmber : theme.ink, u, true);
-
-  // Col 2: BLE toggle button.
-  const int col2 = colX(1);
-  drawBleIcon(canvas, col2 + 1 * u, iconY, u,
-              snapshot.bleEnabled ? theme.amber : theme.muted);
-  canvas.tiny({col2 + 12 * u, textY, textW, textH}, "Ble",
-              snapshot.bleEnabled ? theme.ink : theme.muted,
-              theme.bg, u, false, 5);
-  const Rect bleBtn{col2 + 12 * u + textW + 2 * u, iconY, 10 * u, 10 * u};
-  canvas.fill(bleBtn, snapshot.bleEnabled ? theme.amber : theme.card);
-  canvas.border(bleBtn, snapshot.bleEnabled ? theme.amber : theme.outline);
-  canvas.tiny(bleBtn, snapshot.bleEnabled ? "1" : "0",
-              snapshot.bleEnabled ? theme.onAmber : theme.ink, u, true);
-
-  // Col 3: Battery charge.
-  const int col3 = colX(2);
-  drawCategoryIcon(canvas, {col3, iconY, 10 * u, 10 * u}, 8, theme.muted);
-  char batLabel[16];
-  if (snapshot.batteryPercent == 255) {
-    std::snprintf(batLabel, sizeof(batLabel), "Bat N/A");
-  } else {
-    std::snprintf(batLabel, sizeof(batLabel), "Bat %u%%", snapshot.batteryPercent);
+void drawSignalBars(Canvas& canvas, int x, int y, int level, int u,
+                    const Theme& theme) {
+  for (int i = 0; i < 4; ++i) {
+    const int h = (i + 1) * 2 * u;
+    const std::uint16_t c = i < level ? (level >= 3 ? theme.leaf : theme.amber)
+                                      : theme.barTrack;
+    canvas.fill({x + i * 3 * u, y + 8 * u - h, 2 * u, h}, c);
   }
-  canvas.tiny({col3 + 11 * u, textY, textW, textH}, batLabel,
-              snapshot.batteryPercent <= 20 && snapshot.batteryPercent != 255
-                  ? theme.amber : theme.muted,
-              theme.bg, u, false, 5);
+}
 
-  // Col 4: GPS fix status.
-  const int col4 = colX(3);
-  drawCategoryIcon(canvas, {col4, iconY, 10 * u, 10 * u}, 1,
-                   snapshot.gpsHasFix ? theme.leaf : theme.muted);
-  canvas.tiny({col4 + 11 * u, textY, textW, textH}, snapshot.gpsStatusText,
-              snapshot.gpsHasFix ? theme.leaf : theme.muted,
-              theme.bg, u, false, 5);
+void drawBatteryIcon(Canvas& canvas, int x, int y, int u, int percent,
+                     const Theme& theme) {
+  const std::uint16_t c = percent <= 20 && percent != 255 ? theme.amber : theme.leaf;
+  canvas.border({x, y, 8 * u, 6 * u}, c);
+  canvas.fill({x + 8 * u, y + 2 * u, 2 * u, 2 * u}, c);
+  int fillUnits = percent == 255 ? 0 : percent * 5 / 100;
+  if (fillUnits < 0) fillUnits = 0;
+  if (fillUnits > 5) fillUnits = 5;
+  if (fillUnits > 0) canvas.fill({x + 2 * u, y + 2 * u, fillUnits * u, 2 * u}, c);
+}
 
-  canvas.fill({status.x + 6 * u, status.y + status.h - 1,
-               layout.width - 12 * u, 1},
-              theme.divider);
-  (void)layout.header;
+void drawSdIcon(Canvas& canvas, int x, int y, int u, bool ok,
+                const Theme& theme) {
+  const std::uint16_t c = ok ? theme.leaf : theme.muted;
+  canvas.fill({x + u, y, 6 * u, 9 * u}, c);
+  canvas.fill({x + 7 * u, y + u, u, 2 * u}, c);
+  canvas.fill({x + 2 * u, y + 3 * u, u, 2 * u}, theme.brand);
+  canvas.fill({x + 4 * u, y + 3 * u, u, 2 * u}, theme.brand);
+  canvas.fill({x + 2 * u, y + 6 * u, 4 * u, u}, theme.brand);
+}
+
+void drawGpsPinIcon(Canvas& canvas, int x, int y, int u, bool fix,
+                    const Theme& theme) {
+  const std::uint16_t c = fix ? theme.leaf : theme.muted;
+  canvas.fill({x + 2 * u, y, 4 * u, 2 * u}, c);
+  canvas.fill({x + u, y + 2 * u, 6 * u, 3 * u}, c);
+  canvas.fill({x + 2 * u, y + 5 * u, 4 * u, 2 * u}, c);
+  canvas.fill({x + 3 * u, y + 7 * u, 2 * u, 2 * u}, c);
+  canvas.fill({x + 3 * u, y + 2 * u, 2 * u, 2 * u}, theme.brand);
+}
+
+struct HeaderStatusBoxes {
+  Rect chevron, batteryText, batteryIcon, sdText, sdIcon, gpsText, gpsIcon;
+};
+
+HeaderStatusBoxes headerStatusBoxes(const ScreenLayout& layout) {
+  const int u = layout.unit;
+  const int headerH = layout.header.h;
+  const int lineTop = (headerH - 18 * u) / 2;
+  HeaderStatusBoxes boxes{};
+  // Right side: chevron first, then battery, SD and GPS blocks right-to-left.
+  // The battery field reserves a fixed four-character width so its percentage
+  // changes never shift the SD/GPS blocks and can be updated independently.
+  boxes.chevron = {layout.width - 13 * u, (headerH - 5 * u) / 2 - u, 10 * u,
+                   7 * u};
+  int cursor = layout.width - 14 * u;
+  boxes.batteryText = {cursor - 20 * u, 0, 20 * u, headerH};
+  cursor -= 20 * u + 2 * u;
+  boxes.batteryIcon = {cursor - 10 * u, (headerH - 6 * u) / 2, 10 * u, 6 * u};
+  cursor -= 10 * u + 2 * u;
+  boxes.sdText = {cursor - 10 * u, lineTop, 10 * u, 18 * u};
+  cursor -= 10 * u + u;
+  boxes.sdIcon = {cursor - 7 * u, (headerH - 9 * u) / 2, 7 * u, 9 * u};
+  cursor -= 7 * u + 2 * u;
+  boxes.gpsText = {cursor - 15 * u, lineTop, 15 * u, 18 * u};
+  cursor -= 15 * u + u;
+  boxes.gpsIcon = {cursor - 7 * u, (headerH - 10 * u) / 2, 7 * u, 10 * u};
+  return boxes;
+}
+
+inline constexpr std::uint8_t kHeaderStatusGps = 1u << 0;
+inline constexpr std::uint8_t kHeaderStatusSd = 1u << 1;
+inline constexpr std::uint8_t kHeaderStatusBattery = 1u << 2;
+inline constexpr std::uint8_t kHeaderStatusChevron = 1u << 3;
+inline constexpr std::uint8_t kHeaderStatusAll = 0x0Fu;
+
+void drawHeaderStatusPart(Canvas& canvas, const ScreenLayout& layout,
+                          const Snapshot& snapshot, const Theme& theme,
+                          bool menuOpen, std::uint8_t parts) {
+  const int u = layout.unit;
+  const int headerH = layout.header.h;
+  const int lineTop = (headerH - 18 * u) / 2;
+  const HeaderStatusBoxes boxes = headerStatusBoxes(layout);
+
+  if (parts & kHeaderStatusChevron) {
+    canvas.fill(boxes.chevron, theme.brand);
+    drawChevron(canvas, layout.width - 11 * u, (headerH - 5 * u) / 2, menuOpen,
+                theme.onBrand, u);
+  }
+
+  if (parts & kHeaderStatusBattery) {
+    canvas.fill(boxes.batteryText, theme.brand);
+    char batText[8];
+    if (snapshot.batteryPercent == 255) {
+      std::snprintf(batText, sizeof(batText), "N/A");
+    } else {
+      std::snprintf(batText, sizeof(batText), "%u%%", snapshot.batteryPercent);
+    }
+    canvas.tinyRight(boxes.batteryText, batText, theme.onBrand, theme.brand, u,
+                     5);
+    canvas.fill(boxes.batteryIcon, theme.brand);
+    drawBatteryIcon(canvas, boxes.batteryIcon.x, boxes.batteryIcon.y, u,
+                    snapshot.batteryPercent, theme);
+  }
+
+  if (parts & kHeaderStatusSd) {
+    canvas.fill(boxes.sdText, theme.brand);
+    canvas.tiny({boxes.sdText.x, lineTop, boxes.sdText.w, 9 * u}, "SD",
+                theme.onBrand, theme.brand, u, false, 5);
+    canvas.tiny({boxes.sdText.x, lineTop + 9 * u, boxes.sdText.w, 9 * u},
+                snapshot.sdUp ? "OK" : "No",
+                snapshot.sdUp ? theme.leaf : theme.muted, theme.brand, u, false,
+                5);
+    canvas.fill(boxes.sdIcon, theme.brand);
+    drawSdIcon(canvas, boxes.sdIcon.x, boxes.sdIcon.y, u, snapshot.sdUp,
+               theme);
+  }
+
+  if (parts & kHeaderStatusGps) {
+    canvas.fill(boxes.gpsText, theme.brand);
+    canvas.tiny({boxes.gpsText.x, lineTop, boxes.gpsText.w, 9 * u}, "GPS",
+                theme.onBrand, theme.brand, u, false, 5);
+    canvas.tiny({boxes.gpsText.x, lineTop + 9 * u, boxes.gpsText.w, 9 * u},
+                snapshot.gpsHasFix ? "Fix" : "No",
+                snapshot.gpsHasFix ? theme.leaf : theme.muted, theme.brand, u,
+                false, 5);
+    canvas.fill(boxes.gpsIcon, theme.brand);
+    drawGpsPinIcon(canvas, boxes.gpsIcon.x, boxes.gpsIcon.y, u,
+                   snapshot.gpsHasFix, theme);
+  }
+}
+
+void drawHeader(Canvas& canvas, const ScreenLayout& layout,
+                const Snapshot& snapshot, const Theme& theme, bool full,
+                bool menuOpen) {
+  const int u = layout.unit;
+  if (full) {
+    canvas.fill(layout.header, theme.brand);
+    const std::uint16_t* banner =
+        snapshot.darkTheme ? brand::kBannerDark : brand::kBanner;
+    canvas.bitmap(2 * u, u, brand::kBannerWidth, brand::kBannerHeight, banner,
+                  u);
+  }
+  // Update only the individual status cells so a changing battery/GPS/SD
+  // value never blanks the whole right-hand header strip.
+  drawHeaderStatusPart(canvas, layout, snapshot, theme, menuOpen,
+                       kHeaderStatusAll);
+  if (full) canvas.fill({0, layout.header.h - u, layout.width, u}, theme.outline);
+}
+
+void drawHeaderPopover(Canvas& canvas, const ScreenLayout& layout,
+                       const Snapshot& snapshot, const Theme& theme) {
+  const int u = layout.unit;
+  const Rect pop = layout.headerPopover();
+  canvas.fill(pop, theme.popoverBg);
+  canvas.border(pop, theme.popoverOutline);
+  // Subtle inner highlight to suggest the rounded mockup popover.
+  canvas.fill({pop.x + u, pop.y + u, pop.w - 2 * u, u}, theme.elevated);
+  constexpr const char* labels[3] = {"Wi-Fi", "BLE", "LoRa"};
+  const bool states[3] = {snapshot.wifiEnabled, snapshot.bleEnabled,
+                          snapshot.loraActive};
+  for (int i = 0; i < 3; ++i) {
+    const Rect row = layout.headerPopoverRow(i);
+    canvas.tiny({row.x, row.y, row.w - 24 * u, row.h}, labels[i], theme.ink,
+                theme.popoverBg, u, false, 5);
+    const Rect sw = layout.headerSwitch(i);
+    const std::uint16_t track = states[i] ? theme.switchOn : theme.switchOff;
+    canvas.fill(sw, track);
+    const int knobW = sw.h - 2 * u;
+    const int knobX = states[i] ? sw.x + sw.w - knobW - u : sw.x + u;
+    canvas.fill({knobX, sw.y + u, knobW, sw.h - 2 * u}, theme.switchKnob);
+  }
+}
+
+void drawHeaderPopoverSwitch(Canvas& canvas, const ScreenLayout& layout,
+                             const Snapshot& snapshot, const Theme& theme,
+                             int index) {
+  if (index < 0 || index >= 3) return;
+  const int u = layout.unit;
+  const bool states[3] = {snapshot.wifiEnabled, snapshot.bleEnabled,
+                          snapshot.loraActive};
+  const Rect sw = layout.headerSwitch(index);
+  canvas.fill(sw, states[index] ? theme.switchOn : theme.switchOff);
+  const int knobW = sw.h - 2 * u;
+  const int knobX =
+      states[index] ? sw.x + sw.w - knobW - u : sw.x + u;
+  canvas.fill({knobX, sw.y + u, knobW, sw.h - 2 * u}, theme.switchKnob);
+}
+
+int footerActiveIndex(Page page) {
+  switch (page) {
+    case Page::Overview: return 0;
+    case Page::Wardrive: return 1;
+    case Page::Wifi: return 2;
+    case Page::Bluetooth: return 3;
+    case Page::Drone: return 4;
+    case Page::Lora: return 5;
+    default: return -1;
+  }
+}
+
+void drawFooterTab(Canvas& canvas, const ScreenLayout& layout, int index,
+                   int active, const Theme& theme) {
+  const int u = layout.unit;
+  constexpr const char* labels[6] = {"Overview", "Wardrive", "Wi-Fi",
+                                     "Bluetooth", "Drone", "LoRa"};
+  const Rect tab = layout.tab(index);
+  // Keep the amber accent hairline along the top of the footer untouched.
+  canvas.fill({tab.x, layout.footer.y + u, tab.w, layout.footer.h - u},
+              theme.brand);
+  const bool isActive = index == active;
+  const std::uint16_t bg = isActive ? theme.tabActiveBg : theme.brand;
+  const std::uint16_t ink = isActive ? theme.tabActiveInk : theme.footerInk;
+  if (isActive) {
+    const Rect tile = inset(tab, 2 * u);
+    canvas.fill(tile, theme.tabActiveBg);
+    canvas.border(tile, theme.amber);
+  }
+  const int iconSize = 12 * u;
+  const Rect iconBox{tab.x + (tab.w - iconSize) / 2, tab.y + 5 * u,
+                     iconSize, iconSize};
+  drawTabIcon(canvas, iconBox, index, ink);
+  canvas.tiny({tab.x, tab.y + 21 * u, tab.w, 10 * u}, labels[index], ink, bg, u,
+              true, 5);
 }
 
 void drawFooter(Canvas& canvas, const ScreenLayout& layout, Page page,
                 const Theme& theme) {
   const int u = layout.unit;
   canvas.fill(layout.footer, theme.brand);
-  canvas.fill({layout.footer.x, layout.footer.y, layout.footer.w, 1},
-              theme.amber);
-  int active = 0;
-  switch (page) {
-    case Page::Overview: active = 0; break;
-    case Page::Map: active = 1; break;
-    case Page::Devices: active = 2; break;
-    case Page::Logs: active = 3; break;
-    case Page::Settings: active = 4; break;
-    case Page::Gps: active = 5; break;
-    case Page::GoodKarma:
-    case Page::CollectionsEap: active = 4; break;
-  }
-  constexpr const char* labels[] = {"Overview", "Map", "Devices", "Logs", "Settings", "GPS"};
-  for (int i = 0; i < 6; ++i) {
-    const Rect tab = layout.tab(i);
-    const bool isActive = i == active;
-    const std::uint16_t iconColor = isActive ? theme.amber : theme.footerInk;
-    const std::uint16_t labelColor = isActive ? theme.amber : theme.footerInk;
-    const int iconSize = 12 * u;
-    const Rect iconBox{tab.x + (tab.w - iconSize) / 2, tab.y + 5 * u,
-                       iconSize, iconSize};
-    drawTabIcon(canvas, iconBox, i, iconColor);
-    canvas.tiny({tab.x, tab.y + 20 * u, tab.w, 11 * u}, labels[i], labelColor,
-                theme.brand, u, true, 5);
-    if (isActive) {
-      const int underlineWidth = std::max(12 * u, tab.w - 16 * u);
-      canvas.fill({tab.x + (tab.w - underlineWidth) / 2, tab.y + tab.h - 4 * u,
-                   underlineWidth, 2 * u},
-                  theme.amber);
-    }
-  }
+  canvas.fill({layout.footer.x, layout.footer.y, layout.footer.w, u},
+              theme.tabActiveBg);
+  const int active = footerActiveIndex(page);
+  for (int i = 0; i < 6; ++i)
+    drawFooterTab(canvas, layout, i, active, theme);
+}
+
+// Repaint only the old and new active footer tiles so switching pages never
+// flashes the whole navigation bar.
+void drawFooterUpdate(Canvas& canvas, const ScreenLayout& layout, Page oldPage,
+                      Page newPage, const Theme& theme) {
+  const int oldActive = footerActiveIndex(oldPage);
+  const int newActive = footerActiveIndex(newPage);
+  if (oldActive == newActive) return;
+  if (oldActive >= 0)
+    drawFooterTab(canvas, layout, oldActive, newActive, theme);
+  if (newActive >= 0)
+    drawFooterTab(canvas, layout, newActive, newActive, theme);
 }
 
 int drawSplashScreen(bsp::Display& display) {
@@ -936,6 +1205,11 @@ enum RowKind : std::uint8_t {
   kRowDiscard
 };
 
+// Shared scratch buffer for settings hit-testing/rendering. All callers run on
+// the main UI task, so a single static buffer keeps the ESP32 stack small.
+SettingsRow gSettingsRows[kMaxSettingsRows];
+SettingsRow gSettingsRowsPrev[kMaxSettingsRows];
+
 int fieldRowHeightUnits(int category, int index, const Snapshot& snapshot,
                         const UiState& ui) {
   const FieldControl control = fieldControl(category, index);
@@ -1064,66 +1338,728 @@ Rect apiRevealRect(const SettingsRow& row, int u) {
   return {box.x + box.w - w, box.y, w, box.h};
 }
 
-// ---------------------------------------------------------------------------
-// No basemap is drawn until a georeferenced SD tile renderer is available.
-// An empty state avoids presenting invented roads, routes, or observations.
-// ---------------------------------------------------------------------------
-void drawMapIllustration(Canvas& canvas, Rect box, const Snapshot& snapshot,
-                         const UiState& ui, const Theme& theme, int zoom,
-                         bool controls, const ScreenLayout& layout) {
-  (void)snapshot;
-  (void)zoom;
-  const int u = layout.unit;
-  canvas.fill(box, theme.mapBase);
-  canvas.border(box, theme.outline);
-  canvas.tiny({box.x + 6 * u, box.y + box.h / 2 - 14 * u,
-               box.w - 12 * u, 12 * u}, "NO OFFLINE MAP", theme.ink,
-              theme.mapBase, u, true);
-  canvas.tiny({box.x + 6 * u, box.y + box.h / 2,
-               box.w - 12 * u, 12 * u}, "No GNSS fix", theme.muted,
-              theme.mapBase, u, true);
-  if (controls) {
-    const Rect in = layout.mapZoomButton(ui, true);
-    const Rect out = layout.mapZoomButton(ui, false);
-    for (int i = 0; i < 2; ++i) {
-      const Rect r = i == 0 ? in : out;
-      canvas.fill(r, theme.card);
-      canvas.border(r, theme.outline);
-      canvas.text(r, i == 0 ? "+" : "-", theme.ink, theme.card, u, true);
-    }
+void formatCompactNumber(unsigned value, char* out, std::size_t size) {
+  if (value >= 1000000) {
+    std::snprintf(out, size, "%lu.%luM",
+                  static_cast<unsigned long>(value / 1000000),
+                  static_cast<unsigned long>((value / 100000) % 10));
+  } else if (value >= 10000) {
+    std::snprintf(out, size, "%lu.%luk",
+                  static_cast<unsigned long>(value / 1000),
+                  static_cast<unsigned long>((value / 100) % 10));
+  } else if (value >= 1000) {
+    std::snprintf(out, size, "%lu,%03lu",
+                  static_cast<unsigned long>(value / 1000),
+                  static_cast<unsigned long>(value % 1000));
+  } else {
+    std::snprintf(out, size, "%lu", static_cast<unsigned long>(value));
   }
 }
 
-constexpr int kOverviewHeight = 400;
-constexpr int kMapHeight = 280;
-constexpr int kLogsHeight = 292;
-
-std::uint16_t signalColor(int rssi, const Theme& theme) {
-  return rssi >= -60 ? theme.leaf : theme.amber;
+std::uint16_t blend565(std::uint16_t a, std::uint16_t b, int t, int max) {
+  if (max <= 1) return b;
+  if (t < 0) t = 0;
+  if (t > max) t = max;
+  auto mix = [t, max](unsigned x, unsigned y) {
+    return static_cast<unsigned>((static_cast<int>(x) * (max - t) +
+                                  static_cast<int>(y) * t) / max);
+  };
+  const unsigned ar = (a >> 11) & 0x1F, ag = (a >> 5) & 0x3F, ab = a & 0x1F;
+  const unsigned br = (b >> 11) & 0x1F, bg = (b >> 5) & 0x3F, bb = b & 0x1F;
+  return static_cast<std::uint16_t>((mix(ar, br) << 11) |
+                                    (mix(ag, bg) << 5) | mix(ab, bb));
 }
 
-void drawTrendLine(Canvas& canvas, Rect plot, const unsigned* values,
-                   int count, unsigned maxValue, std::uint16_t color, int u) {
-  if (count < 2) return;
-  if (maxValue == 0) maxValue = 1;
-  const int left = plot.x;
-  const int right = plot.x + plot.w;
-  const int bottom = plot.y + plot.h - 2 * u;
-  const int top = plot.y + 2 * u;
-  auto point = [&](int index, int* px, int* py) {
-    *px = left + (right - left) * index / (count - 1);
-    const unsigned v = std::min(values[index], maxValue);
-    *py = bottom - static_cast<int>((bottom - top) * v / maxValue);
-  };
-  for (int i = 0; i + 1 < count; ++i) {
-    int x0, y0, x1, y1;
-    point(i, &x0, &y0);
-    point(i + 1, &x1, &y1);
-    const int steps = std::max(2, std::max(std::abs(x1 - x0), std::abs(y1 - y0)) / (2 * u));
-    for (int s = 0; s <= steps; ++s) {
-      const int x = x0 + (x1 - x0) * s / steps;
-      const int y = y0 + (y1 - y0) * s / steps;
-      canvas.fill({x - u, y - u, 2 * u, 2 * u}, color);
+void drawLine(Canvas& canvas, int x0, int y0, int x1, int y1,
+              std::uint16_t color, int thickness, int u) {
+  const int dx = x1 - x0;
+  const int dy = y1 - y0;
+  int steps = std::abs(dx);
+  if (std::abs(dy) > steps) steps = std::abs(dy);
+  if (steps < 1) {
+    canvas.fill({x0, y0, thickness, thickness}, color);
+    return;
+  }
+  for (int i = 0; i <= steps; ++i) {
+    const int x = x0 + dx * i / steps;
+    const int y = y0 + dy * i / steps;
+    canvas.fill({x - thickness / 2, y - thickness / 2, thickness, thickness},
+                color);
+  }
+  (void)u;
+}
+
+void drawBadge(Canvas& canvas, int rightEdge, int y, const char* text, bool on,
+               const Theme& theme, int u) {
+  const int textW = strLen(text) * 5 * u;
+  const int w = textW + 13 * u;
+  const Rect r{rightEdge - w, y, w, 13 * u};
+  const std::uint16_t bg = on ? theme.badgeBg : theme.elevated;
+  const std::uint16_t fg = on ? theme.badgeInk : theme.muted;
+  canvas.fill(r, bg);
+  canvas.fill({r.x + 4 * u, r.y + 5 * u, 3 * u, 3 * u}, fg);
+  canvas.tiny({r.x + 9 * u, r.y, w - 10 * u, r.h}, text, fg, bg, u, false, 5);
+}
+
+void drawSubTabsPills(Canvas& canvas, const ScreenLayout& layout,
+                      const char* const* labels, int count, int active,
+                      const Theme& theme) {
+  const int u = layout.unit;
+  const int spacing = count >= 4 ? 5 : 6;
+  for (int i = 0; i < count; ++i) {
+    const Rect r = layout.subTab(i, count);
+    const Rect pill = inset(r, u);
+    const bool isActive = i == active;
+    const std::uint16_t fill = isActive ? theme.amber : theme.subTabBg;
+    const std::uint16_t fg = isActive ? theme.onAmber : theme.subTabInk;
+    canvas.fill(pill, fill);
+    canvas.tiny(pill, labels[i], fg, fill, u, true, spacing);
+  }
+}
+
+void drawSubTabs(Canvas& canvas, const ScreenLayout& layout,
+                 const char* const* labels, int count, int active,
+                 const Theme& theme) {
+  canvas.fill(layout.pageTabs(), theme.subTabBg);
+  drawSubTabsPills(canvas, layout, labels, count, active, theme);
+}
+
+void drawPageTop(Canvas& canvas, const ScreenLayout& layout, int pageIndex,
+                 const char* title, const char* badge, bool badgeOn,
+                 const char* const* tabs, int tabCount, int activeTab,
+                 const Theme& theme) {
+  const int u = layout.unit;
+  const Rect titleRect = layout.pageTitle();
+  // Repaint only the page title strip (not the whole content/page body) so a
+  // title/badge change never blanks the cards below it.
+  canvas.fill(titleRect, theme.bg);
+  int textX = titleRect.x;
+  if (pageIndex > 0) {
+    drawPageTitleIcon(canvas, titleRect.x, titleRect.y + 2 * u, u, pageIndex,
+                      theme.heading);
+    textX += 17 * u;
+  }
+  const int textW = titleRect.x + titleRect.w - textX;
+  canvas.text({textX, titleRect.y, textW, titleRect.h}, title, theme.heading,
+              theme.bg, 2 * u);
+  if (badge != nullptr) {
+    drawBadge(canvas, titleRect.x + titleRect.w, titleRect.y + 2 * u, badge,
+              badgeOn, theme, u);
+  }
+  drawSubTabs(canvas, layout, tabs, tabCount, activeTab, theme);
+}
+
+void drawPageTabsPartial(Canvas& canvas, const ScreenLayout& layout,
+                         const Snapshot& snapshot, const UiState& ui,
+                         const Theme& theme) {
+  switch (ui.page) {
+    case Page::Overview: {
+      constexpr const char* tabs[3] = {"Live", "All time", "Recent"};
+      drawSubTabsPills(canvas, layout, tabs, 3, ui.overviewTab, theme);
+      break;
+    }
+    case Page::Wardrive: {
+      constexpr const char* tabs[3] = {"Live", "Map", "History"};
+      drawSubTabsPills(canvas, layout, tabs, 3, ui.wardriveTab, theme);
+      break;
+    }
+    case Page::Wifi: {
+      constexpr const char* tabs[4] = {"Discover", "Channels", "Reconnect",
+                                       "Tools"};
+      drawSubTabsPills(canvas, layout, tabs, 4, ui.wifiTab, theme);
+      break;
+    }
+    case Page::Bluetooth: {
+      constexpr const char* tabs[3] = {"Nearby", "Signals", "History"};
+      drawSubTabsPills(canvas, layout, tabs, 3, ui.bleTab, theme);
+      break;
+    }
+    case Page::Drone: {
+      constexpr const char* tabs[3] = {"Remote ID", "Alerts", "History"};
+      drawSubTabsPills(canvas, layout, tabs, 3, ui.droneTab, theme);
+      break;
+    }
+    case Page::Lora: {
+      constexpr const char* tabs[3] = {"Status", "Traffic", "History"};
+      drawSubTabsPills(canvas, layout, tabs, 3, ui.loraTab, theme);
+      break;
+    }
+    default:
+      (void)snapshot;
+      break;
+  }
+}
+
+void beginBody(Canvas& canvas, const ScreenLayout& layout, const Theme& theme) {
+  (void)theme;
+  const Rect body = layout.pageBody();
+  // Never blank the whole body: pages paint card panels and only the exposed
+  // background strips themselves, so scroll/tab changes do not flash.
+  canvas.clipIntersect(body);
+}
+
+// Fill only the exposed background below the last card of a page body.
+void fillBodyBelow(Canvas& canvas, const Rect& body, const Theme& theme,
+                   int top) {
+  const int height = body.y + body.h - top;
+  if (height > 0) canvas.fill({body.x, top, body.w, height}, theme.bg);
+}
+
+void drawCardTitle(Canvas& canvas, Rect card, const char* title,
+                   const Theme& theme, int u) {
+  const Rect area{card.x + 5 * u, card.y + 3 * u, card.w - 10 * u, 11 * u};
+  if (strLen(title) * 8 * u <= area.w) {
+    canvas.text(area, title, theme.heading, theme.card, u);
+  } else {
+    canvas.tiny(area, title, theme.heading, theme.card, u, false, 5);
+  }
+}
+
+void drawTitlesRow(Canvas& canvas, Rect card, int x, int y, int w,
+                   const char* label, const char* value, std::uint16_t valueColor,
+                   const Theme& theme, int u) {
+  (void)card;
+  canvas.tiny({x, y, w, 10 * u}, label, theme.muted, theme.card, u, false, 5);
+  if (value != nullptr) {
+    canvas.tinyRight({x, y, w, 10 * u}, value, valueColor, theme.card, u, 5);
+  }
+}
+
+void drawCountRow(Canvas& canvas, int x, int y, int w, const char* label,
+                  const char* value, std::uint16_t valueColor,
+                  const Theme& theme, int u) {
+  canvas.tiny({x, y, w, 11 * u}, label, theme.muted, theme.card, u, false, 5);
+  if (value != nullptr) {
+    canvas.tinyRight({x, y, w, 11 * u}, value, valueColor, theme.card, u, 5);
+  }
+}
+
+void drawDemoMap(Canvas& canvas, Rect box, const Theme& theme, int u) {
+  canvas.fill(box, theme.mapBase);
+  canvas.border(box, theme.outline);
+  const int x = box.x;
+  const int y = box.y;
+  const int w = box.w;
+  const int h = box.h;
+  // Park / block patches for a clean schematic basemap.
+  canvas.fill({x + w * 10 / 100, y + h * 10 / 100, w * 20 / 100, h * 16 / 100},
+              theme.mapPark);
+  canvas.fill({x + w * 68 / 100, y + h * 55 / 100, w * 20 / 100, h * 18 / 100},
+              theme.mapPark);
+  canvas.fill({x + w * 58 / 100, y + h * 12 / 100, w * 22 / 100, h * 14 / 100},
+              theme.mapBlock);
+  // Roads.
+  const int roadThickness = 2 * u;
+  const int hRoads[3] = {28, 50, 72};
+  for (int i = 0; i < 3; ++i) {
+    canvas.fill({x, y + h * hRoads[i] / 100, w, roadThickness}, theme.mapRoad);
+  }
+  const int vRoads[3] = {26, 54, 78};
+  for (int i = 0; i < 3; ++i) {
+    canvas.fill({x + w * vRoads[i] / 100, y, roadThickness, h}, theme.mapRoad);
+  }
+  // Schematic survey route.
+  static const int kRoute[][2] = {
+      {18, 25}, {42, 20}, {55, 34}, {50, 52}, {68, 60},
+      {63, 78}, {36, 82}, {20, 68}, {24, 45}, {18, 25}};
+  for (int i = 0; i + 1 < 10; ++i) {
+    const int x0 = x + w * kRoute[i][0] / 100;
+    const int y0 = y + h * kRoute[i][1] / 100;
+    const int x1 = x + w * kRoute[i + 1][0] / 100;
+    const int y1 = y + h * kRoute[i + 1][1] / 100;
+    drawLine(canvas, x0, y0, x1, y1, theme.mapRoute, 2 * u, u);
+  }
+  const int sx = x + w * kRoute[0][0] / 100;
+  const int sy = y + h * kRoute[0][1] / 100;
+  canvas.fill({sx - 3 * u, sy - 3 * u, 6 * u, 6 * u}, theme.mapWifi);
+  const int ex = x + w * kRoute[3][0] / 100;
+  const int ey = y + h * kRoute[3][1] / 100;
+  canvas.fill({ex - 3 * u, ey - 3 * u, 6 * u, 6 * u}, theme.amber);
+  canvas.fill({ex - u, ey - u, 2 * u, 2 * u}, theme.brand);
+  // Scale bar and honest DEMO banner.
+  const int scaleY = y + h - 5 * u;
+  canvas.fill({x + 4 * u, scaleY, 24 * u, u}, theme.ink);
+  canvas.fill({x + 4 * u, scaleY - 2 * u, u, 3 * u}, theme.ink);
+  canvas.fill({x + 27 * u, scaleY - 2 * u, u, 3 * u}, theme.ink);
+  canvas.fill({x + 3 * u, scaleY - 12 * u, 30 * u, 10 * u}, theme.mapBase);
+  canvas.tiny({x + 4 * u, scaleY - 12 * u, 28 * u, 10 * u}, "500 m", theme.ink,
+              theme.mapBase, u, false, 5);
+  const int demoW = 42 * u;
+  const int dx = x + w - demoW - 2 * u;
+  const int dy = y + h - 13 * u;
+  canvas.fill({dx - u, dy, demoW, 11 * u}, theme.mapBase);
+  canvas.tiny({dx, dy, demoW - 2 * u, 11 * u}, "DEMO MAP", theme.muted,
+              theme.mapBase, u, false, 5);
+}
+
+// Geometry shared by Overview rendering and hit testing.
+Rect overviewRecentCardRect(const ScreenLayout& layout, const UiState& ui) {
+  const int u = layout.unit;
+  const Rect body = layout.pageBody();
+  const int y = body.y - ui.scroll[static_cast<int>(Page::Overview)] +
+                (46 + 3 + 54 + 3) * u;
+  return {body.x, y, body.w, 88 * u};
+}
+
+Rect overviewRecentPillRect(const ScreenLayout& layout, const UiState& ui,
+                            int index) {
+  const int u = layout.unit;
+  const Rect card = overviewRecentCardRect(layout, ui);
+  constexpr const char* labels[3] = {"All", "Wi-Fi", "BLE"};
+  int widths[3];
+  for (int i = 0; i < 3; ++i) widths[i] = strLen(labels[i]) * 5 * u + 8 * u;
+  const int gap = 2 * u;
+  const int total = widths[0] + widths[1] + widths[2] + gap * 2;
+  int x = card.x + card.w - 18 * u - total;
+  const int y = card.y + 74 * u;
+  for (int i = 0; i < index; ++i) x += widths[i] + gap;
+  return {x, y, widths[index], 12 * u};
+}
+
+Rect overviewRecentToggleRect(const ScreenLayout& layout, const UiState& ui) {
+  const int u = layout.unit;
+  const Rect card = overviewRecentCardRect(layout, ui);
+  return {card.x + card.w - 15 * u, card.y + 72 * u, 15 * u, 16 * u};
+}
+
+Rect wardrivePositionCardRect(const ScreenLayout& layout, const UiState& ui) {
+  const int u = layout.unit;
+  const Rect body = layout.pageBody();
+  const int top = body.y - ui.scroll[static_cast<int>(Page::Wardrive)];
+  const int leftW = body.w * 54 / 100;
+  const int rightX = body.x + leftW + 3 * u;
+  const int rightW = body.w - leftW - 3 * u;
+  return {rightX, top + 57 * u, rightW, 51 * u};
+}
+
+Rect overviewSummaryRect(const ScreenLayout& layout, const UiState& ui) {
+  const int u = layout.unit;
+  const Rect body = layout.pageBody();
+  const int y = body.y - ui.scroll[static_cast<int>(Page::Overview)];
+  return {body.x, y, body.w, 46 * u};
+}
+
+Rect overviewAllTimeRect(const ScreenLayout& layout, const UiState& ui) {
+  const int u = layout.unit;
+  const Rect body = layout.pageBody();
+  const Rect summary = overviewSummaryRect(layout, ui);
+  const int gap = 3 * u;
+  const int cardW = (body.w - gap) / 2;
+  return {body.x, summary.y + 49 * u, cardW, 54 * u};
+}
+
+Rect overviewChartRect(const ScreenLayout& layout, const UiState& ui) {
+  const int u = layout.unit;
+  const Rect body = layout.pageBody();
+  const Rect allTime = overviewAllTimeRect(layout, ui);
+  return {allTime.x + allTime.w + 3 * u, allTime.y,
+          body.x + body.w - (allTime.x + allTime.w + 3 * u), 54 * u};
+}
+
+void formatOverviewSummaryValues(const Snapshot& snapshot,
+                                 char values[4][16]) {
+  const std::uint32_t mins = snapshot.uptimeSeconds / 60;
+  const std::uint32_t secs = snapshot.uptimeSeconds % 60;
+  std::snprintf(values[0], 16, "%02lu:%02lu",
+                static_cast<unsigned long>(mins % 100),
+                static_cast<unsigned long>(secs));
+  formatCompactNumber(snapshot.wifi, values[1], 16);
+  formatCompactNumber(snapshot.ble, values[2], 16);
+  if (snapshot.wardriveDistanceMeters >= 1000.0) {
+    std::snprintf(values[3], 16, "%.1f km",
+                  snapshot.wardriveDistanceMeters / 1000.0);
+  } else if (snapshot.wardriveDistanceMeters > 0.0) {
+    std::snprintf(values[3], 16, "%.0f m", snapshot.wardriveDistanceMeters);
+  } else {
+    std::snprintf(values[3], 16, "0 m");
+  }
+}
+
+bool overviewRunning(const Snapshot& snapshot) {
+  return snapshot.wardriveActive || snapshot.wifiUp || snapshot.bleUp;
+}
+
+void drawOverviewSummaryBadge(Canvas& canvas, const ScreenLayout& layout,
+                              const Snapshot& snapshot, const UiState& ui,
+                              const Theme& theme) {
+  const int u = layout.unit;
+  const Rect wd = overviewSummaryRect(layout, ui);
+  const int maxW = 7 * 5 * u + 13 * u;  // "Running"
+  const Rect clear{wd.x + wd.w - 4 * u - maxW, wd.y + 4 * u, maxW, 13 * u};
+  canvas.fill(clear, theme.card);
+  const bool running = overviewRunning(snapshot);
+  drawBadge(canvas, wd.x + wd.w - 4 * u, wd.y + 4 * u,
+            running ? "Running" : "Idle", running, theme, u);
+}
+
+void drawOverviewSummaryValue(Canvas& canvas, const ScreenLayout& layout,
+                              const Snapshot& snapshot, const UiState& ui,
+                              const Theme& theme, int index) {
+  if (index < 0 || index > 3) return;
+  const int u = layout.unit;
+  const Rect wd = overviewSummaryRect(layout, ui);
+  const int statsY = wd.y + 19 * u;
+  const int colX[5] = {wd.x, wd.x + wd.w * 27 / 100, wd.x + wd.w * 50 / 100,
+                       wd.x + wd.w * 71 / 100, wd.x + wd.w};
+  const std::uint16_t statColors[4] = {theme.amber, theme.heading,
+                                       theme.heading, theme.amber};
+  char values[4][16];
+  formatOverviewSummaryValues(snapshot, values);
+  const int cx = colX[index];
+  const int cw = colX[index + 1] - cx;
+  // Clear only the value glyph band, leaving icons/labels/dividers untouched.
+  canvas.fill({cx + 15 * u, statsY + u, cw - 16 * u, 8 * u}, theme.card);
+  canvas.text({cx + 15 * u, statsY, cw - 16 * u, 10 * u}, values[index],
+              statColors[index], theme.card, u);
+}
+
+void drawOverviewSummaryCard(Canvas& canvas, const ScreenLayout& layout,
+                             const Snapshot& snapshot, const UiState& ui,
+                             const Theme& theme) {
+  const int u = layout.unit;
+  const Rect wd = overviewSummaryRect(layout, ui);
+  panel(canvas, wd, theme, theme.card, theme.cardBorder);
+  drawWifiIcon(canvas, wd.x + 5 * u, wd.y + 5 * u, u, theme.leaf);
+  canvas.text({wd.x + 19 * u, wd.y + 3 * u, wd.w - 74 * u, 12 * u},
+              "Wardrive (Live)", theme.heading, theme.card, u);
+  const bool running = overviewRunning(snapshot);
+  drawBadge(canvas, wd.x + wd.w - 4 * u, wd.y + 4 * u,
+            running ? "Running" : "Idle", running, theme, u);
+
+  const int statsY = wd.y + 19 * u;
+  const int colX[5] = {wd.x, wd.x + wd.w * 27 / 100, wd.x + wd.w * 50 / 100,
+                       wd.x + wd.w * 71 / 100, wd.x + wd.w};
+  const std::uint16_t statColors[4] = {theme.amber, theme.heading, theme.heading,
+                                       theme.amber};
+  char values[4][16];
+  formatOverviewSummaryValues(snapshot, values);
+  constexpr const char* statLabels[4] = {"Elapsed", "Wi-Fi", "BLE", "Distance"};
+  for (int i = 0; i < 4; ++i) {
+    if (i > 0) {
+      canvas.fill({colX[i] - u, statsY + 2 * u, u, 17 * u}, theme.divider);
+    }
+    const int cx = colX[i];
+    const int cw = colX[i + 1] - colX[i];
+    if (i == 0) {
+      canvas.border({cx + 4 * u, statsY + 3 * u, 8 * u, 8 * u}, theme.heading);
+      canvas.fill({cx + 6 * u, statsY + u, 4 * u, u}, theme.heading);
+      canvas.fill({cx + 8 * u, statsY + 5 * u, u, 3 * u}, theme.heading);
+      canvas.fill({cx + 8 * u, statsY + 8 * u, 3 * u, u}, theme.heading);
+    } else if (i == 1) {
+      drawWifiIcon(canvas, cx + 4 * u, statsY + 2 * u, u, theme.heading);
+    } else if (i == 2) {
+      drawBleIcon(canvas, cx + 4 * u, statsY + 2 * u, u, theme.heading);
+    } else {
+      drawGpsPinIcon(canvas, cx + 4 * u, statsY + 2 * u, u, true, theme);
+    }
+    canvas.text({cx + 15 * u, statsY, cw - 16 * u, 10 * u}, values[i],
+                statColors[i], theme.card, u);
+    canvas.tiny({cx + 5 * u, statsY + 10 * u, cw - 7 * u, 9 * u}, statLabels[i],
+                theme.muted, theme.card, u, false, 5);
+  }
+}
+
+void formatOverviewAllTimeRow(const Snapshot& snapshot, int row, char* out,
+                              std::size_t size) {
+  if (row == 0) formatCompactNumber(snapshot.wifi, out, size);
+  else if (row == 1) formatCompactNumber(snapshot.ble, out, size);
+  else formatCompactNumber(snapshot.sessionRuns, out, size);
+}
+
+void drawOverviewAllTimeRowText(Canvas& canvas, const ScreenLayout& layout,
+                                const Snapshot& snapshot, const UiState& ui,
+                                const Theme& theme, int row) {
+  const int u = layout.unit;
+  const Rect allTime = overviewAllTimeRect(layout, ui);
+  const int rowsY = allTime.y + 16 * u + row * 12 * u;
+  char countBuf[16];
+  formatOverviewAllTimeRow(snapshot, row, countBuf, sizeof(countBuf));
+  const char* label = row == 0 ? "Wi-Fi nets" : (row == 1 ? "BT devices" : "Runs");
+  canvas.text({allTime.x + 17 * u, rowsY, 45 * u, 9 * u}, countBuf,
+              theme.data, theme.card, u);
+  canvas.tiny({allTime.x + 17 * u + strLen(countBuf) * 8 * u + 2 * u, rowsY,
+               allTime.w - (17 * u + strLen(countBuf) * 8 * u + 4 * u), 9 * u},
+              label, theme.muted, theme.card, u, false, 5);
+}
+
+void drawOverviewAllTimeCard(Canvas& canvas, const ScreenLayout& layout,
+                             const Snapshot& snapshot, const UiState& ui,
+                             const Theme& theme) {
+  const int u = layout.unit;
+  const Rect allTime = overviewAllTimeRect(layout, ui);
+  panel(canvas, allTime, theme, theme.card, theme.cardBorder);
+  drawCardTitle(canvas, allTime, "All time", theme, u);
+  const int rowStart = allTime.y + 16 * u;
+  const int rowH = 12 * u;
+  const int rowsY[3] = {rowStart, rowStart + rowH, rowStart + rowH * 2};
+  drawWifiIcon(canvas, allTime.x + 5 * u, rowsY[0] + u, u, theme.heading);
+  drawBleIcon(canvas, allTime.x + 5 * u, rowsY[1] + u, u, theme.heading);
+  canvas.fill({allTime.x + 5 * u, rowsY[2] + u, 8 * u, 2 * u},
+              theme.heading);
+  canvas.fill({allTime.x + 6 * u, rowsY[2] + 4 * u, 7 * u, 2 * u},
+              theme.heading);
+  canvas.fill({allTime.x + 7 * u, rowsY[2] + 7 * u, 5 * u, 2 * u},
+              theme.heading);
+  for (int row = 0; row < 3; ++row)
+    drawOverviewAllTimeRowText(canvas, layout, snapshot, ui, theme, row);
+}
+
+void drawOverviewChartPlot(Canvas& canvas, const Rect& chartCard,
+                           const Snapshot& snapshot, const Theme& theme,
+                           int u) {
+  const Rect plot{chartCard.x + 16 * u, chartCard.y + 21 * u,
+                  chartCard.w - 20 * u, chartCard.h - 26 * u};
+  const int historyCount = std::min<int>(snapshot.historyCount, 12);
+  unsigned cum[12]{};
+  unsigned maxCum = 0;
+  for (int i = 0; i < historyCount; ++i) {
+    const unsigned step = snapshot.historyWifi[i] + snapshot.historyBle[i];
+    cum[i] = (i == 0 ? 0 : cum[i - 1]) + step;
+    if (cum[i] > maxCum) maxCum = cum[i];
+  }
+  char maxLabel[12];
+  formatCompactNumber(maxCum, maxLabel, sizeof(maxLabel));
+  canvas.tiny({chartCard.x + 2 * u, plot.y - 2 * u, 13 * u, 8 * u}, maxLabel,
+              theme.muted, theme.card, u, false, 5);
+  canvas.tiny({chartCard.x + 2 * u, plot.y + plot.h / 2 - 3 * u, 13 * u, 8 * u},
+              "0", theme.muted, theme.card, u, false, 5);
+  for (int line = 0; line <= 2; ++line) {
+    const int gy = plot.y + plot.h * line / 2;
+    canvas.fill({plot.x, gy, plot.w, 1}, theme.divider);
+  }
+  if (historyCount >= 2 && maxCum > 0) {
+    for (int px = 0; px < plot.w; ++px) {
+      const int pos = px * (historyCount - 1) / std::max(1, plot.w - 1);
+      const int idx = std::min(pos, historyCount - 2);
+      const int frac = (px * (historyCount - 1)) - idx * (plot.w - 1);
+      const int interp = (static_cast<int>(cum[idx]) * (plot.w - 1 - frac) +
+                          static_cast<int>(cum[idx + 1]) * frac) /
+                         std::max(1, plot.w - 1);
+      const int top = plot.y + plot.h -
+                      std::min(plot.h, plot.h * interp / static_cast<int>(maxCum));
+      canvas.fill({plot.x + px, top, 1, plot.y + plot.h - top}, theme.chartArea);
+      const std::uint16_t lineColor =
+          blend565(theme.amber, theme.highlight, px, std::max(1, plot.w - 1));
+      canvas.fill({plot.x + px, top - u, 1, 2 * u}, lineColor);
+    }
+  } else {
+    canvas.tiny({plot.x, plot.y, plot.w, plot.h}, "No trend yet", theme.muted,
+                theme.card, u, true, 5);
+  }
+}
+
+void drawOverviewChartCard(Canvas& canvas, const ScreenLayout& layout,
+                           const Snapshot& snapshot, const UiState& ui,
+                           const Theme& theme) {
+  const int u = layout.unit;
+  const Rect chartCard = overviewChartRect(layout, ui);
+  panel(canvas, chartCard, theme, theme.card, theme.cardBorder);
+  canvas.text({chartCard.x + 4 * u, chartCard.y + 2 * u,
+               chartCard.w - 8 * u, 10 * u},
+              "Discoveries", theme.heading, theme.card, u);
+  canvas.tiny({chartCard.x + 4 * u, chartCard.y + 10 * u,
+               chartCard.w - 8 * u, 8 * u},
+              "(cumulative)", theme.muted, theme.card, u, false, 5);
+  drawOverviewChartPlot(canvas, chartCard, snapshot, theme, u);
+}
+
+void drawOverviewChartUpdate(Canvas& canvas, const ScreenLayout& layout,
+                             const Snapshot& snapshot, const UiState& ui,
+                             const Theme& theme) {
+  const int u = layout.unit;
+  const Rect chartCard = overviewChartRect(layout, ui);
+  const Rect plot{chartCard.x + 16 * u, chartCard.y + 21 * u,
+                  chartCard.w - 20 * u, chartCard.h - 26 * u};
+  const Rect dirty{chartCard.x + 2 * u, plot.y - 3 * u, chartCard.w - 4 * u,
+                   plot.h + 4 * u};
+  canvas.fill(dirty, theme.card);
+  drawOverviewChartPlot(canvas, chartCard, snapshot, theme, u);
+}
+
+int collectOverviewRecentItems(const Snapshot& snapshot, std::uint8_t filter,
+                               const Snapshot::DeviceItem* out[6]) {
+  int count = 0;
+  for (int i = 0; i < kMaxDeviceRows && count < 6; ++i) {
+    const auto& item = snapshot.deviceItems[i];
+    if (item.name[0] == '\0') continue;
+    if (filter == 1 && item.ble) continue;
+    if (filter == 2 && !item.ble) continue;
+    out[count++] = &item;
+  }
+  return count;
+}
+
+bool overviewRecentRowDiffers(const Snapshot::DeviceItem* a,
+                              const Snapshot::DeviceItem* b) {
+  if (a == nullptr || b == nullptr) return a != b;
+  return a->ble != b->ble || std::strcmp(a->name, b->name) != 0;
+}
+
+void drawOverviewRecentRow(Canvas& canvas, const ScreenLayout& layout,
+                           const UiState& ui, const Theme& theme,
+                           const Rect& recent, int shown,
+                           const Snapshot::DeviceItem& item) {
+  (void)ui;
+  const int u = layout.unit;
+  static constexpr const char* kTimes[6] = {"Just now", "1 min ago",
+                                            "3 min ago", "5 min ago",
+                                            "7 min ago", "9 min ago"};
+  const int rowY0 = recent.y + 2 * u;
+  const int rowHeight = 12 * u;
+  const int ry = rowY0 + shown * rowHeight;
+  if (shown > 0)
+    canvas.fill({recent.x + 5 * u, ry - u, recent.w - 10 * u, u},
+                theme.divider);
+  if (item.ble) {
+    drawBleIcon(canvas, recent.x + 6 * u, ry + u, u, theme.heading);
+  } else {
+    drawWifiIcon(canvas, recent.x + 6 * u, ry + u, u, theme.heading);
+  }
+  const int nameX = recent.x + 19 * u;
+  const int nameW = recent.w - 78 * u;
+  if (strLen(item.name) * 8 * u <= nameW) {
+    canvas.text({nameX, ry, nameW, rowHeight}, item.name, theme.ink, theme.card,
+                u);
+  } else {
+    canvas.tiny({nameX, ry, nameW, rowHeight}, item.name, theme.ink,
+                theme.card, u, false, 5);
+  }
+  canvas.tinyRight({recent.x + 4 * u, ry, recent.w - 18 * u, rowHeight},
+                   kTimes[shown], theme.heading, theme.card, u, 5);
+  drawChevronRight(canvas, recent.x + recent.w - 9 * u,
+                   ry + (rowHeight - 5 * u) / 2, theme.heading, u);
+}
+
+void drawOverviewRecentRows(Canvas& canvas, const ScreenLayout& layout,
+                            const Snapshot& snapshot, const UiState& ui,
+                            const Theme& theme, const Rect& recent) {
+  const int u = layout.unit;
+  const Snapshot::DeviceItem* items[6]{};
+  const int shown = collectOverviewRecentItems(snapshot, ui.recentFilter, items);
+  for (int i = 0; i < shown; ++i)
+    drawOverviewRecentRow(canvas, layout, ui, theme, recent, i, *items[i]);
+  if (shown == 0) {
+    canvas.tiny({recent.x + 5 * u, recent.y + 26 * u, recent.w - 10 * u,
+                 12 * u},
+                "No recent discoveries", theme.muted, theme.card, u, true, 5);
+  }
+}
+
+void drawOverviewRecentCard(Canvas& canvas, const ScreenLayout& layout,
+                            const Snapshot& snapshot, const UiState& ui,
+                            const Theme& theme) {
+  const int u = layout.unit;
+  const Rect recent = overviewRecentCardRect(layout, ui);
+  panel(canvas, recent, theme, theme.card, theme.cardBorder);
+  if (ui.recentExpanded) {
+    drawOverviewRecentRows(canvas, layout, snapshot, ui, theme, recent);
+  } else {
+    canvas.tiny({recent.x + 5 * u, recent.y + 26 * u, recent.w - 10 * u,
+                 12 * u},
+                "Recent discoveries hidden", theme.muted, theme.card, u, true,
+                5);
+  }
+  const Rect bar{recent.x, recent.y + 72 * u, recent.w, 16 * u};
+  canvas.fill({bar.x + 1, bar.y, bar.w - 2, bar.h - 1}, theme.subTabBg);
+  canvas.fill({bar.x + 1, bar.y, bar.w - 2, u}, theme.divider);
+  canvas.text({bar.x + 5 * u, bar.y + 3 * u, recent.w * 32 / 100 - 4 * u,
+               12 * u},
+              "RECENT", theme.heading, theme.subTabBg, u);
+  constexpr const char* filterLabels[3] = {"All", "Wi-Fi", "BLE"};
+  for (int i = 0; i < 3; ++i) {
+    const Rect pill = overviewRecentPillRect(layout, ui, i);
+    const bool active = ui.recentFilter == static_cast<std::uint8_t>(i);
+    const std::uint16_t fill = active ? theme.amber : theme.card;
+    const std::uint16_t fg = active ? theme.onAmber : theme.subTabInk;
+    canvas.fill(pill, fill);
+    if (!active) canvas.border(pill, theme.outline);
+    canvas.tiny(pill, filterLabels[i], fg, fill, u, true, 5);
+  }
+  const Rect toggle = overviewRecentToggleRect(layout, ui);
+  canvas.fill({toggle.x, toggle.y, toggle.w, toggle.h}, theme.subTabBg);
+  drawChevron(canvas, toggle.x + 4 * u, toggle.y + 6 * u, ui.recentExpanded,
+              theme.heading, u);
+}
+
+void updateOverviewLive(Canvas& canvas, const ScreenLayout& layout,
+                        const Snapshot& snapshot, const Snapshot& previous,
+                        const UiState& ui, const Theme& theme) {
+  const int u = layout.unit;
+
+  if (overviewRunning(snapshot) != overviewRunning(previous))
+    drawOverviewSummaryBadge(canvas, layout, snapshot, ui, theme);
+  char oldValues[4][16], newValues[4][16];
+  formatOverviewSummaryValues(previous, oldValues);
+  formatOverviewSummaryValues(snapshot, newValues);
+  for (int i = 0; i < 4; ++i) {
+    if (std::strcmp(oldValues[i], newValues[i]) != 0)
+      drawOverviewSummaryValue(canvas, layout, snapshot, ui, theme, i);
+  }
+
+  const Rect allTime = overviewAllTimeRect(layout, ui);
+  for (int row = 0; row < 3; ++row) {
+    char oldCount[16], newCount[16];
+    formatOverviewAllTimeRow(previous, row, oldCount, sizeof(oldCount));
+    formatOverviewAllTimeRow(snapshot, row, newCount, sizeof(newCount));
+    if (std::strcmp(oldCount, newCount) == 0) continue;
+    const int rowsY = allTime.y + 16 * u + row * 12 * u;
+    const int glyphY = rowsY + (9 * u - 8 * u) / 2;
+    canvas.fill({allTime.x + 17 * u, glyphY, allTime.w - 19 * u, 8 * u},
+                theme.card);
+    drawOverviewAllTimeRowText(canvas, layout, snapshot, ui, theme, row);
+  }
+
+  if (previous.historyCount != snapshot.historyCount ||
+      std::memcmp(previous.historyWifi, snapshot.historyWifi,
+                  sizeof(snapshot.historyWifi)) != 0 ||
+      std::memcmp(previous.historyBle, snapshot.historyBle,
+                  sizeof(snapshot.historyBle)) != 0) {
+    drawOverviewChartUpdate(canvas, layout, snapshot, ui, theme);
+  }
+
+  if (ui.recentExpanded) {
+    const Snapshot::DeviceItem* oldItems[6]{};
+    const Snapshot::DeviceItem* newItems[6]{};
+    const int oldCount =
+        collectOverviewRecentItems(previous, ui.recentFilter, oldItems);
+    const int newCount =
+        collectOverviewRecentItems(snapshot, ui.recentFilter, newItems);
+    bool differs = oldCount != newCount;
+    for (int i = 0; !differs && i < oldCount; ++i)
+      differs = overviewRecentRowDiffers(oldItems[i], newItems[i]);
+    if (differs) {
+      const Rect recent = overviewRecentCardRect(layout, ui);
+      if (oldCount == 0 || newCount == 0) {
+        canvas.fill({recent.x + 2 * u, recent.y + 2 * u, recent.w - 4 * u,
+                     70 * u},
+                    theme.card);
+        if (newCount == 0) {
+          canvas.tiny({recent.x + 5 * u, recent.y + 26 * u,
+                       recent.w - 10 * u, 12 * u},
+                      "No recent discoveries", theme.muted, theme.card, u, true,
+                      5);
+        } else {
+          for (int i = 0; i < newCount; ++i)
+            drawOverviewRecentRow(canvas, layout, ui, theme, recent, i,
+                                  *newItems[i]);
+        }
+      } else {
+        const int rows = std::max(oldCount, newCount);
+        for (int i = 0; i < rows; ++i) {
+          const Snapshot::DeviceItem* oldItem = i < oldCount ? oldItems[i]
+                                                             : nullptr;
+          const Snapshot::DeviceItem* newItem = i < newCount ? newItems[i]
+                                                             : nullptr;
+          if (!overviewRecentRowDiffers(oldItem, newItem)) continue;
+          const int ry = recent.y + 2 * u + i * 12 * u;
+          canvas.fill({recent.x + 2 * u, i > 0 ? ry - u : ry, recent.w - 4 * u,
+                       i > 0 ? 12 * u : 11 * u},
+                      theme.card);
+          if (newItem != nullptr)
+            drawOverviewRecentRow(canvas, layout, ui, theme, recent, i,
+                                  *newItem);
+        }
+      }
     }
   }
 }
@@ -1131,646 +2067,1864 @@ void drawTrendLine(Canvas& canvas, Rect plot, const unsigned* values,
 void drawOverview(Canvas& canvas, const ScreenLayout& layout,
                   const Snapshot& snapshot, const UiState& ui,
                   const Theme& theme, bool fullRedraw) {
+  (void)fullRedraw;
   const int u = layout.unit;
-  const Rect area = layout.content;
-  const int scroll = ui.scroll[static_cast<int>(Page::Overview)];
-  int y = area.y - scroll;
-  canvas.clip(area);
-  if (fullRedraw) canvas.fill(area, theme.bg);
-
-  // Heading scrolls with the overview content.
-  canvas.tiny({area.x, y, area.w, 20 * u}, "Overview", theme.heading, theme.bg,
-              2 * u);
-  y += 22 * u;
-
-  // ------------------------------------------------------------------
-  // Quick-action button row: Wifi, eDrone Home, Ble, Game Time,
-  // Wardrive, LoRa. Active state is shown depressed (filled accent).
-  // ------------------------------------------------------------------
-  {
-    const int btnH = 34 * u;
-    const int gap = 4 * u;
-    const int btnW = (area.w - gap * 5) / 6;
-    for (int i = 0; i < 6; ++i) {
-      const Rect btn{area.x + i * (btnW + gap), y, btnW, btnH};
-      bool on = false;
-      const char* label = "";
-      int icon = 0;
-      switch (i) {
-        case 0: on = effectiveWifi(snapshot, ui); label = "Wifi"; icon = 0; break;
-        case 1: label = "eDrone Home"; icon = 2; break;
-        case 2: on = effectiveBle(snapshot, ui); label = "Ble"; icon = 1; break;
-        case 3: label = "Game Time"; icon = 6; break;
-        case 4: on = snapshot.wardriveActive; label = "Wardrive"; icon = 3; break;
-        case 5: on = snapshot.loraActive; label = "LoRa"; icon = 8; break;
-      }
-      const std::uint16_t fill = on ? theme.amber : theme.card;
-      const std::uint16_t border = on ? theme.amber : theme.outline;
-      const std::uint16_t fg = on ? theme.onAmber : theme.amber;
-      canvas.fill(btn, fill);
-      canvas.border(btn, border);
-      const int ix = btn.x + btn.w / 2 - 5 * u;
-      const int iy = btn.y + 4 * u;
-      if (icon == 0) drawWifiIcon(canvas, ix, iy, u, fg);
-      else if (icon == 1) drawBleIcon(canvas, ix, iy, u, fg);
-      else if (icon == 2) drawCategoryIcon(canvas, {ix, iy, 10 * u, 10 * u}, 6, fg, theme.card);
-      else if (icon == 3) {
-        canvas.fill({ix + 4 * u, iy + 7 * u, 2 * u, 2 * u}, fg);
-        canvas.fill({ix + 3 * u, iy + 3 * u, 4 * u, 1 * u}, fg);
-        canvas.fill({ix + 1 * u, iy + 2 * u, 2 * u, 1 * u}, fg);
-        canvas.fill({ix + 7 * u, iy + 2 * u, 2 * u, 1 * u}, fg);
-        canvas.fill({ix, iy, 2 * u, 2 * u}, fg);
-        canvas.fill({ix + 8 * u, iy, 2 * u, 2 * u}, fg);
-      } else if (icon == 8) {
-        canvas.border({ix, iy + 1, 8, 8}, fg);
-        canvas.fill({ix + 8, iy + 3, 2, 4}, fg);
-      }
-      const int lblW = strLen(label) * 6 * u;
-      canvas.tiny({btn.x + (btn.w - lblW) / 2, btn.y + 20 * u, lblW, 10 * u},
-                  label, on ? theme.onAmber : theme.ink, theme.card, u);
-    }
-    y += btnH + gap;
-  }
-
-  // ------------------------------------------------------------------
-  // Wardrive / LoRa / Upload status row.
-  // ------------------------------------------------------------------
-  {
-    const int rowH = 20 * u;
-    const int gap = 4 * u;
-    const int colW = (area.w - gap * 3) / 4;
-    auto colX = [&](int index) { return area.x + index * (colW + gap); };
-    const int iconY = y + (rowH - 10 * u) / 2;
-    const int textY = y + (rowH - 8 * u) / 2;
-    const int textW = colW - 14 * u;
-
-    const int wdX = colX(0);
-    canvas.fill({wdX, iconY, 10 * u, 10 * u}, snapshot.wardriveActive ? theme.amber : theme.card);
-    canvas.border({wdX, iconY, 10 * u, 10 * u}, snapshot.wardriveActive ? theme.amber : theme.outline);
-    canvas.tiny({wdX + 12 * u, textY, textW, 8 * u}, "Wardrive",
-                snapshot.wardriveActive ? theme.ink : theme.muted, theme.bg, u, false, 5);
-    canvas.tiny({wdX + 12 * u, textY + 9 * u, textW, 8 * u},
-                snapshot.wardriveActive ? "ACTIVE" : "IDLE",
-                snapshot.wardriveActive ? theme.leaf : theme.muted, theme.bg, u, false, 5);
-
-    const int lrX = colX(1);
-    canvas.fill({lrX, iconY, 10 * u, 10 * u}, snapshot.loraActive ? theme.amber : theme.card);
-    canvas.border({lrX, iconY, 10 * u, 10 * u}, snapshot.loraActive ? theme.amber : theme.outline);
-    canvas.tiny({lrX + 12 * u, textY, textW, 8 * u}, "LoRa",
-                snapshot.loraActive ? theme.ink : theme.muted, theme.bg, u, false, 5);
-    canvas.tiny({lrX + 12 * u, textY + 9 * u, textW, 8 * u},
-                snapshot.loraActive ? "ACTIVE" : "IDLE",
-                snapshot.loraActive ? theme.leaf : theme.muted, theme.bg, u, false, 5);
-
-    const int upX = colX(2);
-    canvas.fill({upX, iconY, 10 * u, 10 * u}, snapshot.uploadActive ? theme.amber : theme.card);
-    canvas.border({upX, iconY, 10 * u, 10 * u}, snapshot.uploadActive ? theme.amber : theme.outline);
-    canvas.tiny({upX + 12 * u, textY, textW, 8 * u}, "Upload",
-                snapshot.uploadActive ? theme.ink : theme.muted, theme.bg, u, false, 5);
-    canvas.tiny({upX + 12 * u, textY + 9 * u, textW, 8 * u},
-                snapshot.uploadActive ? "ACTIVE" : "IDLE",
-                snapshot.uploadActive ? theme.leaf : theme.muted, theme.bg, u, false, 5);
-
-    const int btX = colX(3);
-    canvas.fill({btX, iconY, 10 * u, 10 * u}, theme.card);
-    canvas.border({btX, iconY, 10 * u, 10 * u}, theme.outline);
-    canvas.tiny({btX + 12 * u, textY, textW, 8 * u}, "Battery",
-                theme.muted, theme.bg, u, false, 5);
-    char batLabel[16];
-    if (snapshot.batteryPercent == 255)
-      std::snprintf(batLabel, sizeof(batLabel), "N/A");
-    else
-      std::snprintf(batLabel, sizeof(batLabel), "%u%%", snapshot.batteryPercent);
-    canvas.tiny({btX + 12 * u, textY + 9 * u, textW, 8 * u}, batLabel,
-                snapshot.batteryPercent <= 20 && snapshot.batteryPercent != 255
-                    ? theme.amber : theme.muted, theme.bg, u, false, 5);
-
-    y += rowH + gap;
-  }
-
-  // 2x2 stat cards.
-  const int gap = 4 * u;
-  const int cardW = (area.w - gap) / 2;
-  const int statH = 44 * u;
-  char value[24];
-  char delta[32];
-  char duration[16];
-  formatDuration(snapshot.uptimeSeconds, duration, sizeof(duration));
-
-  auto statCard = [&](Rect card, int icon, const char* label, const char* mainValue,
-                      const char* sub, std::uint16_t subColor) {
-    panel(canvas, card, theme, theme.card, theme.outline);
-    const std::uint16_t iconColor = icon == 3 ? theme.heading : theme.amber;
-    if (icon == 0) drawWifiIcon(canvas, card.x + 5 * u, card.y + 5 * u, u, iconColor);
-    else if (icon == 1) drawBleIcon(canvas, card.x + 5 * u, card.y + 5 * u, u, iconColor);
-    else if (icon == 2) drawCategoryIcon(canvas, {card.x + 3 * u, card.y + 2 * u, 16 * u, 16 * u}, 6, iconColor, theme.card);
-    else drawDocIcon(canvas, {card.x + 4 * u, card.y + 3 * u, 11 * u, 13 * u}, iconColor);
-    canvas.tiny({card.x + 18 * u, card.y + 3 * u, card.w - 21 * u, 11 * u}, label,
-                theme.muted, theme.card, u);
-    canvas.tiny({card.x + 5 * u, card.y + 14 * u, card.w - 10 * u, 18 * u},
-                mainValue, theme.data, theme.card, 2 * u);
-    canvas.tiny({card.x + 5 * u, card.y + 32 * u, card.w - 10 * u, 9 * u}, sub,
-                subColor, theme.card, u);
-  };
-
-  const int row1 = y;
-  const int row2 = y + statH + gap;
-  formatNumber(snapshot.wifi, value, sizeof(value));
-  std::snprintf(delta, sizeof(delta), "+%lu this session",
-                static_cast<unsigned long>(snapshot.wifi));
-  statCard({area.x, row1, cardW, statH}, 0, "Wi-Fi", value, delta, theme.leaf);
-  formatNumber(snapshot.ble, value, sizeof(value));
-  std::snprintf(delta, sizeof(delta), "+%lu this session",
-                static_cast<unsigned long>(snapshot.ble));
-  statCard({area.x + cardW + gap, row1, cardW, statH}, 1, "BLE", value, delta,
-           theme.leaf);
-  statCard({area.x, row2, cardW, statH}, 2, "Distance", "N/A", "No GNSS data",
-           theme.muted);
-  statCard({area.x + cardW + gap, row2, cardW, statH}, 3, "Session", duration,
-           snapshot.sdUp ? "Recording" : "SD unavailable",
-           snapshot.sdUp ? theme.leaf : theme.amber);
-  y += statH * 2 + gap + gap;  // includes the 4u spacer after the stat block
-
-  // Discovery activity trend (real session samples; empty state is honest).
-  const int chartH = 66 * u;
-  const Rect chart{area.x, y, area.w, chartH};
-  panel(canvas, chart, theme, theme.card, theme.outline);
-  canvas.text({chart.x + 5 * u, chart.y + 3 * u, chart.w - 10 * u, 11 * u},
-              "Discovery activity", theme.ink, theme.card, u);
-  const Rect plot{chart.x + 6 * u, chart.y + 16 * u, chart.w - 12 * u, 34 * u};
-  for (int line = 1; line <= 3; ++line) {
-    const int gy = plot.y + plot.h * line / 4;
-    for (int x = plot.x; x < plot.x + plot.w; x += 4 * u) {
-      canvas.fill({x, gy, 2 * u, 1}, theme.divider);
-    }
-  }
-  const int historyCount = std::min<int>(snapshot.historyCount, 12);
-  unsigned maxHistory = 0;
-  for (int i = 0; i < historyCount; ++i) {
-    maxHistory = std::max(maxHistory, snapshot.historyWifi[i]);
-    maxHistory = std::max(maxHistory, snapshot.historyBle[i]);
-  }
-  if (historyCount >= 2) {
-    drawTrendLine(canvas, plot, snapshot.historyWifi, historyCount, maxHistory,
-                  theme.highlight, u);
-    drawTrendLine(canvas, plot, snapshot.historyBle, historyCount, maxHistory,
-                  theme.amber, u);
-  } else {
-    canvas.tiny(plot, "Trend builds as discoveries arrive", theme.muted,
-                theme.card, u, true);
-  }
-  int lx = chart.x + 6 * u;
-  const int ly = chart.y + 52 * u;
-  canvas.fill({lx, ly + 3 * u, 5 * u, 5 * u}, theme.highlight);
-  lx += 7 * u;
-  canvas.tiny({lx, ly, 30 * u, 9 * u}, "Wi-Fi", theme.muted, theme.card, u);
-  lx += 34 * u;
-  canvas.fill({lx, ly + 3 * u, 5 * u, 5 * u}, theme.amber);
-  lx += 7 * u;
-  canvas.tiny({lx, ly, 24 * u, 9 * u}, "BLE", theme.muted, theme.card, u);
-  canvas.tinyRight({chart.x + 6 * u, ly, chart.w - 12 * u, 9 * u},
-                   "Session", theme.muted, theme.card, u);
-  y += chartH + gap;
-
-  // Live survey map state (no basemap or GNSS fix).
-  const int previewH = 76 * u;
-  const Rect preview{area.x, y, area.w, previewH};
-  panel(canvas, preview, theme, theme.card, theme.outline);
-  canvas.text({preview.x + 5 * u, preview.y + 3 * u, preview.w - 10 * u, 10 * u},
-              "Live survey map", theme.ink, theme.card, u);
-  canvas.tinyRight({preview.x + 5 * u, preview.y + 3 * u, preview.w - 10 * u,
-                    10 * u},
-                   "No map / no fix", theme.muted, theme.card, u);
-  UiState previewUi = ui;
-  previewUi.mapFilter = 0;
-  previewUi.mapZoom = 1;
-  const Rect previewMap{preview.x + 4 * u, preview.y + 15 * u,
-                        preview.w - 8 * u, preview.h - 19 * u};
-  drawMapIllustration(canvas, previewMap, snapshot, previewUi, theme, 1, false,
-                      layout);
-  y += previewH + gap;
-
-  // Band and security distribution (derived from observed records only).
-  const int distH = 64 * u;
-  const Rect dist{area.x, y, area.w, distH};
-  panel(canvas, dist, theme, theme.card, theme.outline);
-  canvas.text({dist.x + 5 * u, dist.y + 3 * u, dist.w - 10 * u, 10 * u},
-              "Band & security", theme.ink, theme.card, u);
-  auto distRow = [&](int rowIndex, const char* label, const char* val,
-                     int fillUnits, int totalUnits, std::uint16_t color) {
-    const int ry = dist.y + (16 + rowIndex * 15) * u;
-    canvas.tiny({dist.x + 5 * u, ry, dist.w * 55 / 100, 9 * u}, label,
-                theme.muted, theme.card, u);
-    canvas.tinyRight({dist.x + 5 * u, ry, dist.w - 10 * u, 9 * u}, val,
-                     theme.ink, theme.card, u);
-    const Rect track{dist.x + 5 * u, ry + 10 * u, dist.w - 10 * u, 3 * u};
-    canvas.fill(track, theme.barTrack);
-    if (totalUnits > 0 && fillUnits > 0) {
-      const int w = track.w * std::min(fillUnits, totalUnits) / totalUnits;
-      canvas.fill({track.x, track.y, w, track.h}, color);
-    }
-  };
-  char distVal[40];
-  if (snapshot.wifiRecords > 0)
-    std::snprintf(distVal, sizeof(distVal), "%u APs", snapshot.wifiRecords);
-  else
-    std::snprintf(distVal, sizeof(distVal), "No data");
-  distRow(0, "2.4 GHz Wi-Fi", distVal, snapshot.wifiRecords > 0 ? 1 : 0, 1,
-          theme.highlight);
-  distRow(1, "5 GHz", "Not supported", 0, 1, theme.muted);
-  std::snprintf(distVal, sizeof(distVal), "%u open / %u", snapshot.wifiOpenRecords,
-                snapshot.wifiRecords);
-  distRow(2, "Open networks", distVal, snapshot.wifiOpenRecords,
-          snapshot.wifiRecords, theme.leaf);
-  y += distH + gap;
-
-  // Recent discoveries (latest Wi-Fi AP and BLE device seen this session).
-  const int recentH = 58 * u;
-  const Rect recent{area.x, y, area.w, recentH};
-  panel(canvas, recent, theme, theme.card, theme.outline);
-  canvas.text({recent.x + 5 * u, recent.y + 3 * u, recent.w - 10 * u, 10 * u},
-              "Recent discoveries", theme.ink, theme.card, u);
-  auto recentRow = [&](int rowIndex, bool ble, bool hasSignal, const char* name,
-                       int rssi) {
-    const int ry = recent.y + (14 + rowIndex * 20) * u;
-    const std::uint16_t color = ble ? theme.amber : theme.ink;
-    if (ble) drawBleIcon(canvas, recent.x + 6 * u, ry + 1 * u, u, color);
-    else drawWifiIcon(canvas, recent.x + 6 * u, ry + 1 * u, u, color);
-    char line[64];
-    if (hasSignal && name != nullptr && name[0] != '\0') {
-      std::snprintf(line, sizeof(line), "%s", name);
-      const Rect nameRect{recent.x + 20 * u, ry, recent.w - 20 * u - 50 * u, 11 * u};
-      canvas.tiny(nameRect, line, theme.ink, theme.card, u);
-      std::snprintf(line, sizeof(line), "%d dBm", rssi);
-      canvas.tinyRight({recent.x + 4 * u, ry, recent.w - 8 * u, 11 * u}, line,
-                       ble ? theme.amber : theme.muted, theme.card, u);
-    } else {
-      std::snprintf(line, sizeof(line), "No %s observations yet",
-                    ble ? "BLE" : "Wi-Fi");
-      canvas.tiny({recent.x + 20 * u, ry, recent.w - 24 * u, 11 * u}, line,
-                  theme.muted, theme.card, u);
-    }
-    if (rowIndex == 0) {
-      canvas.fill({recent.x + 5 * u, recent.y + 34 * u, recent.w - 10 * u, 1},
-                  theme.divider);
-    }
-  };
-  recentRow(0, false, snapshot.hasWifiSignal, snapshot.latestWifi,
-            snapshot.wifiRssi);
-  recentRow(1, true, snapshot.hasBleSignal, snapshot.latestBle,
-            snapshot.bleRssi);
-  y += recentH + 6 * u;
-
-  scrollbar(canvas, area, kOverviewHeight * u, scroll, u, theme);
+  const Rect body = layout.pageBody();
+  constexpr const char* tabs[3] = {"Live", "All time", "Recent"};
+  drawPageTop(canvas, layout, 0, "Overview", nullptr, false, tabs, 3,
+              ui.overviewTab, theme);
+  beginBody(canvas, layout, theme);
+  const Rect summary = overviewSummaryRect(layout, ui);
+  const Rect allTime = overviewAllTimeRect(layout, ui);
+  const Rect recent = overviewRecentCardRect(layout, ui);
+  // Paint only the 3 px background gaps between cards and below the last card.
+  canvas.fill({summary.x, summary.y + summary.h, summary.w, 3 * u}, theme.bg);
+  canvas.fill({allTime.x + allTime.w, allTime.y, 3 * u, allTime.h},
+              theme.bg);
+  canvas.fill({allTime.x, allTime.y + allTime.h, body.w, 3 * u}, theme.bg);
+  fillBodyBelow(canvas, body, theme, recent.y + recent.h);
+  drawOverviewSummaryCard(canvas, layout, snapshot, ui, theme);
+  drawOverviewAllTimeCard(canvas, layout, snapshot, ui, theme);
+  drawOverviewChartCard(canvas, layout, snapshot, ui, theme);
+  drawOverviewRecentCard(canvas, layout, snapshot, ui, theme);
+  scrollbar(canvas, body, 194 * u,
+            ui.scroll[static_cast<int>(Page::Overview)], u, theme);
   canvas.clearClip();
-  (void)y;
 }
 
-void drawMapPage(Canvas& canvas, const ScreenLayout& layout,
-                 const Snapshot& snapshot, const UiState& ui,
-                 const Theme& theme, bool fullRedraw) {
+void drawWardrivePage(Canvas& canvas, const ScreenLayout& layout,
+                      const Snapshot& snapshot, const UiState& ui,
+                      const Theme& theme, bool fullRedraw) {
+  (void)fullRedraw;
   const int u = layout.unit;
-  const Rect area = layout.content;
-  const Rect scrollArea = layout.mapScrollArea();
-  canvas.clip(area);
-  if (fullRedraw) canvas.fill(area, theme.bg);
+  const Rect body = layout.pageBody();
+  const bool surveying = snapshot.wardriveActive || snapshot.wifiUp ||
+                         snapshot.bleUp;
+  constexpr const char* tabs[3] = {"Live", "Map", "History"};
+  drawPageTop(canvas, layout, 1, "Wardrive", surveying ? "Surveying" : "Idle",
+              surveying, tabs, 3, ui.wardriveTab, theme);
+  beginBody(canvas, layout, theme);
+  const int scroll = ui.scroll[static_cast<int>(Page::Wardrive)];
+  const int y = body.y - scroll;
 
-  // Fixed heading and filter chips above the scrolling map/details.
-  const Rect heading = layout.mapHeading();
-  canvas.tiny({heading.x, heading.y, heading.w, heading.h}, "Live survey map",
-              theme.heading, theme.bg, 2 * u);
-  constexpr const char* chipLabels[] = {"All", "Wi-Fi", "BLE", "Open"};
-  for (int i = 0; i < 4; ++i) {
-    const Rect chipRect = inset(layout.mapFilterChip(i), 1 * u);
-    chip(canvas, chipRect, chipLabels[i], theme, ui.mapFilter == i, u);
+  if (ui.wardriveTab == 2) {
+    const Rect card{body.x, y, body.w, 62 * u};
+    panel(canvas, card, theme, theme.card, theme.cardBorder);
+    drawCardTitle(canvas, card, "Session history", theme, u);
+    canvas.tiny({card.x + 6 * u, card.y + 22 * u, card.w - 12 * u, 12 * u},
+                "No archived sessions yet", theme.muted, theme.card, u, true, 5);
+    canvas.tiny({card.x + 6 * u, card.y + 36 * u, card.w - 12 * u, 12 * u},
+                "Current session only", theme.muted, theme.card, u, true, 5);
+    fillBodyBelow(canvas, body, theme, card.y + card.h);
+    scrollbar(canvas, body, 80 * u, scroll, u, theme);
+    canvas.clearClip();
+    return;
   }
 
-  const int scroll = ui.scroll[static_cast<int>(Page::Map)];
-  canvas.clip(scrollArea);
-  if (fullRedraw) canvas.fill(scrollArea, theme.bg);
-  const Rect mapBox = layout.mapBox(ui);  // y = scrollArea.y - scroll
-  drawMapIllustration(canvas, mapBox, snapshot, ui, theme, ui.mapZoom, true,
-                      layout);
-  int y = mapBox.y + mapBox.h + 4 * u;
+  const bool mapTab = ui.wardriveTab == 1;
+  const int mapW = mapTab ? body.w : body.w * 54 / 100;
+  const int mapH = mapTab ? 136 * u : 108 * u;
+  const Rect mapCard{body.x, y, mapW, mapH};
+  panel(canvas, mapCard, theme, theme.card, theme.cardBorder);
+  drawDemoMap(canvas, inset(mapCard, 3 * u), theme, u);
+  (void)snapshot;
+  if (mapTab) fillBodyBelow(canvas, body, theme, mapCard.y + mapCard.h);
 
-  // Marker legend and no-fix state.
-  const int legendH = 16 * u;
-  const int ly = y;
-  int lx = area.x + 2 * u;
-  auto legend = [&](const char* label, std::uint16_t color) {
-    canvas.fill({lx, ly + 5 * u, 5 * u, 5 * u}, color);
-    lx += 7 * u;
-    const int w = strLen(label) * 6 * u;
-    canvas.tiny({lx, ly, w, legendH}, label, theme.muted, theme.bg, u);
-    lx += w + 7 * u;
-  };
-  legend("Wi-Fi", theme.mapWifi);
-  legend("BLE", theme.mapBle);
-  legend("Open", theme.mapOpen);
-  canvas.tinyRight({area.x, ly, area.w - 2 * u, legendH}, "NO FIX",
-                   theme.amber, theme.bg, u);
-  y += legendH + 4 * u;
+  if (!mapTab) {
+    const int rightX = body.x + mapW + 3 * u;
+    const int rightW = body.w - mapW - 3 * u;
+    const Rect session{rightX, y, rightW, 54 * u};
+    panel(canvas, session, theme, theme.card, theme.cardBorder);
+    canvas.tiny({session.x + 4 * u, session.y + 3 * u, session.w - 8 * u, 10 * u},
+                "Current Session", theme.heading, theme.card, u, false, 5);
+    char buf[20];
+    const int rowStart = session.y + 13 * u;
+    const int rowH = 10 * u;
+    formatCompactNumber(snapshot.wifi, buf, sizeof(buf));
+    const int rowYs[4] = {rowStart, rowStart + rowH, rowStart + rowH * 2,
+                          rowStart + rowH * 3};
+    const Rect rowRect{session.x + 4 * u, 0, session.w - 8 * u, 10 * u};
+    drawWifiIcon(canvas, session.x + 4 * u, rowYs[0], u, theme.heading);
+    drawCountRow(canvas, session.x + 15 * u, rowYs[0], rowRect.w - 11 * u,
+                 "APs", buf, theme.data, theme, u);
+    formatCompactNumber(snapshot.ble, buf, sizeof(buf));
+    drawBleIcon(canvas, session.x + 4 * u, rowYs[1], u, theme.heading);
+    drawCountRow(canvas, session.x + 15 * u, rowYs[1], rowRect.w - 11 * u,
+                 "BT Devs", buf, theme.data, theme, u);
+    if (snapshot.wardriveDistanceMeters >= 1000.0) {
+      std::snprintf(buf, sizeof(buf), "%.1f km",
+                    snapshot.wardriveDistanceMeters / 1000.0);
+    } else {
+      std::snprintf(buf, sizeof(buf), "%.0f m", snapshot.wardriveDistanceMeters);
+    }
+    drawGpsPinIcon(canvas, session.x + 4 * u, rowYs[2] + u, u, true, theme);
+    drawCountRow(canvas, session.x + 15 * u, rowYs[2], rowRect.w - 11 * u,
+                 "Distance", buf, theme.data, theme, u);
+    {
+      char speed[20];
+      if (snapshot.gpsHasFix)
+        std::snprintf(speed, sizeof(speed), "%.1f km/h", snapshot.gpsSpeed);
+      else
+        std::snprintf(speed, sizeof(speed), "--");
+      drawTitlesRow(canvas, session, session.x + 15 * u, rowYs[3],
+                    rowRect.w - 11 * u, "Avg Spd", speed, theme.data, theme,
+                    u);
+    }
 
-  // GNSS telemetry cards. No receiver is present, so values are N/A.
-  const int gap = 4 * u;
-  const int cardW = (area.w - gap * 2) / 3;
-  const int statH = 38 * u;
-  constexpr const char* statLabels[] = {"Satellites", "HDOP", "Speed"};
-  for (int i = 0; i < 3; ++i) {
-    const Rect card{area.x + i * (cardW + gap), y, cardW, statH};
-    panel(canvas, card, theme, theme.card, theme.outline);
-    canvas.tiny({card.x + 4 * u, card.y + 3 * u, card.w - 8 * u, 9 * u},
-                statLabels[i], theme.muted, theme.card, u);
-    canvas.tiny({card.x + 4 * u, card.y + 14 * u, card.w - 8 * u, 16 * u},
-                "N/A", theme.muted, theme.card, 2 * u);
+    const Rect pos = wardrivePositionCardRect(layout, ui);
+    panel(canvas, pos, theme, theme.card, theme.cardBorder);
+    canvas.text({pos.x + 4 * u, pos.y + 2 * u, pos.w - 8 * u, 10 * u},
+                "Position", theme.heading, theme.card, u);
+    if (snapshot.gpsHasFix) {
+      char latBuf[20], lonBuf[20], altBuf[20], fixBuf[40];
+      std::snprintf(latBuf, sizeof(latBuf), "%.4f", snapshot.gpsLatitude);
+      std::snprintf(lonBuf, sizeof(lonBuf), "%.4f", snapshot.gpsLongitude);
+      std::snprintf(altBuf, sizeof(altBuf), "%.0f m", snapshot.gpsAltitude);
+      const char* status = snapshot.gpsStatusText[0] ? snapshot.gpsStatusText
+                                                     : "3D";
+      std::snprintf(fixBuf, sizeof(fixBuf), "%.12s (%d sats)", status,
+                    snapshot.gpsSatellites);
+      const int w = pos.w - 8 * u;
+      drawTitlesRow(canvas, pos, pos.x + 4 * u, pos.y + 12 * u, w, "Lat", latBuf,
+                    theme.data, theme, u);
+      drawTitlesRow(canvas, pos, pos.x + 4 * u, pos.y + 20 * u, w, "Lon", lonBuf,
+                    theme.data, theme, u);
+      drawTitlesRow(canvas, pos, pos.x + 4 * u, pos.y + 28 * u, w, "Alt", altBuf,
+                    theme.data, theme, u);
+      drawTitlesRow(canvas, pos, pos.x + 4 * u, pos.y + 36 * u, w, "Fix", fixBuf,
+                    theme.leaf, theme, u);
+    } else {
+      canvas.tiny({pos.x + 4 * u, pos.y + 18 * u, pos.w - 8 * u, 10 * u},
+                  "No GNSS fix", theme.muted, theme.card, u, true, 5);
+      canvas.tiny({pos.x + 4 * u, pos.y + 30 * u, pos.w - 8 * u, 10 * u},
+                  "--", theme.muted, theme.card, u, true, 5);
+    }
+    // Background between the map/right cards and below the body cards.
+    canvas.fill({body.x + mapW, y, 3 * u, mapH}, theme.bg);
+    canvas.fill({rightX, y + 54 * u, rightW, 3 * u}, theme.bg);
+    fillBodyBelow(canvas, body, theme, y + mapH);
   }
-  y += statH + gap;
+  scrollbar(canvas, body, (mapTab ? 136 : 108) * u, scroll, u, theme);
+  canvas.clearClip();
+}
 
-  const int detailsH = 64 * u;
-  const Rect details{area.x, y, area.w, detailsH};
-  panel(canvas, details, theme, theme.card, theme.outline);
-  canvas.tiny({details.x + 5 * u, details.y + 3 * u, details.w - 10 * u, 9 * u},
-              "LOCATION & LAYERS", theme.muted, theme.card, u);
-  const char* lines[] = {
-      "GNSS receiver   Not detected",
-      "Survey route    Unavailable (no fix)",
-      "Basemap         Not installed",
-      "OSM tiles       Unavailable"};
-  for (int i = 0; i < 4; ++i) {
-    canvas.tiny({details.x + 5 * u, details.y + (14 + i * 11) * u,
-                 details.w - 10 * u, 10 * u},
-                lines[i], i == 0 ? theme.ink : theme.muted, theme.card, u,
+void channelCounts(const Snapshot& snapshot, unsigned counts[15]) {
+  std::memset(counts, 0, sizeof(unsigned) * 15);
+  for (int i = 0; i < kMaxDeviceRows; ++i) {
+    const auto& item = snapshot.deviceItems[i];
+    if (item.ble || item.name[0] == '\0') continue;
+    if (item.channel >= 1 && item.channel <= 14) ++counts[item.channel];
+  }
+}
+
+void drawChannelChartContent(Canvas& canvas, Rect card, const Snapshot& snapshot,
+                             const Theme& theme, int u) {
+  unsigned counts[15]{};
+  channelCounts(snapshot, counts);
+  unsigned maxCount = 0;
+  for (int ch = 1; ch <= 14; ++ch)
+    if (counts[ch] > maxCount) maxCount = counts[ch];
+  const Rect plot{card.x + 22 * u, card.y + 18 * u, card.w - 28 * u,
+                  card.h - 30 * u};
+  canvas.tiny({card.x + 2 * u, plot.y - 2 * u, 20 * u, 8 * u}, "100%",
+              theme.muted, theme.card, u, false, 5);
+  canvas.tiny({card.x + 2 * u, plot.y + plot.h / 2 - 4 * u, 19 * u, 8 * u},
+              "50%", theme.muted, theme.card, u, false, 5);
+  canvas.tiny({card.x + 2 * u, plot.y + plot.h - 6 * u, 19 * u, 8 * u}, "0%",
+              theme.muted, theme.card, u, false, 5);
+  for (int line = 0; line <= 2; ++line) {
+    const int gy = plot.y + plot.h * line / 2;
+    canvas.fill({plot.x, gy, plot.w, 1}, theme.divider);
+  }
+  const int slot = plot.w / 14;
+  const int barW = std::max(2 * u, slot - 4 * u);
+  for (int ch = 1; ch <= 14; ++ch) {
+    const int barX = plot.x + (ch - 1) * slot + (slot - barW) / 2;
+    const int maxH = plot.h - 2 * u;
+    const int barH =
+        maxCount > 0 ? static_cast<int>(maxH * counts[ch] / maxCount) : 0;
+    if (barH > 0) {
+      canvas.fill({barX, plot.y + plot.h - barH, barW, barH}, theme.highlight);
+    }
+    char label[4];
+    std::snprintf(label, sizeof(label), "%d", ch);
+    canvas.tiny({plot.x + (ch - 1) * slot, plot.y + plot.h + 2 * u, slot, 8 * u},
+                label, theme.muted, theme.card, u, true, 5);
+  }
+  if (maxCount == 0) {
+    canvas.tiny({plot.x, plot.y + plot.h / 2 - 8 * u, plot.w, 8 * u},
+                "No channel data yet", theme.muted, theme.card, u, true, 5);
+  }
+}
+
+void drawChannelChart(Canvas& canvas, Rect card, const Snapshot& snapshot,
+                      const Theme& theme, int u) {
+  drawCardTitle(canvas, card, "Channel Utilization (2.4 GHz)", theme, u);
+  drawChannelChartContent(canvas, card, snapshot, theme, u);
+}
+
+void drawChannelChartUpdate(Canvas& canvas, Rect card, const Snapshot& snapshot,
+                            const Theme& theme, int u) {
+  const Rect plot{card.x + 22 * u, card.y + 18 * u, card.w - 28 * u,
+                  card.h - 30 * u};
+  const Rect dirty{card.x + 2 * u, plot.y - 2 * u, card.w - 4 * u,
+                   card.h - 18 * u};
+  canvas.fill(dirty, theme.card);
+  drawChannelChartContent(canvas, card, snapshot, theme, u);
+}
+
+bool channelDataDiffers(const Snapshot& a, const Snapshot& b) {
+  unsigned ca[15]{}, cb[15]{};
+  channelCounts(a, ca);
+  channelCounts(b, cb);
+  return std::memcmp(ca, cb, sizeof(ca)) != 0;
+}
+
+void drawWifiPage(Canvas& canvas, const ScreenLayout& layout,
+                  const Snapshot& snapshot, const UiState& ui, const Theme& theme,
+                  bool fullRedraw) {
+  (void)fullRedraw;
+  const int u = layout.unit;
+  const Rect body = layout.pageBody();
+  const bool scanning = snapshot.wifiUp;
+  constexpr const char* tabs[4] = {"Discover", "Channels", "Reconnect", "Tools"};
+  drawPageTop(canvas, layout, 2, "Wi-Fi", scanning ? "Scanning" : "Idle",
+              scanning, tabs, 4, ui.wifiTab, theme);
+  beginBody(canvas, layout, theme);
+  const int scroll = ui.scroll[static_cast<int>(Page::Wifi)];
+  const int y = body.y - scroll;
+
+  if (ui.wifiTab == 2 || ui.wifiTab == 3) {
+    const Rect card{body.x, y, body.w, 56 * u};
+    panel(canvas, card, theme, theme.card, theme.cardBorder);
+    const bool reconnect = ui.wifiTab == 2;
+    drawCardTitle(canvas, card, reconnect ? "Reconnect" : "Scan Tools", theme, u);
+    canvas.tiny({card.x + 6 * u, card.y + 20 * u, card.w - 12 * u, 10 * u},
+                reconnect ? "No saved station network" : "Passive Wi-Fi scan",
+                theme.muted, theme.card, u, true, 5);
+    canvas.tiny({card.x + 6 * u, card.y + 34 * u, card.w - 12 * u, 10 * u},
+                reconnect ? "Station reconnect not configured"
+                          : (snapshot.activeScan ? "Active discovery: On"
+                                                 : "Active discovery: Off"),
+                theme.muted, theme.card, u, true, 5);
+    fillBodyBelow(canvas, body, theme, card.y + card.h);
+    scrollbar(canvas, body, 90 * u, scroll, u, theme);
+    canvas.clearClip();
+    return;
+  }
+
+  const int tableH = 102 * u;
+  const Rect table{body.x, y, body.w, tableH};
+  panel(canvas, table, theme, theme.card, theme.cardBorder);
+  if (ui.wifiTab == 0) {
+    const int hdrY = table.y;
+    const int ssidX = table.x + 4 * u;
+    const int ssidW = table.w * 40 / 100;
+    const int rssiX = table.x + table.w * 42 / 100;
+    const int rssiW = table.w * 24 / 100;
+    const int chX = table.x + table.w * 67 / 100;
+    const int chW = table.w * 10 / 100;
+    const int secX = table.x + table.w * 78 / 100;
+    const int secW = table.w - (secX - table.x) - 3 * u;
+    canvas.tiny({ssidX + 11 * u, hdrY, ssidW - 10 * u, 12 * u}, "SSID (Nearby)",
+                theme.heading, theme.card, u, false, 5);
+    canvas.tiny({rssiX, hdrY, rssiW, 12 * u}, "RSSI", theme.heading, theme.card,
+                u, false, 5);
+    canvas.tiny({chX, hdrY, chW, 12 * u}, "Ch", theme.heading, theme.card, u,
                 false, 5);
-  }
-  y += detailsH;
-  (void)y;
-
-  scrollbar(canvas, scrollArea, kMapHeight * u, scroll, u, theme);
-  canvas.clearClip();
-}
-
-void drawDevicesPage(Canvas& canvas, const ScreenLayout& layout,
-                     const Snapshot& snapshot, const Theme& theme,
-                     bool fullRedraw) {
-  const int u = layout.unit;
-  const Rect area = layout.content;
-  canvas.clip(area);
-  if (fullRedraw) canvas.fill(area, theme.bg);
-
-  const Rect heading = layout.deviceHeading();
-  canvas.tiny({heading.x, heading.y, heading.w, heading.h}, "Devices",
-              theme.heading, theme.bg, 2 * u);
-
-  // Compact search field affordance.
-  const Rect searchRow = layout.deviceSearchRow();
-  const Rect searchField{searchRow.x, searchRow.y + 1 * u, searchRow.w,
-                         searchRow.h - 2 * u};
-  panel(canvas, searchField, theme, theme.card, theme.outline);
-  canvas.border({searchField.x + 6 * u, searchField.y + 5 * u, 5 * u, 5 * u},
-                theme.muted);
-  canvas.fill({searchField.x + 10 * u, searchField.y + 10 * u, 3 * u, 1 * u},
-              theme.muted);
-  canvas.fill({searchField.x + 11 * u, searchField.y + 11 * u, 2 * u, 1 * u},
-              theme.muted);
-  canvas.tiny({searchField.x + 17 * u, searchField.y, searchField.w - 20 * u,
-               searchField.h},
-              "Search devices...", theme.muted, theme.card, u);
-
-  // All / Wi-Fi / BLE filter chips with real counts.
-  const unsigned total = snapshot.wifiRecords + snapshot.bleRecords;
-  char labels[3][20];
-  std::snprintf(labels[0], sizeof(labels[0]), "All %u", total);
-  std::snprintf(labels[1], sizeof(labels[1]), "Wi-Fi %u", snapshot.wifiRecords);
-  std::snprintf(labels[2], sizeof(labels[2]), "BLE %u", snapshot.bleRecords);
-  for (int i = 0; i < 3; ++i) {
-    const Rect chipRect = inset(layout.deviceFilterChip(i), 1 * u);
-    chip(canvas, chipRect, labels[i], theme, snapshot.deviceFilter == i, u);
-  }
-
-  // Paged discovery rows (short two-line rows, sorted by the runtime).
-  const Rect listArea = layout.deviceListArea();
-  canvas.clip(listArea);
-  canvas.fill(listArea, theme.bg);
-  const int visible = layout.deviceVisibleRows();
-  const unsigned remaining =
-      snapshot.deviceRecords > snapshot.deviceOffset
-          ? snapshot.deviceRecords - snapshot.deviceOffset
-          : 0;
-  int drawn = 0;
-  for (int i = 0; i < visible; ++i) {
-    if (static_cast<unsigned>(i) >= remaining) continue;
-    const Snapshot::DeviceItem& item = snapshot.deviceItems[i];
-    if (item.name[0] == '\0') continue;
-    ++drawn;
-    const Rect row = layout.deviceListRow(i);
-    // Borderless row with a thin divider.
-    canvas.fill({row.x, row.y + row.h - 1 * u, row.w, 1}, theme.divider);
-    const std::uint16_t iconColor = theme.ink;
-    if (item.ble) drawBleIcon(canvas, row.x + 2 * u, row.y + 8 * u, u, iconColor);
-    else drawWifiIcon(canvas, row.x + 2 * u, row.y + 9 * u, u, iconColor);
-
-    const int textX = row.x + 16 * u;
-    const int rightReserve = 58 * u;
-    const int nameW = std::max(24 * u, row.w - 16 * u - rightReserve);
-    canvas.text({textX, row.y + 3 * u, nameW, 11 * u}, item.name,
-                item.hidden ? theme.muted : theme.ink, theme.bg, u);
-    char meta[48];
-    if (item.ble) {
-      std::snprintf(meta, sizeof(meta), "BLE / advertising");
-    } else {
-      std::snprintf(meta, sizeof(meta), "2.4 GHz / CH %u / %s", item.channel,
-                    item.open ? "Open" : "Secured");
+    canvas.tiny({secX, hdrY, secW, 12 * u}, "Security", theme.heading,
+                theme.card, u, false, 5);
+    canvas.fill({table.x + 3 * u, hdrY + 11 * u, table.w - 6 * u, u},
+                theme.divider);
+    int shown = 0;
+    for (int i = 0; i < kMaxDeviceRows && shown < 6; ++i) {
+      const auto& item = snapshot.deviceItems[i];
+      if (item.ble || item.name[0] == '\0') continue;
+      const int ry = table.y + 12 * u + shown * 15 * u;
+      if (shown > 0)
+        canvas.fill({table.x + 3 * u, ry - u, table.w - 6 * u, u}, theme.divider);
+      drawWifiIcon(canvas, table.x + 4 * u, ry + 2 * u, u, theme.heading);
+      const int nameX = table.x + 17 * u;
+      const int nameW = ssidW - 14 * u;
+      if (strLen(item.name) * 8 * u <= nameW) {
+        canvas.text({nameX, ry, nameW, 14 * u}, item.name, theme.ink, theme.card,
+                    u);
+      } else {
+        canvas.tiny({nameX, ry, nameW, 14 * u}, item.name, theme.ink, theme.card,
+                    u, false, 5);
+      }
+      const int level = signalLength(item.rssi, 4);
+      drawSignalBars(canvas, rssiX, ry + 3 * u, level, u, theme);
+      char rssiBuf[16];
+      std::snprintf(rssiBuf, sizeof(rssiBuf), "%d dBm", item.rssi);
+      canvas.tiny({rssiX + 13 * u, ry, rssiW - 11 * u, 14 * u}, rssiBuf,
+                  theme.muted, theme.card, u, false, 5);
+      char chBuf[16];
+      if (item.channel > 0)
+        std::snprintf(chBuf, sizeof(chBuf), "%u", item.channel);
+      else
+        std::snprintf(chBuf, sizeof(chBuf), "--");
+      canvas.tiny({chX, ry, chW, 14 * u}, chBuf, theme.data, theme.card, u, true,
+                  5);
+      canvas.tiny({secX, ry, secW, 14 * u}, item.open ? "Open" : "Secured",
+                  item.open ? theme.leaf : theme.data, theme.card, u, false, 5);
+      ++shown;
     }
-    canvas.tiny({textX, row.y + 15 * u, nameW, 10 * u}, meta, theme.muted,
-                theme.bg, u);
-
-    char rssi[16];
-    std::snprintf(rssi, sizeof(rssi), "%d dBm", item.rssi);
-    canvas.tinyRight({row.x + row.w - 54 * u, row.y + 3 * u, 52 * u, 10 * u},
-                     rssi, theme.ink, theme.bg, u);
-    const Rect track{row.x + row.w - 48 * u, row.y + 17 * u, 44 * u, 4 * u};
-    canvas.fill(track, theme.barTrack);
-    const int len = signalLength(item.rssi, track.w);
-    if (len > 0) {
-      canvas.fill({track.x, track.y, len, track.h}, signalColor(item.rssi, theme));
+    if (shown == 0) {
+      canvas.tiny({table.x + 5 * u, table.y + 34 * u, table.w - 10 * u, 11 * u},
+                  "No Wi-Fi networks yet", theme.ink, theme.card, u, true, 5);
+      canvas.tiny({table.x + 5 * u, table.y + 48 * u, table.w - 10 * u, 11 * u},
+                  "Waiting for passive discoveries", theme.muted, theme.card, u,
+                  true, 5);
     }
-  }
-  if (drawn == 0) {
-    const bool anyKnown = total > 0;
-    canvas.tiny({listArea.x, listArea.y + listArea.h / 2 - 14 * u, listArea.w,
-                 11 * u},
-                anyKnown ? "No matching devices" : "No devices yet",
-                theme.muted, theme.bg, u, true);
-    canvas.tiny({listArea.x, listArea.y + listArea.h / 2 + 1 * u, listArea.w,
-                 11 * u},
-                anyKnown ? "Adjust the filter above"
-                         : "Waiting for passive discoveries",
-                theme.muted, theme.bg, u, true);
-  }
-  canvas.clearClip();
-
-  // Paging bar above the fixed footer.
-  const Rect bar = layout.deviceButtonBar();
-  const Rect prev = layout.devicePrevButton();
-  const Rect next = layout.deviceNextButton();
-  const bool canPrev = snapshot.deviceOffset > 0;
-  const bool canNext =
-      snapshot.deviceRecords >
-      snapshot.deviceOffset + static_cast<unsigned>(visible);
-  buttonTiny(canvas, inset(prev, 1 * u), "< Prev", theme, false, canPrev, u);
-  buttonTiny(canvas, inset(next, 1 * u), "Next >", theme, false, canNext, u);
-  char range[32];
-  if (snapshot.deviceRecords == 0) {
-    std::snprintf(range, sizeof(range), "0 / 0");
   } else {
-    const unsigned first = snapshot.deviceOffset + 1;
-    const unsigned last = std::min<unsigned>(
-        snapshot.deviceRecords,
-        snapshot.deviceOffset + static_cast<unsigned>(visible));
-    std::snprintf(range, sizeof(range), "%u-%u / %u", first, last,
-                  snapshot.deviceRecords);
+    // Channels tab: large channel utilization chart.
+    const Rect chart{body.x, y, body.w, tableH};
+    panel(canvas, chart, theme, theme.card, theme.cardBorder);
+    // Reuse the chart drawing by placing the title/plot on this card.
+    drawChannelChart(canvas, chart, snapshot, theme, u);
+    fillBodyBelow(canvas, body, theme, chart.y + chart.h);
+    scrollbar(canvas, body, 110 * u, scroll, u, theme);
+    canvas.clearClip();
+    return;
   }
-  const Rect rangeRect{bar.x + bar.w * 28 / 100, bar.y, bar.w * 44 / 100, bar.h};
-  canvas.tiny(rangeRect, range, theme.muted, theme.bg, u, true);
+
+  const Rect chart{body.x, table.y + tableH + 3 * u, body.w, 82 * u};
+  canvas.fill({body.x, table.y + tableH, body.w, 3 * u}, theme.bg);
+  panel(canvas, chart, theme, theme.card, theme.cardBorder);
+  drawChannelChart(canvas, chart, snapshot, theme, u);
+  fillBodyBelow(canvas, body, theme, chart.y + chart.h);
+  scrollbar(canvas, body, 187 * u, scroll, u, theme);
+  canvas.clearClip();
 }
 
-void drawLogsPage(Canvas& canvas, const ScreenLayout& layout,
+void drawBluetoothPage(Canvas& canvas, const ScreenLayout& layout,
+                       const Snapshot& snapshot, const UiState& ui,
+                       const Theme& theme, bool fullRedraw) {
+  (void)fullRedraw;
+  const int u = layout.unit;
+  const Rect body = layout.pageBody();
+  const bool discovering = snapshot.bleUp;
+  constexpr const char* tabs[3] = {"Nearby", "Signals", "History"};
+  drawPageTop(canvas, layout, 3, "Bluetooth",
+              discovering ? "Discovering" : "Idle", discovering, tabs, 3,
+              ui.bleTab, theme);
+  beginBody(canvas, layout, theme);
+  const int scroll = ui.scroll[static_cast<int>(Page::Bluetooth)];
+  const int y = body.y - scroll;
+
+  if (ui.bleTab == 1 || ui.bleTab == 2) {
+    const Rect card{body.x, y, body.w, 72 * u};
+    panel(canvas, card, theme, theme.card, theme.cardBorder);
+    drawCardTitle(canvas, card, ui.bleTab == 1 ? "Signals" : "BLE History",
+                  theme, u);
+    char line[64];
+    if (ui.bleTab == 1 && snapshot.hasBleSignal) {
+      std::snprintf(line, sizeof(line), "Latest: %s  %d dBm",
+                    snapshot.latestBle, snapshot.bleRssi);
+    } else if (ui.bleTab == 1) {
+      std::snprintf(line, sizeof(line), "No BLE signal yet");
+    } else {
+      std::snprintf(line, sizeof(line), "No BLE history yet");
+    }
+    canvas.tiny({card.x + 5 * u, card.y + 22 * u, card.w - 10 * u, 11 * u}, line,
+                theme.muted, theme.card, u, true, 5);
+    fillBodyBelow(canvas, body, theme, card.y + card.h);
+    scrollbar(canvas, body, 100 * u, scroll, u, theme);
+    canvas.clearClip();
+    return;
+  }
+
+  const int tableH = 102 * u;
+  const Rect table{body.x, y, body.w, tableH};
+  panel(canvas, table, theme, theme.card, theme.cardBorder);
+  const int devX = table.x + 4 * u;
+  const int devW = table.w * 38 / 100;
+  const int typeX = table.x + table.w * 40 / 100;
+  const int typeW = table.w * 12 / 100;
+  const int rssiX = table.x + table.w * 52 / 100;
+  const int rssiW = table.w * 22 / 100;
+  const int addrX = table.x + table.w * 74 / 100;
+  const int addrW = table.w - (addrX - table.x) - 3 * u;
+  canvas.tiny({devX + 11 * u, table.y, devW - 10 * u, 12 * u}, "Device (Nearby)",
+              theme.heading, theme.card, u, false, 5);
+  canvas.tiny({typeX, table.y, typeW, 12 * u}, "Type", theme.heading, theme.card,
+              u, false, 5);
+  canvas.tiny({rssiX, table.y, rssiW, 12 * u}, "RSSI", theme.heading, theme.card,
+              u, false, 5);
+  canvas.tiny({addrX, table.y, addrW, 12 * u}, "Address", theme.heading,
+              theme.card, u, false, 5);
+  canvas.fill({table.x + 3 * u, table.y + 11 * u, table.w - 6 * u, u},
+              theme.divider);
+  int shown = 0;
+  for (int i = 0; i < kMaxDeviceRows && shown < 6; ++i) {
+    const auto& item = snapshot.deviceItems[i];
+    if (!item.ble || item.name[0] == '\0') continue;
+    const int ry = table.y + 12 * u + shown * 15 * u;
+    if (shown > 0)
+      canvas.fill({table.x + 3 * u, ry - u, table.w - 6 * u, u}, theme.divider);
+    drawBleIcon(canvas, table.x + 4 * u, ry + 2 * u, u, theme.heading);
+    const int nameX = table.x + 16 * u;
+    const int nameW = devW - 13 * u;
+    if (strLen(item.name) * 8 * u <= nameW) {
+      canvas.text({nameX, ry, nameW, 14 * u}, item.name, theme.ink, theme.card,
+                  u);
+    } else {
+      canvas.tiny({nameX, ry, nameW, 14 * u}, item.name, theme.ink, theme.card,
+                  u, false, 5);
+    }
+    const char* type = item.type[0] ? item.type : "BLE";
+    canvas.tiny({typeX, ry, typeW, 14 * u}, type, theme.muted, theme.card, u,
+                false, 5);
+    const int level = signalLength(item.rssi, 4);
+    drawSignalBars(canvas, rssiX, ry + 3 * u, level, u, theme);
+    char rssiBuf[16];
+    std::snprintf(rssiBuf, sizeof(rssiBuf), "%d dBm", item.rssi);
+    canvas.tiny({rssiX + 13 * u, ry, rssiW - 11 * u, 14 * u}, rssiBuf,
+                theme.muted, theme.card, u, false, 5);
+    canvas.tiny({addrX, ry, addrW, 14 * u}, item.address, theme.muted,
+                theme.card, u, false, 5);
+    ++shown;
+  }
+  if (shown == 0) {
+    canvas.tiny({table.x + 5 * u, table.y + 34 * u, table.w - 10 * u, 11 * u},
+                "No Bluetooth devices yet", theme.ink, theme.card, u, true, 5);
+    canvas.tiny({table.x + 5 * u, table.y + 48 * u, table.w - 10 * u, 11 * u},
+                "Waiting for BLE advertisements", theme.muted, theme.card, u,
+                true, 5);
+  }
+
+  const Rect chart{body.x, table.y + tableH + 3 * u, body.w, 82 * u};
+  canvas.fill({body.x, table.y + tableH, body.w, 3 * u}, theme.bg);
+  panel(canvas, chart, theme, theme.card, theme.cardBorder);
+  drawCardTitle(canvas, chart, "Signal Trend", theme, u);
+  char dbm[16];
+  if (snapshot.hasBleSignal)
+    std::snprintf(dbm, sizeof(dbm), "%d dBm", snapshot.bleRssi);
+  else
+    std::snprintf(dbm, sizeof(dbm), "-- dBm");
+  drawBadge(canvas, chart.x + chart.w - 4 * u, chart.y + 2 * u, dbm,
+            snapshot.hasBleSignal, theme, u);
+  const Rect plot{chart.x + 22 * u, chart.y + 17 * u, chart.w - 28 * u,
+                  chart.h - 30 * u};
+  canvas.tiny({chart.x + 2 * u, plot.y - 2 * u, 19 * u, 8 * u}, "-40",
+              theme.muted, theme.card, u, false, 5);
+  canvas.tiny({chart.x + 2 * u, plot.y + plot.h / 2 - 4 * u, 19 * u, 8 * u},
+              "-65", theme.muted, theme.card, u, false, 5);
+  canvas.tiny({chart.x + 2 * u, plot.y + plot.h - 6 * u, 19 * u, 8 * u}, "-90",
+              theme.muted, theme.card, u, false, 5);
+  for (int line = 0; line <= 2; ++line) {
+    const int gy = plot.y + plot.h * line / 2;
+    canvas.fill({plot.x, gy, plot.w, 1}, theme.divider);
+  }
+  const int count = std::min<int>(snapshot.bleSignalHistoryCount, 12);
+  if (count >= 2) {
+    auto valueY = [&](int rssi) {
+      if (rssi > -40) rssi = -40;
+      if (rssi < -90) rssi = -90;
+      return plot.y + (rssi + 40) * (-1) * plot.h / 50;
+    };
+    for (int i = 0; i + 1 < count; ++i) {
+      const int x0 = plot.x + plot.w * i / (count - 1);
+      const int x1 = plot.x + plot.w * (i + 1) / (count - 1);
+      const int y0 = valueY(snapshot.bleSignalHistory[i]);
+      const int y1 = valueY(snapshot.bleSignalHistory[i + 1]);
+      drawLine(canvas, x0, y0, x1, y1, theme.leaf, 2 * u, u);
+    }
+  } else {
+    canvas.tiny({plot.x, plot.y + plot.h / 2 - 8 * u, plot.w, 8 * u},
+                "Awaiting BLE signal samples", theme.muted, theme.card, u, true,
+                5);
+  }
+  fillBodyBelow(canvas, body, theme, chart.y + chart.h);
+  scrollbar(canvas, body, 187 * u, scroll, u, theme);
+  canvas.clearClip();
+}
+
+void drawDronePage(Canvas& canvas, const ScreenLayout& layout,
+                   const Snapshot& snapshot, const UiState& ui,
+                   const Theme& theme, bool fullRedraw) {
+  (void)fullRedraw;
+  const int u = layout.unit;
+  const Rect body = layout.pageBody();
+  const bool receiving = snapshot.rid > 0 || snapshot.droneItemCount > 0;
+  constexpr const char* tabs[3] = {"Remote ID", "Alerts", "History"};
+  drawPageTop(canvas, layout, 4, "Drone", receiving ? "Receiving" : "Idle",
+              receiving, tabs, 3, ui.droneTab, theme);
+  beginBody(canvas, layout, theme);
+  const int scroll = ui.scroll[static_cast<int>(Page::Drone)];
+  const int y = body.y - scroll;
+
+  if (ui.droneTab == 1 || ui.droneTab == 2) {
+    const Rect card{body.x, y, body.w, 54 * u};
+    panel(canvas, card, theme, theme.card, theme.cardBorder);
+    drawCardTitle(canvas, card, ui.droneTab == 1 ? "Alerts" : "Drone History",
+                  theme, u);
+    canvas.tiny({card.x + 5 * u, card.y + 22 * u, card.w - 10 * u, 11 * u},
+                ui.droneTab == 1 ? "No drone alerts"
+                                 : "No drone history yet",
+                theme.muted, theme.card, u, true, 5);
+    fillBodyBelow(canvas, body, theme, card.y + card.h);
+    scrollbar(canvas, body, 90 * u, scroll, u, theme);
+    canvas.clearClip();
+    return;
+  }
+
+  const int tableH = 87 * u;
+  const Rect table{body.x, y, body.w, tableH};
+  panel(canvas, table, theme, theme.card, theme.cardBorder);
+  const int idX = table.x + 4 * u;
+  const int idW = table.w * 34 / 100;
+  const int typeX = table.x + table.w * 36 / 100;
+  const int typeW = table.w * 19 / 100;
+  const int distX = table.x + table.w * 56 / 100;
+  const int distW = table.w * 15 / 100;
+  const int altX = table.x + table.w * 72 / 100;
+  const int altW = table.w * 12 / 100;
+  const int seenX = table.x + table.w * 85 / 100;
+  const int seenW = table.w - (seenX - table.x) - 2 * u;
+  canvas.tiny({idX, table.y, idW, 12 * u}, "Aircraft (RID)", theme.heading,
+              theme.card, u, false, 5);
+  canvas.tiny({typeX, table.y, typeW, 12 * u}, "Type", theme.heading,
+              theme.card, u, false, 5);
+  canvas.tiny({distX, table.y, distW, 12 * u}, "Dist", theme.heading,
+              theme.card, u, false, 5);
+  canvas.tiny({altX, table.y, altW, 12 * u}, "Alt", theme.heading, theme.card,
+              u, false, 5);
+  canvas.tiny({seenX, table.y, seenW, 12 * u}, "Seen", theme.heading,
+              theme.card, u, false, 5);
+  canvas.fill({table.x + 3 * u, table.y + 11 * u, table.w - 6 * u, u},
+              theme.divider);
+  const int rows = std::min<int>(snapshot.droneItemCount, 6);
+  for (int i = 0; i < rows; ++i) {
+    const auto& item = snapshot.droneItems[i];
+    const int ry = table.y + 12 * u + i * 15 * u;
+    if (i > 0)
+      canvas.fill({table.x + 3 * u, ry - u, table.w - 6 * u, u}, theme.divider);
+    drawTabIcon(canvas, {table.x + 3 * u, ry + 2 * u, 12 * u, 12 * u}, 4,
+                theme.heading);
+    canvas.tiny({idX + 11 * u, ry, idW - 10 * u, 14 * u},
+                item.remoteId[0] ? item.remoteId : "--", theme.ink, theme.card,
+                u, false, 5);
+    canvas.tiny({typeX, ry, typeW, 14 * u}, item.type[0] ? item.type : "--",
+                theme.muted, theme.card, u, false, 5);
+    char buf[16];
+    if (item.distanceMeters >= 1000.0f)
+      std::snprintf(buf, sizeof(buf), "%.2f km", item.distanceMeters / 1000.0f);
+    else if (item.distanceMeters > 0.0f)
+      std::snprintf(buf, sizeof(buf), "%.0f m", item.distanceMeters);
+    else
+      std::snprintf(buf, sizeof(buf), "--");
+    canvas.tiny({distX, ry, distW, 14 * u}, buf, theme.data, theme.card, u, false,
+                5);
+    if (item.altitudeMeters > 0.0f)
+      std::snprintf(buf, sizeof(buf), "%.0f m", item.altitudeMeters);
+    else
+      std::snprintf(buf, sizeof(buf), "--");
+    canvas.tiny({altX, ry, altW, 14 * u}, buf, theme.data, theme.card, u, false,
+                5);
+    canvas.tiny({seenX, ry, seenW, 14 * u},
+                item.lastSeen[0] ? item.lastSeen : "--", theme.muted, theme.card,
+                u, false, 5);
+  }
+  if (rows == 0) {
+    canvas.tiny({table.x + 5 * u, table.y + 30 * u, table.w - 10 * u, 11 * u},
+                "No aircraft detected", theme.ink, theme.card, u, true, 5);
+    canvas.tiny({table.x + 5 * u, table.y + 44 * u, table.w - 10 * u, 11 * u},
+                "Remote ID receiver idle", theme.muted, theme.card, u, true, 5);
+  }
+
+  const Rect status{body.x, table.y + tableH + 3 * u, body.w, 76 * u};
+  canvas.fill({body.x, table.y + tableH, body.w, 3 * u}, theme.bg);
+  panel(canvas, status, theme, theme.card, theme.cardBorder);
+  canvas.text({status.x + 5 * u, status.y + 3 * u, status.w - 44 * u, 11 * u},
+              "Receiver Status", theme.heading, theme.card, u);
+  drawBadge(canvas, status.x + status.w - 4 * u, status.y + 3 * u,
+            receiving ? "OK" : "Idle", receiving, theme, u);
+  char line[32], duration[16];
+  formatDuration(snapshot.uptimeSeconds, duration, sizeof(duration));
+  const int rowX = status.x + 5 * u;
+  const int rowW = status.w - 10 * u;
+  const int rowY = status.y + 17 * u;
+  drawTitlesRow(canvas, status, rowX, rowY, rowW, "Remote ID (ASTM F3411)",
+                receiving ? "Listening" : "Not detected",
+                receiving ? theme.leaf : theme.muted, theme, u);
+  std::snprintf(line, sizeof(line), "%u",
+                static_cast<unsigned>(snapshot.droneItemCount));
+  drawTitlesRow(canvas, status, rowX, rowY + 11 * u, rowW, "Decoded Messages",
+                line, theme.data, theme, u);
+  std::snprintf(line, sizeof(line), "%lu",
+                static_cast<unsigned long>(snapshot.rid));
+  drawTitlesRow(canvas, status, rowX, rowY + 22 * u, rowW, "Unique Aircraft",
+                line, theme.data, theme, u);
+  drawTitlesRow(canvas, status, rowX, rowY + 33 * u, rowW, "Uptime", duration,
+                theme.data, theme, u);
+  fillBodyBelow(canvas, body, theme, status.y + status.h);
+  scrollbar(canvas, body, 166 * u, scroll, u, theme);
+  canvas.clearClip();
+}
+
+void drawLoraPage(Canvas& canvas, const ScreenLayout& layout,
                   const Snapshot& snapshot, const UiState& ui,
                   const Theme& theme, bool fullRedraw) {
+  (void)fullRedraw;
   const int u = layout.unit;
-  const Rect area = layout.content;
-  const int scroll = ui.scroll[static_cast<int>(Page::Logs)];
-  int y = area.y - scroll;
-  canvas.clip(area);
-  if (fullRedraw) canvas.fill(area, theme.bg);
+  const Rect body = layout.pageBody();
+  const bool active = snapshot.loraActive;
+  constexpr const char* tabs[3] = {"Status", "Traffic", "History"};
+  drawPageTop(canvas, layout, 5, "LoRa", active ? "Active" : "Idle", active,
+              tabs, 3, ui.loraTab, theme);
+  beginBody(canvas, layout, theme);
+  const int scroll = ui.scroll[static_cast<int>(Page::Lora)];
+  const int y = body.y - scroll;
 
-  canvas.tiny({area.x, y, area.w, 20 * u}, "Logs", theme.heading, theme.bg,
-              2 * u);
-  y += 20 * u;
-
-  // Purple MicroSD storage card. Capacity is not exposed by the SD driver, so
-  // it is reported as unavailable instead of inventing GB figures.
-  const int cardH = 46 * u;
-  const Rect storage{area.x, y, area.w, cardH};
-  canvas.fill(storage, theme.brand);
-  canvas.border(storage, theme.brand);
-  drawDocIcon(canvas, {storage.x + 7 * u, storage.y + 10 * u, 18 * u, 25 * u},
-              theme.amber);
-  canvas.text({storage.x + 31 * u, storage.y + 6 * u, storage.w - 38 * u, 10 * u},
-              "MicroSD storage", theme.onBrand, theme.brand, u);
-  canvas.tiny({storage.x + 31 * u, storage.y + 19 * u, storage.w - 38 * u, 10 * u},
-              snapshot.sdUp ? "SD mounted / capacity N/A" : "No MicroSD detected",
-              snapshot.sdUp ? theme.onBrand : theme.footerInk, theme.brand, u);
-  const Rect track{storage.x + 31 * u, storage.y + 33 * u, storage.w - 39 * u,
-                   4 * u};
-  canvas.fill(track, theme.trackOnBrand);
-  y += cardH + 4 * u;
-
-  auto section = [&](const char* label) {
-    canvas.text({area.x + 2 * u, y, area.w - 4 * u, 14 * u}, label, theme.ink,
-                theme.bg, u);
-    y += 14 * u;
-  };
-
-  // Current session.
-  section("Current session");
-  const int sessionH = 40 * u;
-  const Rect current{area.x, y, area.w, sessionH};
-  panel(canvas, current, theme, theme.card, theme.outline);
-  drawDocIcon(canvas, {current.x + 7 * u, current.y + 10 * u, 15 * u, 21 * u},
-              theme.amber);
-  canvas.text({current.x + 29 * u, current.y + 7 * u, current.w - 35 * u, 10 * u},
-              "boot-session", theme.ink, theme.card, u);
-  char line[64];
-  char countText[24];
-  formatNumber(snapshot.wifi + snapshot.ble, countText, sizeof(countText));
-  std::snprintf(line, sizeof(line), "%s / %s devices",
-                snapshot.sdUp ? "Writing" : "Not writing", countText);
-  canvas.tiny({current.x + 29 * u, current.y + 22 * u, current.w - 35 * u, 10 * u},
-              line, snapshot.sdUp ? theme.leaf : theme.muted, theme.card, u);
-  y += sessionH + 4 * u;
-
-  // Previous sessions: the firmware keeps one active session and does not
-  // enumerate archived files, so no fake filenames are listed.
-  section("Previous sessions");
-  const int prevH = 32 * u;
-  const Rect previous{area.x, y, area.w, prevH};
-  panel(canvas, previous, theme, theme.card, theme.outline);
-  drawDocIcon(canvas, {previous.x + 8 * u, previous.y + 7 * u, 13 * u, 18 * u},
-              theme.amber);
-  canvas.text({previous.x + 28 * u, previous.y + 5 * u, previous.w - 34 * u, 10 * u},
-              "No session history", theme.ink, theme.card, u);
-  canvas.tiny({previous.x + 28 * u, previous.y + 17 * u, previous.w - 34 * u,
-               9 * u},
-              "Single active session only", theme.muted, theme.card, u);
-  y += prevH + 4 * u;
-
-  // Export formats. Only WiGLE CSV is implemented by the firmware.
-  section("Export formats");
-  const Rect formatRow{area.x, y, area.w, 22 * u};
-  const int gap = 4 * u;
-  const int pillW = (formatRow.w - gap * 2) / 3;
-  const Rect exportRect = logsExportButton(layout, ui);
-  const char* pills[] = {"WiGLE CSV", "GeoJSON", "GPX / KML"};
-  for (int i = 0; i < 3; ++i) {
-    const Rect pill{formatRow.x + i * (pillW + gap), formatRow.y, pillW,
-                    formatRow.h};
-    std::uint16_t fill = i == 0 && snapshot.sdUp ? theme.brand : theme.card;
-    std::uint16_t fg = i == 0 && snapshot.sdUp ? theme.onBrand : theme.muted;
-    std::uint16_t border = i == 0 && snapshot.sdUp ? theme.brand : theme.divider;
-    canvas.fill(pill, fill);
-    canvas.border(pill, border);
-    canvas.tiny(pill, pills[i], fg, fill, u, true);
+  if (ui.loraTab == 1 || ui.loraTab == 2) {
+    const Rect card{body.x, y, body.w, 64 * u};
+    panel(canvas, card, theme, theme.card, theme.cardBorder);
+    drawCardTitle(canvas, card, ui.loraTab == 1 ? "Traffic" : "LoRa History",
+                  theme, u);
+    unsigned rx = 0, tx = 0;
+    for (int i = 0; i < 16; ++i) {
+      rx += snapshot.loraRx[i];
+      tx += snapshot.loraTx[i];
+    }
+    char line[48];
+    if (ui.loraTab == 1) {
+      if (rx == 0 && tx == 0)
+        std::snprintf(line, sizeof(line), "No LoRa traffic yet");
+      else
+        std::snprintf(line, sizeof(line), "RX %u msgs / TX %u msgs", rx, tx);
+    } else {
+      std::snprintf(line, sizeof(line), "No LoRa history yet");
+    }
+    canvas.tiny({card.x + 5 * u, card.y + 24 * u, card.w - 10 * u, 11 * u}, line,
+                theme.muted, theme.card, u, true, 5);
+    fillBodyBelow(canvas, body, theme, card.y + card.h);
+    scrollbar(canvas, body, 100 * u, scroll, u, theme);
+    canvas.clearClip();
+    return;
   }
-  (void)exportRect;
-  y += formatRow.h + 4 * u;
 
-  // Upload queue (external uploads are not implemented and stay disabled).
-  const int uploadH = 34 * u;
-  const Rect upload{area.x, y, area.w, uploadH};
-  panel(canvas, upload, theme, theme.card, theme.outline);
-  canvas.tiny({upload.x + 5 * u, upload.y + 4 * u, upload.w - 10 * u, 10 * u},
-              "Upload queue: 0 pending / 0 failed", theme.ink, theme.card, u);
-  canvas.tiny({upload.x + 5 * u, upload.y + 16 * u, upload.w - 10 * u, 10 * u},
-              "External uploads disabled", theme.muted, theme.card, u);
-  y += uploadH + 4 * u;
+  const int gap = 3 * u;
+  const int moduleW = body.w * 56 / 100;
+  const int linkW = body.w - moduleW - gap;
+  const int cardH = 78 * u;
+  const Rect module{body.x, y, moduleW, cardH};
+  const Rect link{body.x + moduleW + gap, y, linkW, cardH};
+  canvas.fill({module.x + moduleW, y, gap, cardH}, theme.bg);
+  panel(canvas, module, theme, theme.card, theme.cardBorder);
+  canvas.text({module.x + 4 * u, module.y + 2 * u, module.w - 8 * u, 11 * u},
+              "Module Status", theme.heading, theme.card, u);
+  const bool present = snapshot.loraModulePresent;
+  const char* moduleName =
+      present ? (snapshot.loraModule[0] ? snapshot.loraModule : "SX1276")
+              : "Not detected";
+  const char* labels[6] = {"Module", "Frequency", "Bandwidth",
+                           "Spreading Factor", "Coding Rate", "Tx Power"};
+  const char* presentValues[6] = {moduleName, "915.000 MHz", "125 kHz", "SF7",
+                                  "4/5", "20 dBm"};
+  const int rowX = module.x + 4 * u;
+  const int rowW = module.w - 8 * u;
+  for (int i = 0; i < 6; ++i) {
+    const int ry = module.y + 15 * u + i * 10 * u;
+    const char* value =
+        (i == 0) ? moduleName : (present ? presentValues[i] : "--");
+    drawTitlesRow(canvas, module, rowX, ry, rowW, labels[i], value,
+                  present ? theme.data : theme.muted, theme, u);
+  }
 
-  // Real session diagnostics for the current boot.
-  const int diagH = 32 * u;
-  const Rect diag{area.x, y, area.w, diagH};
-  panel(canvas, diag, theme, theme.card, theme.outline);
-  std::snprintf(line, sizeof(line), "Wi-Fi %lu  BLE %lu  Open %lu",
-                static_cast<unsigned long>(snapshot.wifiRecords),
-                static_cast<unsigned long>(snapshot.bleRecords),
-                static_cast<unsigned long>(snapshot.wifiOpenRecords));
-  canvas.tiny({diag.x + 5 * u, diag.y + 4 * u, diag.w - 10 * u, 10 * u}, line,
-              theme.ink, theme.card, u);
-  std::snprintf(line, sizeof(line), "Dropped %lu  Heap %lu  Stack %lu",
-                static_cast<unsigned long>(snapshot.drops),
-                static_cast<unsigned long>(snapshot.heap),
-                static_cast<unsigned long>(snapshot.stack));
-  canvas.tiny({diag.x + 5 * u, diag.y + 16 * u, diag.w - 10 * u, 10 * u}, line,
-              theme.muted, theme.card, u);
-  y += diagH + 4 * u;
+  panel(canvas, link, theme, theme.card, theme.cardBorder);
+  // Small bar-chart icon beside the Link title.
+  canvas.fill({link.x + 4 * u, link.y + 5 * u, u, 5 * u}, theme.heading);
+  canvas.fill({link.x + 6 * u, link.y + 3 * u, u, 7 * u}, theme.heading);
+  canvas.fill({link.x + 8 * u, link.y + 4 * u, u, 6 * u}, theme.heading);
+  canvas.text({link.x + 12 * u, link.y + 2 * u, link.w - 14 * u, 11 * u}, "Link",
+              theme.heading, theme.card, u);
+  char val[20];
+  const int lx = link.x + 4 * u;
+  const int lw = link.w - 8 * u;
+  if (snapshot.loraLinkUp && snapshot.loraRssi > -127)
+    std::snprintf(val, sizeof(val), "%d dBm", snapshot.loraRssi);
+  else
+    std::snprintf(val, sizeof(val), "-- dBm");
+  drawTitlesRow(canvas, link, lx, link.y + 18 * u, lw, "RSSI", val, theme.data,
+                theme, u);
+  if (snapshot.loraLinkUp)
+    std::snprintf(val, sizeof(val), "%.1f dB", static_cast<double>(snapshot.loraSnr));
+  else
+    std::snprintf(val, sizeof(val), "--");
+  drawTitlesRow(canvas, link, lx, link.y + 30 * u, lw, "SNR", val, theme.data,
+                theme, u);
+  canvas.tiny({lx, link.y + 44 * u, lw, 11 * u}, "Status", theme.muted,
+              theme.card, u, false, 5);
+  const bool online = snapshot.loraLinkUp || present;
+  const Rect statusPill{lx, link.y + 56 * u, lw, 12 * u};
+  canvas.fill(statusPill, online ? theme.badgeBg : theme.elevated);
+  canvas.tiny(statusPill, online ? "Online" : "Offline",
+              online ? theme.badgeInk : theme.muted,
+              online ? theme.badgeBg : theme.elevated, u, true, 5);
 
-  scrollbar(canvas, area, kLogsHeight * u, scroll, u, theme);
+  const Rect chart{body.x, module.y + cardH + 3 * u, body.w, 90 * u};
+  canvas.fill({body.x, module.y + cardH, body.w, 3 * u}, theme.bg);
+  panel(canvas, chart, theme, theme.card, theme.cardBorder);
+  drawCardTitle(canvas, chart, "Activity (last 30 min)", theme, u);
+  // Legend.
+  canvas.fill({chart.x + chart.w - 82 * u, chart.y + 7 * u, 4 * u, 4 * u},
+              theme.highlight);
+  canvas.tiny({chart.x + chart.w - 76 * u, chart.y + 4 * u, 34 * u, 9 * u},
+              "RX", theme.muted, theme.card, u, false, 5);
+  canvas.fill({chart.x + chart.w - 42 * u, chart.y + 7 * u, 4 * u, 4 * u},
+              theme.amber);
+  canvas.tiny({chart.x + chart.w - 36 * u, chart.y + 4 * u, 32 * u, 9 * u},
+              "TX", theme.muted, theme.card, u, false, 5);
+  const Rect plot{chart.x + 18 * u, chart.y + 18 * u, chart.w - 24 * u,
+                  chart.h - 32 * u};
+  for (int line = 0; line <= 2; ++line) {
+    const int gy = plot.y + plot.h * line / 2;
+    canvas.fill({plot.x, gy, plot.w, 1}, theme.divider);
+  }
+  canvas.tiny({chart.x + 2 * u, plot.y - 2 * u, 15 * u, 8 * u}, "80",
+              theme.muted, theme.card, u, false, 5);
+  canvas.tiny({chart.x + 2 * u, plot.y + plot.h / 2 - 4 * u, 15 * u, 8 * u},
+              "40", theme.muted, theme.card, u, false, 5);
+  canvas.tiny({chart.x + 2 * u, plot.y + plot.h - 6 * u, 15 * u, 8 * u}, "0",
+              theme.muted, theme.card, u, false, 5);
+  unsigned maxActivity = 0;
+  for (int i = 0; i < 16; ++i) {
+    const unsigned total = snapshot.loraRx[i] + snapshot.loraTx[i];
+    if (total > maxActivity) maxActivity = total;
+  }
+  const int slot = plot.w / 16;
+  const int barW = std::max(2 * u, slot - 3 * u);
+  for (int i = 0; i < 16; ++i) {
+    const int bx = plot.x + i * slot + (slot - barW) / 2;
+    const int rxH = maxActivity > 0
+                        ? static_cast<int>((plot.h - 2 * u) * snapshot.loraRx[i] /
+                                           maxActivity)
+                        : 0;
+    const int txH = maxActivity > 0
+                        ? static_cast<int>((plot.h - 2 * u) * snapshot.loraTx[i] /
+                                           maxActivity)
+                        : 0;
+    const int base = plot.y + plot.h;
+    if (rxH > 0) canvas.fill({bx, base - rxH, barW, rxH}, theme.highlight);
+    if (txH > 0) canvas.fill({bx, base - rxH - txH, barW, txH}, theme.amber);
+  }
+  constexpr const char* axis[5] = {"-30m", "-25m", "-20m", "-15m", "-10m"};
+  for (int i = 0; i < 5; ++i) {
+    const int lx2 = plot.x + plot.w * (i + (i == 4 ? 1 : 0)) / 4;
+    if (i == 4) {
+      canvas.tinyRight({chart.x + 2 * u, plot.y + plot.h + 2 * u,
+                        chart.w - 4 * u, 8 * u},
+                       "Now", theme.muted, theme.card, u, 5);
+    } else {
+      canvas.tiny({lx2 - 10 * u, plot.y + plot.h + 2 * u, 22 * u, 8 * u},
+                  axis[i], theme.muted, theme.card, u, false, 5);
+    }
+  }
+  if (maxActivity == 0) {
+    canvas.tiny({plot.x, plot.y + plot.h / 2 - 8 * u, plot.w, 8 * u},
+                "No LoRa activity yet", theme.muted, theme.card, u, true, 5);
+  }
+  fillBodyBelow(canvas, body, theme, chart.y + chart.h);
+  scrollbar(canvas, body, 171 * u, scroll, u, theme);
   canvas.clearClip();
-  (void)y;
 }
 
+void updatePageBadge(Canvas& canvas, const ScreenLayout& layout,
+                     const char* label, bool on, int maxChars,
+                     const Theme& theme) {
+  const int u = layout.unit;
+  const Rect title = layout.pageTitle();
+  const int maxW = maxChars * 5 * u + 13 * u;
+  const Rect clear{title.x + title.w - maxW, title.y + 2 * u, maxW, 13 * u};
+  canvas.fill(clear, theme.bg);
+  drawBadge(canvas, title.x + title.w, title.y + 2 * u, label, on, theme, u);
+}
+
+// --- Wardrive live updates ------------------------------------------------
+
+void wardriveSessionValues(const Snapshot& snapshot, char aps[20],
+                           char bts[20], char dist[20], char speed[20]) {
+  formatCompactNumber(snapshot.wifi, aps, 20);
+  formatCompactNumber(snapshot.ble, bts, 20);
+  if (snapshot.wardriveDistanceMeters >= 1000.0) {
+    std::snprintf(dist, 20, "%.1f km",
+                  snapshot.wardriveDistanceMeters / 1000.0);
+  } else {
+    std::snprintf(dist, 20, "%.0f m", snapshot.wardriveDistanceMeters);
+  }
+  if (snapshot.gpsHasFix)
+    std::snprintf(speed, 20, "%.1f km/h", snapshot.gpsSpeed);
+  else
+    std::snprintf(speed, 20, "--");
+}
+
+bool wardrivePositionValues(const Snapshot& snapshot, char lat[20],
+                            char lon[20], char alt[20], char fix[40]) {
+  if (!snapshot.gpsHasFix) return false;
+  std::snprintf(lat, 20, "%.4f", snapshot.gpsLatitude);
+  std::snprintf(lon, 20, "%.4f", snapshot.gpsLongitude);
+  std::snprintf(alt, 20, "%.0f m", snapshot.gpsAltitude);
+  const char* status =
+      snapshot.gpsStatusText[0] ? snapshot.gpsStatusText : "3D";
+  std::snprintf(fix, 40, "%.12s (%d sats)", status, snapshot.gpsSatellites);
+  return true;
+}
+
+void drawWardrivePositionCard(Canvas& canvas, const ScreenLayout& layout,
+                              const Snapshot& snapshot, const UiState& ui,
+                              const Theme& theme) {
+  const int u = layout.unit;
+  const Rect pos = wardrivePositionCardRect(layout, ui);
+  panel(canvas, pos, theme, theme.card, theme.cardBorder);
+  canvas.text({pos.x + 4 * u, pos.y + 2 * u, pos.w - 8 * u, 10 * u},
+              "Position", theme.heading, theme.card, u);
+  if (snapshot.gpsHasFix) {
+    char latBuf[20], lonBuf[20], altBuf[20], fixBuf[40];
+    wardrivePositionValues(snapshot, latBuf, lonBuf, altBuf, fixBuf);
+    const int w = pos.w - 8 * u;
+    drawTitlesRow(canvas, pos, pos.x + 4 * u, pos.y + 12 * u, w, "Lat", latBuf,
+                  theme.data, theme, u);
+    drawTitlesRow(canvas, pos, pos.x + 4 * u, pos.y + 20 * u, w, "Lon", lonBuf,
+                  theme.data, theme, u);
+    drawTitlesRow(canvas, pos, pos.x + 4 * u, pos.y + 28 * u, w, "Alt", altBuf,
+                  theme.data, theme, u);
+    drawTitlesRow(canvas, pos, pos.x + 4 * u, pos.y + 36 * u, w, "Fix", fixBuf,
+                  theme.leaf, theme, u);
+  } else {
+    canvas.tiny({pos.x + 4 * u, pos.y + 18 * u, pos.w - 8 * u, 10 * u},
+                "No GNSS fix", theme.muted, theme.card, u, true, 5);
+    canvas.tiny({pos.x + 4 * u, pos.y + 30 * u, pos.w - 8 * u, 10 * u},
+                "--", theme.muted, theme.card, u, true, 5);
+  }
+}
+
+void updateWardriveSessionRow(Canvas& canvas, const ScreenLayout& layout,
+                              const Snapshot& snapshot, const UiState& ui,
+                              const Theme& theme, int row) {
+  const int u = layout.unit;
+  const Rect body = layout.pageBody();
+  const int scroll = ui.scroll[static_cast<int>(Page::Wardrive)];
+  const int y = body.y - scroll;
+  const int mapW = body.w * 54 / 100;
+  const int rightX = body.x + mapW + 3 * u;
+  const int rightW = body.w - mapW - 3 * u;
+  const Rect session{rightX, y, rightW, 54 * u};
+  const int rowStart = session.y + 13 * u;
+  const int rowH = 10 * u;
+  const int rowYs[4] = {rowStart, rowStart + rowH, rowStart + rowH * 2,
+                        rowStart + rowH * 3};
+  const int width = session.w - 19 * u;
+  const int x = session.x + 15 * u;
+  const int cellH = 8 * u;
+  const int rrH = row < 3 ? 11 * u : 10 * u;
+  const int glyphY = rowYs[row] + (rrH - cellH) / 2;
+  canvas.fill({x, glyphY, width, cellH}, theme.card);
+  char aps[20], bts[20], dist[20], speed[20];
+  wardriveSessionValues(snapshot, aps, bts, dist, speed);
+  if (row == 0) {
+    drawCountRow(canvas, x, rowYs[0], width, "APs", aps, theme.data, theme, u);
+  } else if (row == 1) {
+    drawCountRow(canvas, x, rowYs[1], width, "BT Devs", bts, theme.data, theme,
+                 u);
+  } else if (row == 2) {
+    drawCountRow(canvas, x, rowYs[2], width, "Distance", dist, theme.data,
+                 theme, u);
+  } else {
+    drawTitlesRow(canvas, session, x, rowYs[3], width, "Avg Spd", speed,
+                  theme.data, theme, u);
+  }
+}
+
+void updateWardriveLive(Canvas& canvas, const ScreenLayout& layout,
+                        const Snapshot& snapshot, const Snapshot& previous,
+                        const UiState& ui, const Theme& theme) {
+  const int u = layout.unit;
+  const bool oldSurveying = previous.wardriveActive || previous.wifiUp ||
+                            previous.bleUp;
+  const bool surveying =
+      snapshot.wardriveActive || snapshot.wifiUp || snapshot.bleUp;
+  if (oldSurveying != surveying) {
+    canvas.clip(layout.pageTitle());
+    updatePageBadge(canvas, layout, surveying ? "Surveying" : "Idle",
+                    surveying, 9, theme);
+    canvas.clearClip();
+  }
+  if (ui.wardriveTab != 0) return;
+
+  canvas.clip(layout.pageBody());
+  char oldVals[4][20], newVals[4][20];
+  wardriveSessionValues(previous, oldVals[0], oldVals[1], oldVals[2],
+                        oldVals[3]);
+  wardriveSessionValues(snapshot, newVals[0], newVals[1], newVals[2],
+                        newVals[3]);
+  for (int row = 0; row < 4; ++row) {
+    if (std::strcmp(oldVals[row], newVals[row]) != 0)
+      updateWardriveSessionRow(canvas, layout, snapshot, ui, theme, row);
+  }
+
+  const bool oldFix = previous.gpsHasFix;
+  const bool newFix = snapshot.gpsHasFix;
+  if (oldFix != newFix) {
+    drawWardrivePositionCard(canvas, layout, snapshot, ui, theme);
+  } else if (newFix) {
+    char oldLat[20], oldLon[20], oldAlt[20], oldFixText[40];
+    char newLat[20], newLon[20], newAlt[20], newFixText[40];
+    wardrivePositionValues(previous, oldLat, oldLon, oldAlt, oldFixText);
+    wardrivePositionValues(snapshot, newLat, newLon, newAlt, newFixText);
+    const char* oldFields[4] = {oldLat, oldLon, oldAlt, oldFixText};
+    const char* newFields[4] = {newLat, newLon, newAlt, newFixText};
+    const char* labels[4] = {"Lat", "Lon", "Alt", "Fix"};
+    const Rect pos = wardrivePositionCardRect(layout, ui);
+    for (int row = 0; row < 4; ++row) {
+      if (std::strcmp(oldFields[row], newFields[row]) == 0) continue;
+      const int rowY = pos.y + (12 + row * 8) * u;
+      const int glyphY = rowY + u;
+      canvas.fill({pos.x + 4 * u, glyphY, pos.w - 8 * u, 8 * u}, theme.card);
+      drawTitlesRow(canvas, pos, pos.x + 4 * u, rowY, pos.w - 8 * u,
+                    labels[row], newFields[row],
+                    row == 3 ? theme.leaf : theme.data, theme, u);
+    }
+  }
+  canvas.clearClip();
+}
+
+// --- Wi-Fi live updates ---------------------------------------------------
+
+int collectWifiItems(const Snapshot& snapshot,
+                     const Snapshot::DeviceItem* out[6]) {
+  int count = 0;
+  for (int i = 0; i < kMaxDeviceRows && count < 6; ++i) {
+    const auto& item = snapshot.deviceItems[i];
+    if (item.ble || item.name[0] == '\0') continue;
+    out[count++] = &item;
+  }
+  return count;
+}
+
+bool wifiRowDiffers(const Snapshot::DeviceItem* a,
+                    const Snapshot::DeviceItem* b) {
+  if (a == nullptr || b == nullptr) return a != b;
+  return a->rssi != b->rssi || a->channel != b->channel ||
+         a->open != b->open || std::strcmp(a->name, b->name) != 0;
+}
+
+void drawWifiDiscoverRow(Canvas& canvas, Rect table, const Theme& theme, int u,
+                         int shown, const Snapshot::DeviceItem& item) {
+  const int ssidW = table.w * 40 / 100;
+  const int rssiX = table.x + table.w * 42 / 100;
+  const int rssiW = table.w * 24 / 100;
+  const int chX = table.x + table.w * 67 / 100;
+  const int chW = table.w * 10 / 100;
+  const int secX = table.x + table.w * 78 / 100;
+  const int secW = table.w - (secX - table.x) - 3 * u;
+  const int ry = table.y + 12 * u + shown * 15 * u;
+  if (shown > 0)
+    canvas.fill({table.x + 3 * u, ry - u, table.w - 6 * u, u}, theme.divider);
+  drawWifiIcon(canvas, table.x + 4 * u, ry + 2 * u, u, theme.heading);
+  const int nameX = table.x + 17 * u;
+  const int nameW = ssidW - 14 * u;
+  if (strLen(item.name) * 8 * u <= nameW) {
+    canvas.text({nameX, ry, nameW, 14 * u}, item.name, theme.ink, theme.card,
+                u);
+  } else {
+    canvas.tiny({nameX, ry, nameW, 14 * u}, item.name, theme.ink, theme.card, u,
+                false, 5);
+  }
+  const int level = signalLength(item.rssi, 4);
+  drawSignalBars(canvas, rssiX, ry + 3 * u, level, u, theme);
+  char rssiBuf[16];
+  std::snprintf(rssiBuf, sizeof(rssiBuf), "%d dBm", item.rssi);
+  canvas.tiny({rssiX + 13 * u, ry, rssiW - 11 * u, 14 * u}, rssiBuf,
+              theme.muted, theme.card, u, false, 5);
+  char chBuf[16];
+  if (item.channel > 0)
+    std::snprintf(chBuf, sizeof(chBuf), "%u", item.channel);
+  else
+    std::snprintf(chBuf, sizeof(chBuf), "--");
+  canvas.tiny({chX, ry, chW, 14 * u}, chBuf, theme.data, theme.card, u, true, 5);
+  canvas.tiny({secX, ry, secW, 14 * u}, item.open ? "Open" : "Secured",
+              item.open ? theme.leaf : theme.data, theme.card, u, false, 5);
+}
+
+void updateWifiRows(Canvas& canvas, Rect table, const Snapshot& snapshot,
+                    const Snapshot& previous, const Theme& theme, int u,
+                    int tableH) {
+  const Snapshot::DeviceItem* oldItems[6]{};
+  const Snapshot::DeviceItem* newItems[6]{};
+  const int oldCount = collectWifiItems(previous, oldItems);
+  const int newCount = collectWifiItems(snapshot, newItems);
+  bool differs = oldCount != newCount;
+  for (int i = 0; !differs && i < oldCount; ++i)
+    differs = wifiRowDiffers(oldItems[i], newItems[i]);
+  if (!differs) return;
+  const Rect list{table.x + 2 * u, table.y + 12 * u, table.w - 4 * u,
+                  tableH - 13 * u};
+  if (oldCount == 0 || newCount == 0) {
+    canvas.fill(list, theme.card);
+    if (newCount == 0) {
+      canvas.tiny({table.x + 5 * u, table.y + 34 * u, table.w - 10 * u, 11 * u},
+                  "No Wi-Fi networks yet", theme.ink, theme.card, u, true, 5);
+      canvas.tiny({table.x + 5 * u, table.y + 48 * u, table.w - 10 * u, 11 * u},
+                  "Waiting for passive discoveries", theme.muted, theme.card, u,
+                  true, 5);
+    } else {
+      for (int i = 0; i < newCount; ++i)
+        drawWifiDiscoverRow(canvas, table, theme, u, i, *newItems[i]);
+    }
+    return;
+  }
+  const int rows = std::max(oldCount, newCount);
+  for (int i = 0; i < rows; ++i) {
+    const Snapshot::DeviceItem* oldItem = i < oldCount ? oldItems[i] : nullptr;
+    const Snapshot::DeviceItem* newItem = i < newCount ? newItems[i] : nullptr;
+    if (!wifiRowDiffers(oldItem, newItem)) continue;
+    const int ry = table.y + 12 * u + i * 15 * u;
+    canvas.fill({table.x + 2 * u, i > 0 ? ry - u : ry, table.w - 4 * u,
+                 i > 0 ? 15 * u : 14 * u},
+                theme.card);
+    if (newItem != nullptr)
+      drawWifiDiscoverRow(canvas, table, theme, u, i, *newItem);
+  }
+}
+
+void updateWifiLive(Canvas& canvas, const ScreenLayout& layout,
+                    const Snapshot& snapshot, const Snapshot& previous,
+                    const UiState& ui, const Theme& theme) {
+  const int u = layout.unit;
+  if (snapshot.wifiUp != previous.wifiUp) {
+    canvas.clip(layout.pageTitle());
+    updatePageBadge(canvas, layout, snapshot.wifiUp ? "Scanning" : "Idle",
+                    snapshot.wifiUp, 8, theme);
+    canvas.clearClip();
+  }
+  const Rect body = layout.pageBody();
+  const int scroll = ui.scroll[static_cast<int>(Page::Wifi)];
+  const int y = body.y - scroll;
+
+  if (ui.wifiTab == 2 || ui.wifiTab == 3) {
+    if (ui.wifiTab == 3 && snapshot.activeScan != previous.activeScan) {
+      canvas.clip(body);
+      const Rect card{body.x, y, body.w, 56 * u};
+      const Rect line{card.x + 6 * u, card.y + 34 * u, card.w - 12 * u, 10 * u};
+      canvas.fill({line.x, line.y + (10 * u - 8 * u) / 2, line.w, 8 * u},
+                  theme.card);
+      canvas.tiny(line, snapshot.activeScan ? "Active discovery: On"
+                                            : "Active discovery: Off",
+                  theme.muted, theme.card, u, true, 5);
+      canvas.clearClip();
+    }
+    return;
+  }
+
+  const int tableH = 102 * u;
+  canvas.clip(body);
+  if (ui.wifiTab == 1) {
+    if (channelDataDiffers(previous, snapshot)) {
+      const Rect chart{body.x, y, body.w, tableH};
+      drawChannelChartUpdate(canvas, chart, snapshot, theme, u);
+    }
+    canvas.clearClip();
+    return;
+  }
+
+  const Rect table{body.x, y, body.w, tableH};
+  updateWifiRows(canvas, table, snapshot, previous, theme, u, tableH);
+  if (channelDataDiffers(previous, snapshot)) {
+    const Rect chart{body.x, table.y + tableH + 3 * u, body.w, 82 * u};
+    drawChannelChartUpdate(canvas, chart, snapshot, theme, u);
+  }
+  canvas.clearClip();
+}
+
+// --- Bluetooth live updates -----------------------------------------------
+
+int collectBleItems(const Snapshot& snapshot,
+                    const Snapshot::DeviceItem* out[6]) {
+  int count = 0;
+  for (int i = 0; i < kMaxDeviceRows && count < 6; ++i) {
+    const auto& item = snapshot.deviceItems[i];
+    if (!item.ble || item.name[0] == '\0') continue;
+    out[count++] = &item;
+  }
+  return count;
+}
+
+bool bleRowDiffers(const Snapshot::DeviceItem* a,
+                   const Snapshot::DeviceItem* b) {
+  if (a == nullptr || b == nullptr) return a != b;
+  return a->rssi != b->rssi || std::strcmp(a->name, b->name) != 0 ||
+         std::strcmp(a->type, b->type) != 0 ||
+         std::strcmp(a->address, b->address) != 0;
+}
+
+void drawBleNearbyRow(Canvas& canvas, Rect table, const Theme& theme, int u,
+                      int shown, const Snapshot::DeviceItem& item) {
+  const int devW = table.w * 38 / 100;
+  const int typeX = table.x + table.w * 40 / 100;
+  const int typeW = table.w * 12 / 100;
+  const int rssiX = table.x + table.w * 52 / 100;
+  const int rssiW = table.w * 22 / 100;
+  const int addrX = table.x + table.w * 74 / 100;
+  const int addrW = table.w - (addrX - table.x) - 3 * u;
+  const int ry = table.y + 12 * u + shown * 15 * u;
+  if (shown > 0)
+    canvas.fill({table.x + 3 * u, ry - u, table.w - 6 * u, u}, theme.divider);
+  drawBleIcon(canvas, table.x + 4 * u, ry + 2 * u, u, theme.heading);
+  const int nameX = table.x + 16 * u;
+  const int nameW = devW - 13 * u;
+  if (strLen(item.name) * 8 * u <= nameW) {
+    canvas.text({nameX, ry, nameW, 14 * u}, item.name, theme.ink, theme.card,
+                u);
+  } else {
+    canvas.tiny({nameX, ry, nameW, 14 * u}, item.name, theme.ink, theme.card, u,
+                false, 5);
+  }
+  const char* type = item.type[0] ? item.type : "BLE";
+  canvas.tiny({typeX, ry, typeW, 14 * u}, type, theme.muted, theme.card, u,
+              false, 5);
+  const int level = signalLength(item.rssi, 4);
+  drawSignalBars(canvas, rssiX, ry + 3 * u, level, u, theme);
+  char rssiBuf[16];
+  std::snprintf(rssiBuf, sizeof(rssiBuf), "%d dBm", item.rssi);
+  canvas.tiny({rssiX + 13 * u, ry, rssiW - 11 * u, 14 * u}, rssiBuf,
+              theme.muted, theme.card, u, false, 5);
+  canvas.tiny({addrX, ry, addrW, 14 * u}, item.address, theme.muted,
+              theme.card, u, false, 5);
+}
+
+void updateBleRows(Canvas& canvas, Rect table, const Snapshot& snapshot,
+                   const Snapshot& previous, const Theme& theme, int u,
+                   int tableH) {
+  const Snapshot::DeviceItem* oldItems[6]{};
+  const Snapshot::DeviceItem* newItems[6]{};
+  const int oldCount = collectBleItems(previous, oldItems);
+  const int newCount = collectBleItems(snapshot, newItems);
+  bool differs = oldCount != newCount;
+  for (int i = 0; !differs && i < oldCount; ++i)
+    differs = bleRowDiffers(oldItems[i], newItems[i]);
+  if (!differs) return;
+  if (oldCount == 0 || newCount == 0) {
+    canvas.fill({table.x + 2 * u, table.y + 12 * u, table.w - 4 * u,
+                 tableH - 13 * u},
+                theme.card);
+    if (newCount == 0) {
+      canvas.tiny({table.x + 5 * u, table.y + 34 * u, table.w - 10 * u, 11 * u},
+                  "No Bluetooth devices yet", theme.ink, theme.card, u, true,
+                  5);
+      canvas.tiny({table.x + 5 * u, table.y + 48 * u, table.w - 10 * u, 11 * u},
+                  "Waiting for BLE advertisements", theme.muted, theme.card, u,
+                  true, 5);
+    } else {
+      for (int i = 0; i < newCount; ++i)
+        drawBleNearbyRow(canvas, table, theme, u, i, *newItems[i]);
+    }
+    return;
+  }
+  const int rows = std::max(oldCount, newCount);
+  for (int i = 0; i < rows; ++i) {
+    const Snapshot::DeviceItem* oldItem = i < oldCount ? oldItems[i] : nullptr;
+    const Snapshot::DeviceItem* newItem = i < newCount ? newItems[i] : nullptr;
+    if (!bleRowDiffers(oldItem, newItem)) continue;
+    const int ry = table.y + 12 * u + i * 15 * u;
+    canvas.fill({table.x + 2 * u, i > 0 ? ry - u : ry, table.w - 4 * u,
+                 i > 0 ? 15 * u : 14 * u},
+                theme.card);
+    if (newItem != nullptr)
+      drawBleNearbyRow(canvas, table, theme, u, i, *newItem);
+  }
+}
+
+void formatBleSignalsLine(const Snapshot& snapshot, char* out,
+                          std::size_t size) {
+  if (snapshot.hasBleSignal) {
+    std::snprintf(out, size, "Latest: %s  %d dBm", snapshot.latestBle,
+                  snapshot.bleRssi);
+  } else {
+    std::snprintf(out, size, "No BLE signal yet");
+  }
+}
+
+void drawBleBadge(Canvas& canvas, Rect chart, const Snapshot& snapshot,
+                  const Theme& theme, int u) {
+  const int rightEdge = chart.x + chart.w - 4 * u;
+  const int maxW = 9 * 5 * u + 13 * u;
+  canvas.fill({rightEdge - maxW, chart.y + 2 * u, maxW, 13 * u}, theme.card);
+  char dbm[16];
+  if (snapshot.hasBleSignal)
+    std::snprintf(dbm, sizeof(dbm), "%d dBm", snapshot.bleRssi);
+  else
+    std::snprintf(dbm, sizeof(dbm), "-- dBm");
+  drawBadge(canvas, rightEdge, chart.y + 2 * u, dbm, snapshot.hasBleSignal,
+            theme, u);
+}
+
+void drawBleSignalPlotContent(Canvas& canvas, Rect chart,
+                              const Snapshot& snapshot, const Theme& theme,
+                              int u) {
+  const Rect plot{chart.x + 22 * u, chart.y + 17 * u, chart.w - 28 * u,
+                  chart.h - 30 * u};
+  for (int line = 0; line <= 2; ++line) {
+    const int gy = plot.y + plot.h * line / 2;
+    canvas.fill({plot.x, gy, plot.w, 1}, theme.divider);
+  }
+  const int count = std::min<int>(snapshot.bleSignalHistoryCount, 12);
+  if (count >= 2) {
+    auto valueY = [&](int rssi) {
+      if (rssi > -40) rssi = -40;
+      if (rssi < -90) rssi = -90;
+      return plot.y + (rssi + 40) * (-1) * plot.h / 50;
+    };
+    for (int i = 0; i + 1 < count; ++i) {
+      const int x0 = plot.x + plot.w * i / (count - 1);
+      const int x1 = plot.x + plot.w * (i + 1) / (count - 1);
+      const int y0 = valueY(snapshot.bleSignalHistory[i]);
+      const int y1 = valueY(snapshot.bleSignalHistory[i + 1]);
+      drawLine(canvas, x0, y0, x1, y1, theme.leaf, 2 * u, u);
+    }
+  } else {
+    canvas.tiny({plot.x, plot.y + plot.h / 2 - 8 * u, plot.w, 8 * u},
+                "Awaiting BLE signal samples", theme.muted, theme.card, u, true,
+                5);
+  }
+}
+
+void updateBleLive(Canvas& canvas, const ScreenLayout& layout,
+                   const Snapshot& snapshot, const Snapshot& previous,
+                   const UiState& ui, const Theme& theme) {
+  const int u = layout.unit;
+  if (snapshot.bleUp != previous.bleUp) {
+    canvas.clip(layout.pageTitle());
+    updatePageBadge(canvas, layout,
+                    snapshot.bleUp ? "Discovering" : "Idle", snapshot.bleUp, 11,
+                    theme);
+    canvas.clearClip();
+  }
+  const Rect body = layout.pageBody();
+  const int scroll = ui.scroll[static_cast<int>(Page::Bluetooth)];
+  const int y = body.y - scroll;
+  canvas.clip(body);
+
+  if (ui.bleTab == 1 || ui.bleTab == 2) {
+    if (ui.bleTab == 1) {
+      char oldLine[64], newLine[64];
+      formatBleSignalsLine(previous, oldLine, sizeof(oldLine));
+      formatBleSignalsLine(snapshot, newLine, sizeof(newLine));
+      if (std::strcmp(oldLine, newLine) != 0) {
+        const Rect card{body.x, y, body.w, 72 * u};
+        const Rect line{card.x + 5 * u, card.y + 22 * u, card.w - 10 * u,
+                        11 * u};
+        canvas.fill({line.x, line.y + (11 * u - 8 * u) / 2, line.w, 8 * u},
+                    theme.card);
+        canvas.tiny(line, newLine, theme.muted, theme.card, u, true, 5);
+      }
+    }
+    canvas.clearClip();
+    return;
+  }
+
+  const int tableH = 102 * u;
+  const Rect table{body.x, y, body.w, tableH};
+  updateBleRows(canvas, table, snapshot, previous, theme, u, tableH);
+
+  const Rect chart{body.x, table.y + tableH + 3 * u, body.w, 82 * u};
+  const bool badgeChanged =
+      previous.hasBleSignal != snapshot.hasBleSignal ||
+      previous.bleRssi != snapshot.bleRssi;
+  if (badgeChanged) drawBleBadge(canvas, chart, snapshot, theme, u);
+  const bool plotChanged =
+      previous.bleSignalHistoryCount != snapshot.bleSignalHistoryCount ||
+      std::memcmp(previous.bleSignalHistory, snapshot.bleSignalHistory,
+                  sizeof(snapshot.bleSignalHistory)) != 0;
+  if (plotChanged) {
+    const Rect plot{chart.x + 22 * u, chart.y + 17 * u, chart.w - 28 * u,
+                    chart.h - 30 * u};
+    canvas.fill({plot.x - 2 * u, plot.y - 2 * u, plot.w + 4 * u,
+                 plot.h + 4 * u},
+                theme.card);
+    drawBleSignalPlotContent(canvas, chart, snapshot, theme, u);
+  }
+  canvas.clearClip();
+}
+
+// --- Drone live updates ---------------------------------------------------
+
+int collectDroneItems(const Snapshot& snapshot,
+                      const Snapshot::DroneItem* out[6]) {
+  const int count = std::min<int>(snapshot.droneItemCount, 6);
+  for (int i = 0; i < count; ++i) out[i] = &snapshot.droneItems[i];
+  return count;
+}
+
+bool droneRowDiffers(const Snapshot::DroneItem* a,
+                     const Snapshot::DroneItem* b) {
+  if (a == nullptr || b == nullptr) return a != b;
+  return a->distanceMeters != b->distanceMeters ||
+         a->altitudeMeters != b->altitudeMeters ||
+         std::strcmp(a->remoteId, b->remoteId) != 0 ||
+         std::strcmp(a->type, b->type) != 0 ||
+         std::strcmp(a->lastSeen, b->lastSeen) != 0;
+}
+
+void drawDroneRow(Canvas& canvas, Rect table, const Theme& theme, int u,
+                  int row, const Snapshot::DroneItem& item) {
+  const int idX = table.x + 4 * u;
+  const int idW = table.w * 34 / 100;
+  const int typeX = table.x + table.w * 36 / 100;
+  const int typeW = table.w * 19 / 100;
+  const int distX = table.x + table.w * 56 / 100;
+  const int distW = table.w * 15 / 100;
+  const int altX = table.x + table.w * 72 / 100;
+  const int altW = table.w * 12 / 100;
+  const int seenX = table.x + table.w * 85 / 100;
+  const int seenW = table.w - (seenX - table.x) - 2 * u;
+  const int ry = table.y + 12 * u + row * 15 * u;
+  if (row > 0)
+    canvas.fill({table.x + 3 * u, ry - u, table.w - 6 * u, u}, theme.divider);
+  drawTabIcon(canvas, {table.x + 3 * u, ry + 2 * u, 12 * u, 12 * u}, 4,
+              theme.heading);
+  canvas.tiny({idX + 11 * u, ry, idW - 10 * u, 14 * u},
+              item.remoteId[0] ? item.remoteId : "--", theme.ink, theme.card, u,
+              false, 5);
+  canvas.tiny({typeX, ry, typeW, 14 * u}, item.type[0] ? item.type : "--",
+              theme.muted, theme.card, u, false, 5);
+  char buf[16];
+  if (item.distanceMeters >= 1000.0f)
+    std::snprintf(buf, sizeof(buf), "%.2f km", item.distanceMeters / 1000.0f);
+  else if (item.distanceMeters > 0.0f)
+    std::snprintf(buf, sizeof(buf), "%.0f m", item.distanceMeters);
+  else
+    std::snprintf(buf, sizeof(buf), "--");
+  canvas.tiny({distX, ry, distW, 14 * u}, buf, theme.data, theme.card, u, false,
+              5);
+  if (item.altitudeMeters > 0.0f)
+    std::snprintf(buf, sizeof(buf), "%.0f m", item.altitudeMeters);
+  else
+    std::snprintf(buf, sizeof(buf), "--");
+  canvas.tiny({altX, ry, altW, 14 * u}, buf, theme.data, theme.card, u, false,
+              5);
+  canvas.tiny({seenX, ry, seenW, 14 * u},
+              item.lastSeen[0] ? item.lastSeen : "--", theme.muted, theme.card,
+              u, false, 5);
+}
+
+void updateDroneRows(Canvas& canvas, Rect table, const Snapshot& snapshot,
+                     const Snapshot& previous, const Theme& theme, int u,
+                     int tableH) {
+  const Snapshot::DroneItem* oldItems[6]{};
+  const Snapshot::DroneItem* newItems[6]{};
+  const int oldCount = collectDroneItems(previous, oldItems);
+  const int newCount = collectDroneItems(snapshot, newItems);
+  bool differs = oldCount != newCount;
+  for (int i = 0; !differs && i < oldCount; ++i)
+    differs = droneRowDiffers(oldItems[i], newItems[i]);
+  if (!differs) return;
+  if (oldCount == 0 || newCount == 0) {
+    canvas.fill({table.x + 2 * u, table.y + 12 * u, table.w - 4 * u,
+                 tableH - 13 * u},
+                theme.card);
+    if (newCount == 0) {
+      canvas.tiny({table.x + 5 * u, table.y + 30 * u, table.w - 10 * u, 11 * u},
+                  "No aircraft detected", theme.ink, theme.card, u, true, 5);
+      canvas.tiny({table.x + 5 * u, table.y + 44 * u, table.w - 10 * u, 11 * u},
+                  "Remote ID receiver idle", theme.muted, theme.card, u, true,
+                  5);
+    } else {
+      for (int i = 0; i < newCount; ++i)
+        drawDroneRow(canvas, table, theme, u, i, *newItems[i]);
+    }
+    return;
+  }
+  const int rows = std::max(oldCount, newCount);
+  for (int i = 0; i < rows; ++i) {
+    const Snapshot::DroneItem* oldItem = i < oldCount ? oldItems[i] : nullptr;
+    const Snapshot::DroneItem* newItem = i < newCount ? newItems[i] : nullptr;
+    if (!droneRowDiffers(oldItem, newItem)) continue;
+    const int ry = table.y + 12 * u + i * 15 * u;
+    canvas.fill({table.x + 2 * u, i > 0 ? ry - u : ry, table.w - 4 * u,
+                 i > 0 ? 15 * u : 14 * u},
+                theme.card);
+    if (newItem != nullptr)
+      drawDroneRow(canvas, table, theme, u, i, *newItem);
+  }
+}
+
+void updateDroneLive(Canvas& canvas, const ScreenLayout& layout,
+                     const Snapshot& snapshot, const Snapshot& previous,
+                     const UiState& ui, const Theme& theme) {
+  const int u = layout.unit;
+  const bool oldReceiving = previous.rid > 0 || previous.droneItemCount > 0;
+  const bool receiving = snapshot.rid > 0 || snapshot.droneItemCount > 0;
+  if (oldReceiving != receiving) {
+    canvas.clip(layout.pageTitle());
+    updatePageBadge(canvas, layout, receiving ? "Receiving" : "Idle", receiving,
+                    9, theme);
+    canvas.clearClip();
+  }
+  if (ui.droneTab != 0) return;
+
+  const Rect body = layout.pageBody();
+  const int scroll = ui.scroll[static_cast<int>(Page::Drone)];
+  const int y = body.y - scroll;
+  canvas.clip(body);
+  const int tableH = 87 * u;
+  const Rect table{body.x, y, body.w, tableH};
+  updateDroneRows(canvas, table, snapshot, previous, theme, u, tableH);
+
+  const Rect status{body.x, table.y + tableH + 3 * u, body.w, 76 * u};
+  const int rightEdge = status.x + status.w - 4 * u;
+  if (oldReceiving != receiving) {
+    const int maxW = 4 * 5 * u + 13 * u;  // "Idle"
+    canvas.fill({rightEdge - maxW, status.y + 3 * u, maxW, 13 * u},
+                theme.card);
+    drawBadge(canvas, rightEdge, status.y + 3 * u,
+              receiving ? "OK" : "Idle", receiving, theme, u);
+  }
+  char oldDur[16], newDur[16];
+  const int rowX = status.x + 5 * u;
+  const int rowW = status.w - 10 * u;
+  const int rowY = status.y + 17 * u;
+  const int rowStep = 11 * u;
+  const int glyphYOff = u;  // drawTitlesRow renders at height 10u
+  const char* oldLabels[4] = {"Remote ID (ASTM F3411)", "Decoded Messages",
+                              "Unique Aircraft", "Uptime"};
+  const std::uint16_t oldColors[4] = {
+      previous.rid > 0 || previous.droneItemCount > 0 ? theme.leaf : theme.muted,
+      theme.data, theme.data, theme.data};
+  const std::uint16_t newColors[4] = {receiving ? theme.leaf : theme.muted,
+                                      theme.data, theme.data, theme.data};
+  formatDuration(previous.uptimeSeconds, oldDur, sizeof(oldDur));
+  formatDuration(snapshot.uptimeSeconds, newDur, sizeof(newDur));
+  char oldVals[4][32], newVals[4][32];
+  std::snprintf(oldVals[0], 32, "%s",
+                previous.rid > 0 || previous.droneItemCount > 0 ? "Listening"
+                                                                : "Not detected");
+  std::snprintf(newVals[0], 32, "%s", receiving ? "Listening" : "Not detected");
+  std::snprintf(oldVals[1], 32, "%u", static_cast<unsigned>(previous.droneItemCount));
+  std::snprintf(newVals[1], 32, "%u", static_cast<unsigned>(snapshot.droneItemCount));
+  std::snprintf(oldVals[2], 32, "%lu", static_cast<unsigned long>(previous.rid));
+  std::snprintf(newVals[2], 32, "%lu", static_cast<unsigned long>(snapshot.rid));
+  std::snprintf(oldVals[3], 32, "%s", oldDur);
+  std::snprintf(newVals[3], 32, "%s", newDur);
+  for (int row = 0; row < 4; ++row) {
+    if (std::strcmp(oldVals[row], newVals[row]) == 0 &&
+        oldColors[row] == newColors[row])
+      continue;
+    const int ry = rowY + row * rowStep;
+    canvas.fill({rowX, ry + glyphYOff, rowW, 8 * u}, theme.card);
+    drawTitlesRow(canvas, status, rowX, ry, rowW, oldLabels[row], newVals[row],
+                  newColors[row], theme, u);
+  }
+  canvas.clearClip();
+}
+
+// --- LoRa live updates ----------------------------------------------------
+
+void formatLoraModuleValues(const Snapshot& snapshot,
+                            const char* values[6]) {
+  const bool present = snapshot.loraModulePresent;
+  const char* moduleName =
+      present ? (snapshot.loraModule[0] ? snapshot.loraModule : "SX1276")
+              : "Not detected";
+  static constexpr const char* presentValues[6] = {"", "915.000 MHz",
+                                                   "125 kHz", "SF7", "4/5",
+                                                   "20 dBm"};
+  values[0] = moduleName;
+  for (int i = 1; i < 6; ++i)
+    values[i] = present ? presentValues[i] : "--";
+}
+
+void formatLoraTrafficLine(const Snapshot& snapshot, char* out,
+                           std::size_t size) {
+  unsigned rx = 0, tx = 0;
+  for (int i = 0; i < 16; ++i) {
+    rx += snapshot.loraRx[i];
+    tx += snapshot.loraTx[i];
+  }
+  if (rx == 0 && tx == 0)
+    std::snprintf(out, size, "No LoRa traffic yet");
+  else
+    std::snprintf(out, size, "RX %u msgs / TX %u msgs", rx, tx);
+}
+
+void drawLoraChartPlot(Canvas& canvas, Rect chart, const Snapshot& snapshot,
+                       const Theme& theme, int u) {
+  const Rect plot{chart.x + 18 * u, chart.y + 18 * u, chart.w - 24 * u,
+                  chart.h - 32 * u};
+  for (int line = 0; line <= 2; ++line) {
+    const int gy = plot.y + plot.h * line / 2;
+    canvas.fill({plot.x, gy, plot.w, 1}, theme.divider);
+  }
+  unsigned maxActivity = 0;
+  for (int i = 0; i < 16; ++i) {
+    const unsigned total = snapshot.loraRx[i] + snapshot.loraTx[i];
+    if (total > maxActivity) maxActivity = total;
+  }
+  const int slot = plot.w / 16;
+  const int barW = std::max(2 * u, slot - 3 * u);
+  for (int i = 0; i < 16; ++i) {
+    const int bx = plot.x + i * slot + (slot - barW) / 2;
+    const int rxH = maxActivity > 0
+                        ? static_cast<int>((plot.h - 2 * u) * snapshot.loraRx[i] /
+                                           maxActivity)
+                        : 0;
+    const int txH = maxActivity > 0
+                        ? static_cast<int>((plot.h - 2 * u) * snapshot.loraTx[i] /
+                                           maxActivity)
+                        : 0;
+    const int base = plot.y + plot.h;
+    if (rxH > 0) canvas.fill({bx, base - rxH, barW, rxH}, theme.highlight);
+    if (txH > 0) canvas.fill({bx, base - rxH - txH, barW, txH}, theme.amber);
+  }
+  if (maxActivity == 0) {
+    canvas.tiny({plot.x, plot.y + plot.h / 2 - 8 * u, plot.w, 8 * u},
+                "No LoRa activity yet", theme.muted, theme.card, u, true, 5);
+  }
+}
+
+void updateLoraLive(Canvas& canvas, const ScreenLayout& layout,
+                    const Snapshot& snapshot, const Snapshot& previous,
+                    const UiState& ui, const Theme& theme) {
+  const int u = layout.unit;
+  if (snapshot.loraActive != previous.loraActive) {
+    canvas.clip(layout.pageTitle());
+    updatePageBadge(canvas, layout, snapshot.loraActive ? "Active" : "Idle",
+                    snapshot.loraActive, 6, theme);
+    canvas.clearClip();
+  }
+  const Rect body = layout.pageBody();
+  const int scroll = ui.scroll[static_cast<int>(Page::Lora)];
+  const int y = body.y - scroll;
+  canvas.clip(body);
+
+  if (ui.loraTab == 1 || ui.loraTab == 2) {
+    if (ui.loraTab == 1) {
+      char oldLine[48], newLine[48];
+      formatLoraTrafficLine(previous, oldLine, sizeof(oldLine));
+      formatLoraTrafficLine(snapshot, newLine, sizeof(newLine));
+      if (std::strcmp(oldLine, newLine) != 0) {
+        const Rect card{body.x, y, body.w, 64 * u};
+        const Rect line{card.x + 5 * u, card.y + 24 * u, card.w - 10 * u,
+                        11 * u};
+        canvas.fill({line.x, line.y + (11 * u - 8 * u) / 2, line.w, 8 * u},
+                    theme.card);
+        canvas.tiny(line, newLine, theme.muted, theme.card, u, true, 5);
+      }
+    }
+    canvas.clearClip();
+    return;
+  }
+
+  const int gap = 3 * u;
+  const int moduleW = body.w * 56 / 100;
+  const int linkW = body.w - moduleW - gap;
+  const int cardH = 78 * u;
+  const Rect module{body.x, y, moduleW, cardH};
+  const Rect link{body.x + moduleW + gap, y, linkW, cardH};
+  static constexpr const char* labels[6] = {
+      "Module", "Frequency", "Bandwidth", "Spreading Factor", "Coding Rate",
+      "Tx Power"};
+  const char* oldVals[6];
+  const char* newVals[6];
+  formatLoraModuleValues(previous, oldVals);
+  formatLoraModuleValues(snapshot, newVals);
+  const int rowX = module.x + 4 * u;
+  const int rowW = module.w - 8 * u;
+  for (int i = 0; i < 6; ++i) {
+    if (previous.loraModulePresent == snapshot.loraModulePresent &&
+        std::strcmp(oldVals[i], newVals[i]) == 0)
+      continue;
+    const int ry = module.y + 15 * u + i * 10 * u;
+    canvas.fill({rowX, ry + u, rowW, 8 * u}, theme.card);
+    drawTitlesRow(canvas, module, rowX, ry, rowW, labels[i], newVals[i],
+                  snapshot.loraModulePresent ? theme.data : theme.muted, theme,
+                  u);
+  }
+
+  const bool oldOnline = previous.loraLinkUp || previous.loraModulePresent;
+  const bool online = snapshot.loraLinkUp || snapshot.loraModulePresent;
+  const int lx = link.x + 4 * u;
+  const int lw = link.w - 8 * u;
+  char oldVal[20], newVal[20];
+  auto rssiText = [](const Snapshot& s, char* out, std::size_t size) {
+    if (s.loraLinkUp && s.loraRssi > -127)
+      std::snprintf(out, size, "%d dBm", s.loraRssi);
+    else
+      std::snprintf(out, size, "-- dBm");
+  };
+  auto snrText = [](const Snapshot& s, char* out, std::size_t size) {
+    if (s.loraLinkUp)
+      std::snprintf(out, size, "%.1f dB", static_cast<double>(s.loraSnr));
+    else
+      std::snprintf(out, size, "--");
+  };
+  rssiText(previous, oldVal, sizeof(oldVal));
+  rssiText(snapshot, newVal, sizeof(newVal));
+  if (std::strcmp(oldVal, newVal) != 0) {
+    const int ry = link.y + 18 * u;
+    canvas.fill({lx, ry + u, lw, 8 * u}, theme.card);
+    drawTitlesRow(canvas, link, lx, ry, lw, "RSSI", newVal, theme.data, theme,
+                  u);
+  }
+  if (previous.loraLinkUp != snapshot.loraLinkUp ||
+      previous.loraSnr != snapshot.loraSnr) {
+    snrText(snapshot, newVal, sizeof(newVal));
+    const int ry = link.y + 30 * u;
+    canvas.fill({lx, ry + u, lw, 8 * u}, theme.card);
+    drawTitlesRow(canvas, link, lx, ry, lw, "SNR", newVal, theme.data, theme,
+                  u);
+  }
+  if (oldOnline != online) {
+    const Rect statusPill{lx, link.y + 56 * u, lw, 12 * u};
+    canvas.fill(statusPill, online ? theme.badgeBg : theme.elevated);
+    canvas.tiny(statusPill, online ? "Online" : "Offline",
+                online ? theme.badgeInk : theme.muted,
+                online ? theme.badgeBg : theme.elevated, u, true, 5);
+  }
+
+  if (std::memcmp(previous.loraRx, snapshot.loraRx, sizeof(snapshot.loraRx)) !=
+          0 ||
+      std::memcmp(previous.loraTx, snapshot.loraTx, sizeof(snapshot.loraTx)) !=
+          0) {
+    const Rect chart{body.x, module.y + cardH + 3 * u, body.w, 90 * u};
+    const Rect plot{chart.x + 18 * u, chart.y + 18 * u, chart.w - 24 * u,
+                    chart.h - 32 * u};
+    canvas.fill(plot, theme.card);
+    drawLoraChartPlot(canvas, chart, snapshot, theme, u);
+  }
+  canvas.clearClip();
+}
+
+// --- GPS live updates ------------------------------------------------------
+
+void updateGpsLive(Canvas& canvas, const ScreenLayout& layout,
+                   const Snapshot& snapshot, const Snapshot& previous,
+                   const Theme& theme) {
+  const int u = layout.unit;
+  const Rect area = layout.content;
+  canvas.clip(area);
+  const Rect card{area.x, area.y + 20 * u, area.w, 110 * u};
+  const int valueX = card.x + card.w / 2 + 4 * u;
+  const int valueW = card.w / 2 - 12 * u;
+  const int lineH = 14 * u;
+  const int glyphYOff = (lineH - 8 * u) / 2;
+  auto updateValue = [&](int yOff, const char* oldText, const char* newText,
+                         std::uint16_t oldColor, std::uint16_t newColor) {
+    if (std::strcmp(oldText, newText) == 0 && oldColor == newColor) return;
+    const int y = card.y + yOff;
+    canvas.fill({valueX, y + glyphYOff, valueW, 8 * u}, theme.card);
+    canvas.tiny({valueX, y, valueW, lineH}, newText, newColor, theme.card, u,
+                true);
+  };
+  auto fixLabel = [](const Snapshot& s) -> const char* {
+    return s.gpsHasFix
+               ? (s.gpsFixQuality >= 4
+                      ? "3D FIX"
+                      : (s.gpsFixQuality > 0 ? "2D FIX" : "FIX"))
+               : "NO FIX";
+  };
+  auto fixColor = [&](const Snapshot& s) {
+    return s.gpsHasFix
+               ? (s.gpsFixQuality >= 4 ? theme.leaf : theme.amber)
+               : theme.muted;
+  };
+  char oldBuf[40], newBuf[40];
+  const int yOffs[6] = {8, 22, 36, 50, 64, 78};
+  updateValue(yOffs[0], fixLabel(previous), fixLabel(snapshot),
+              fixColor(previous), fixColor(snapshot));
+  std::snprintf(oldBuf, sizeof(oldBuf), "%u", previous.gpsSatellites);
+  std::snprintf(newBuf, sizeof(newBuf), "%u", snapshot.gpsSatellites);
+  updateValue(yOffs[1], oldBuf, newBuf,
+              previous.gpsHasFix ? theme.ink : theme.muted,
+              snapshot.gpsHasFix ? theme.ink : theme.muted);
+  std::snprintf(oldBuf, sizeof(oldBuf), "%.6f %c",
+                previous.gpsHasFix ? previous.gpsLatitude : 0.0,
+                previous.gpsHasFix ? (previous.gpsLatitude >= 0 ? 'N' : 'S')
+                                   : ' ');
+  std::snprintf(newBuf, sizeof(newBuf), "%.6f %c",
+                snapshot.gpsHasFix ? snapshot.gpsLatitude : 0.0,
+                snapshot.gpsHasFix ? (snapshot.gpsLatitude >= 0 ? 'N' : 'S')
+                                   : ' ');
+  updateValue(yOffs[2], oldBuf, newBuf,
+              previous.gpsHasFix ? theme.ink : theme.muted,
+              snapshot.gpsHasFix ? theme.ink : theme.muted);
+  std::snprintf(oldBuf, sizeof(oldBuf), "%.6f %c",
+                previous.gpsHasFix ? previous.gpsLongitude : 0.0,
+                previous.gpsHasFix ? (previous.gpsLongitude >= 0 ? 'E' : 'W')
+                                   : ' ');
+  std::snprintf(newBuf, sizeof(newBuf), "%.6f %c",
+                snapshot.gpsHasFix ? snapshot.gpsLongitude : 0.0,
+                snapshot.gpsHasFix ? (snapshot.gpsLongitude >= 0 ? 'E' : 'W')
+                                   : ' ');
+  updateValue(yOffs[3], oldBuf, newBuf,
+              previous.gpsHasFix ? theme.ink : theme.muted,
+              snapshot.gpsHasFix ? theme.ink : theme.muted);
+  std::snprintf(oldBuf, sizeof(oldBuf), "%.1f m",
+                previous.gpsHasFix ? previous.gpsAltitude : 0.0);
+  std::snprintf(newBuf, sizeof(newBuf), "%.1f m",
+                snapshot.gpsHasFix ? snapshot.gpsAltitude : 0.0);
+  updateValue(yOffs[4], oldBuf, newBuf,
+              previous.gpsHasFix ? theme.ink : theme.muted,
+              snapshot.gpsHasFix ? theme.ink : theme.muted);
+  std::snprintf(oldBuf, sizeof(oldBuf), "%.1f", previous.gpsHdop);
+  std::snprintf(newBuf, sizeof(newBuf), "%.1f", snapshot.gpsHdop);
+  updateValue(yOffs[5], oldBuf, newBuf,
+              previous.gpsHasFix ? theme.ink : theme.muted,
+              snapshot.gpsHasFix ? theme.ink : theme.muted);
+
+  if (previous.gpsEnabled != snapshot.gpsEnabled) {
+    const Rect statusRow{area.x, card.y + card.h + 8 * u, area.w, 24 * u};
+    const int y = statusRow.y + 6 * u;
+    const Rect textRect{statusRow.x + 8 * u, y, statusRow.w - 16 * u, lineH};
+    canvas.fill({textRect.x, y + glyphYOff, textRect.w, 8 * u}, theme.card);
+    canvas.tiny(textRect,
+                snapshot.gpsEnabled ? "RECEIVER: ONLINE" : "RECEIVER: OFFLINE",
+                snapshot.gpsEnabled ? theme.leaf : theme.muted, theme.card, u);
+  }
+  canvas.clearClip();
+}
+
+// --- Settings live updates -------------------------------------------------
+
+void settingsRowSignature(const SettingsRow& row, const Snapshot& snapshot,
+                          const UiState& ui, int pending, bool allOpen,
+                          char* out, std::size_t size) {
+  if (size == 0) return;
+  int n = std::snprintf(out, size, "%d,%d,%d,%d;%u,%u,%u,%d;",
+                        row.rect.x, row.rect.y, row.rect.w, row.rect.h,
+                        row.kind, row.category, row.index,
+                        static_cast<int>(row.action));
+  if (n < 0) n = 0;
+  auto append = [&](const char* fmt, ...) {
+    if (static_cast<std::size_t>(n) >= size) return;
+    va_list args;
+    va_start(args, fmt);
+    const int written = std::vsnprintf(out + n, size - n, fmt, args);
+    va_end(args);
+    if (written > 0) n += written;
+  };
+  if (row.kind == kRowCategory || row.kind == kRowConfig) {
+    char summary[64];
+    if (row.kind == kRowConfig) {
+      std::snprintf(summary, sizeof(summary), "%d", allOpen ? 1 : 0);
+    } else {
+      categorySummary(row.category, snapshot, ui, summary, sizeof(summary));
+    }
+    append("%s|%d|%d", summary, ui.settingsOpen[row.category],
+           effectiveWifi(snapshot, ui));
+    if (row.kind == kRowCategory && row.category == 0) {
+      append("|%d|%d", effectiveBle(snapshot, ui),
+             effectiveActive(snapshot, ui));
+    }
+  } else if (row.kind == kRowField) {
+    char value[48];
+    fieldValue(row.category, row.index, snapshot, ui, value, sizeof(value));
+    // Include only the widget state this particular row renders, so toggling
+    // Wi-Fi does not repaint unrelated setting rows.
+    append("%s|%d", value, snapshot.darkTheme ? 1 : 0);
+    if (row.action == Action::SettingsWifi)
+      append("|%d", effectiveWifi(snapshot, ui) ? 1 : 0);
+    else if (row.action == Action::SettingsBle)
+      append("|%d", effectiveBle(snapshot, ui) ? 1 : 0);
+    else if (row.action == Action::SettingsActive)
+      append("|%d", effectiveActive(snapshot, ui) ? 1 : 0);
+  } else if (row.kind == kRowApiHeader) {
+    append("%d", ui.apiOpen[row.index] ? 1 : 0);
+  } else if (row.kind == kRowApiField) {
+    const int api = row.index / kApiRowIndexBase;
+    append("%d", api >= 0 && api < kSettingsApiCount && ui.apiReveal[api] ? 1
+                                                                         : 0);
+  } else if (row.kind == kRowPending || row.kind == kRowApply ||
+             row.kind == kRowDiscard) {
+    append("%d", pending);
+  }
+}
+
+void drawSettingsPage(Canvas& canvas, const ScreenLayout& layout,
+                      const Snapshot& snapshot, const UiState& ui,
+                      const Theme& theme, bool fullRedraw);
+
+bool sameSettingsRowLayout(const SettingsRow& a, const SettingsRow& b) {
+  return a.rect.x == b.rect.x && a.rect.y == b.rect.y &&
+         a.rect.w == b.rect.w && a.rect.h == b.rect.h && a.kind == b.kind &&
+         a.category == b.category && a.index == b.index && a.action == b.action;
+}
+
+void updateSettingsLive(Canvas& canvas, const ScreenLayout& layout,
+                        const Snapshot& snapshot, const Snapshot& previous,
+                        const UiState& ui, const Theme& theme) {
+  const Rect scrollArea = layout.settingsScrollArea();
+  SettingsRow* current = gSettingsRows;
+  SettingsRow* oldRows = gSettingsRowsPrev;
+  const int count = buildSettingsRows(layout, ui, snapshot, current,
+                                      kMaxSettingsRows);
+  const int oldCount = buildSettingsRows(layout, ui, previous, oldRows,
+                                         kMaxSettingsRows);
+  bool layoutMatches = count == oldCount && count > 0;
+  for (int i = 0; layoutMatches && i < count; ++i)
+    layoutMatches = sameSettingsRowLayout(current[i], oldRows[i]);
+  const int areaBottom = scrollArea.y + scrollArea.h;
+  if (!layoutMatches) {
+    // Row heights depend on value widths. If the tree reflowed, repaint just
+    // the affected visible rows (clearing vacated row rects first) instead of
+    // blanking the whole scrolled content area.
+    for (int i = 0; i < oldCount && i < kMaxSettingsRows; ++i) {
+      const SettingsRow& row = oldRows[i];
+      if (row.rect.y + row.rect.h <= scrollArea.y || row.rect.y >= areaBottom)
+        continue;
+      canvas.clip(intersect(row.rect, scrollArea));
+      canvas.fill(row.rect, theme.bg);
+      canvas.clearClip();
+    }
+    for (int i = 0; i < count && i < kMaxSettingsRows; ++i) {
+      const Rect rowRect = current[i].rect;
+      if (rowRect.y + rowRect.h <= scrollArea.y || rowRect.y >= areaBottom)
+        continue;
+      canvas.clip(intersect(rowRect, scrollArea));
+      canvas.fill(rowRect, theme.bg);
+      drawSettingsPage(canvas, layout, snapshot, ui, theme, false);
+      canvas.clearClip();
+    }
+    return;
+  }
+  const int pending = settingsPendingChanges(snapshot, ui);
+  const int oldPending = settingsPendingChanges(previous, ui);
+  const bool allOpen = std::all_of(ui.settingsOpen,
+                                   ui.settingsOpen + kSettingsCategoryCount,
+                                   [](bool open) { return open; });
+  for (int i = 0; i < count; ++i) {
+    const SettingsRow& row = current[i];
+    if (row.rect.y + row.rect.h <= scrollArea.y || row.rect.y >= areaBottom)
+      continue;
+    char oldSig[192], newSig[192];
+    settingsRowSignature(oldRows[i], previous, ui, oldPending, allOpen, oldSig,
+                         sizeof(oldSig));
+    settingsRowSignature(row, snapshot, ui, pending, allOpen, newSig,
+                         sizeof(newSig));
+    if (std::strcmp(oldSig, newSig) == 0) continue;
+    const Rect visible = intersect(row.rect, scrollArea);
+    canvas.clip(visible);
+    canvas.fill(visible, theme.bg);
+    drawSettingsPage(canvas, layout, snapshot, ui, theme, false);
+    canvas.clearClip();
+  }
+}
 
 void drawSettingsPage(Canvas& canvas, const ScreenLayout& layout,
                       const Snapshot& snapshot, const UiState& ui,
                       const Theme& theme, bool fullRedraw) {
+  (void)fullRedraw;
   const int u = layout.unit;
   const Rect scrollArea = layout.settingsScrollArea();
-  canvas.clip(scrollArea);
-  if (fullRedraw) canvas.fill(scrollArea, theme.bg);
+  canvas.clipIntersect(scrollArea);
 
-  SettingsRow rows[kMaxSettingsRows];
+  SettingsRow* rows = gSettingsRows;
   const int count = buildSettingsRows(layout, ui, snapshot, rows, kMaxSettingsRows);
   const int scroll = ui.scroll[static_cast<int>(Page::Settings)];
   const int areaBottom = scrollArea.y + scrollArea.h;
+  const int contentBottom =
+      scrollArea.y - scroll + settingsTotalHeight(layout, ui, snapshot);
   const int pending = settingsPendingChanges(snapshot, ui);
   const bool allOpen = std::all_of(ui.settingsOpen,
                                    ui.settingsOpen + kSettingsCategoryCount,
@@ -1778,6 +3932,15 @@ void drawSettingsPage(Canvas& canvas, const ScreenLayout& layout,
 
   for (int i = 0; i < count && i < kMaxSettingsRows; ++i) {
     const SettingsRow& row = rows[i];
+    // Paint each row's opaque vertical band (including the gap before the
+    // next row) so scrolling/expanding never needs a full-area background
+    // clear that would flash.
+    const int nextY = i + 1 < count ? rows[i + 1].rect.y : contentBottom;
+    const int bandTop = std::max(row.rect.y, scrollArea.y);
+    const int bandBottom = std::min(nextY, areaBottom);
+    if (bandBottom > bandTop)
+      canvas.fill({scrollArea.x, bandTop, scrollArea.w, bandBottom - bandTop},
+                  theme.bg);
     if (row.rect.y + row.rect.h <= scrollArea.y || row.rect.y >= areaBottom)
       continue;
     const int category = row.category;
@@ -2010,6 +4173,12 @@ void drawSettingsPage(Canvas& canvas, const ScreenLayout& layout,
     }
   }
 
+  if (contentBottom < areaBottom && contentBottom > scrollArea.y) {
+    const int tailTop = std::max(contentBottom, scrollArea.y);
+    if (areaBottom > tailTop)
+      canvas.fill({scrollArea.x, tailTop, scrollArea.w, areaBottom - tailTop},
+                  theme.bg);
+  }
   scrollbar(canvas, scrollArea, settingsTotalHeight(layout, ui, snapshot), scroll,
             u, theme);
   canvas.clearClip();
@@ -2019,7 +4188,7 @@ void drawGoodKarmaPage(Canvas& canvas, const ScreenLayout& layout,
                        const Snapshot& snapshot, const Theme& theme,
                        bool fullRedraw) {
   const int u = layout.unit;
-  canvas.clip(layout.content);
+  canvas.clipIntersect(layout.content);
   if (fullRedraw) canvas.fill(layout.content, theme.bg);
   const Rect status = layout.karmaStatusRow();
   panel(canvas, status, theme, theme.card, theme.outline);
@@ -2080,10 +4249,25 @@ void drawGoodKarmaPage(Canvas& canvas, const ScreenLayout& layout,
 void drawGpsPage(Canvas& canvas, const ScreenLayout& layout,
                  const Snapshot& snapshot, const Theme& theme,
                  bool fullRedraw) {
+  (void)fullRedraw;
   const int u = layout.unit;
   const Rect area = layout.content;
-  canvas.clip(area);
-  if (fullRedraw) canvas.fill(area, theme.bg);
+  canvas.clipIntersect(area);
+  // Paint the exposed background strips around the cards instead of blanking
+  // the whole content area.
+  const Rect card = {area.x, area.y + 20 * u, area.w, 110 * u};
+  const Rect statusRow = {area.x, card.y + card.h + 8 * u, area.w, 24 * u};
+  const Rect footerHint = {area.x, area.y + area.h - 20 * u, area.w, 16 * u};
+  canvas.fill({area.x, area.y, area.w, 20 * u}, theme.bg);
+  canvas.fill({area.x, card.y + card.h, area.w, 8 * u}, theme.bg);
+  const int belowStatus = statusRow.y + statusRow.h;
+  if (footerHint.y > belowStatus)
+    canvas.fill({area.x, belowStatus, area.w, footerHint.y - belowStatus},
+                theme.bg);
+  canvas.fill(footerHint, theme.bg);
+  if (area.y + area.h > footerHint.y + footerHint.h)
+    canvas.fill({area.x, footerHint.y + footerHint.h, area.w,
+                 area.y + area.h - (footerHint.y + footerHint.h)}, theme.bg);
 
   // Header
   canvas.fill({0, 0, layout.width, layout.status.y + layout.status.h}, theme.bg);
@@ -2093,7 +4277,6 @@ void drawGpsPage(Canvas& canvas, const ScreenLayout& layout,
                layout.width, 1}, theme.divider);
 
   // GPS status card
-  const Rect card = {area.x, area.y + 20 * u, area.w, 110 * u};
   panel(canvas, card, theme, theme.card, theme.outline);
 
   const int textX = card.x + 8 * u;
@@ -2164,7 +4347,6 @@ void drawGpsPage(Canvas& canvas, const ScreenLayout& layout,
               theme.card, u, true);
 
   // Receiver status
-  const Rect statusRow = {area.x, card.y + card.h + 8 * u, area.w, 24 * u};
   panel(canvas, statusRow, theme, theme.card, theme.outline);
   canvas.tiny({statusRow.x + 8 * u, statusRow.y + 6 * u, statusRow.w - 16 * u, lineH},
               snapshot.gpsEnabled ? "RECEIVER: ONLINE" : "RECEIVER: OFFLINE",
@@ -2172,7 +4354,6 @@ void drawGpsPage(Canvas& canvas, const ScreenLayout& layout,
               theme.card, u);
 
   // Footer hint
-  const Rect footerHint = {area.x, area.y + area.h - 20 * u, area.w, 16 * u};
   canvas.tiny(footerHint, "Tap anywhere to return", theme.muted, theme.bg, u, true);
 
   canvas.clearClip();
@@ -2199,19 +4380,9 @@ void drawConfirm(Canvas& canvas, const ScreenLayout& layout, const Theme& theme)
 
 }  // namespace
 
-Rect logsExportButton(const ScreenLayout& layout, const UiState& ui) {
-  const int u = layout.unit;
-  const Rect area = layout.content;
-  const int scroll = ui.scroll[static_cast<int>(Page::Logs)];
-  const int gap = 4 * u;
-  const int y = area.y - scroll + (20 + 46 + 4 + 14 + 40 + 4 + 14 + 32 + 4 + 14) * u;
-  const int w = (area.w - gap * 2) / 3;
-  return {area.x, y, w, 22 * u};
-}
-
 Rect settingsApplyButton(const ScreenLayout& layout, const UiState& ui,
                          const Snapshot& snapshot) {
-  SettingsRow rows[kMaxSettingsRows];
+  SettingsRow* rows = gSettingsRows;
   const int count = buildSettingsRows(layout, ui, snapshot, rows, kMaxSettingsRows);
   for (int i = 0; i < count && i < kMaxSettingsRows; ++i) {
     if (rows[i].kind == kRowApply) return rows[i].rect;
@@ -2221,7 +4392,7 @@ Rect settingsApplyButton(const ScreenLayout& layout, const UiState& ui,
 
 Rect settingsDiscardButton(const ScreenLayout& layout, const UiState& ui,
                            const Snapshot& snapshot) {
-  SettingsRow rows[kMaxSettingsRows];
+  SettingsRow* rows = gSettingsRows;
   const int count = buildSettingsRows(layout, ui, snapshot, rows, kMaxSettingsRows);
   for (int i = 0; i < count && i < kMaxSettingsRows; ++i) {
     if (rows[i].kind == kRowDiscard) return rows[i].rect;
@@ -2231,7 +4402,7 @@ Rect settingsDiscardButton(const ScreenLayout& layout, const UiState& ui,
 
 Rect settingsExpandAllButton(const ScreenLayout& layout, const UiState& ui,
                              const Snapshot& snapshot) {
-  SettingsRow rows[kMaxSettingsRows];
+  SettingsRow* rows = gSettingsRows;
   const int count = buildSettingsRows(layout, ui, snapshot, rows, kMaxSettingsRows);
   for (int i = 0; i < count && i < kMaxSettingsRows; ++i) {
     if (rows[i].kind == kRowConfig) {
@@ -2241,6 +4412,59 @@ Rect settingsExpandAllButton(const ScreenLayout& layout, const UiState& ui,
     }
   }
   return {0, 0, 0, 0};
+}
+
+void drawCurrentPage(Canvas& canvas, const ScreenLayout& layout,
+                     const Snapshot& snapshot, const UiState& ui,
+                     const Theme& theme, bool fullRedraw) {
+  switch (ui.page) {
+    case Page::Overview:
+      drawOverview(canvas, layout, snapshot, ui, theme, fullRedraw);
+      break;
+    case Page::Wardrive:
+      drawWardrivePage(canvas, layout, snapshot, ui, theme, fullRedraw);
+      break;
+    case Page::Wifi:
+      drawWifiPage(canvas, layout, snapshot, ui, theme, fullRedraw);
+      break;
+    case Page::Bluetooth:
+      drawBluetoothPage(canvas, layout, snapshot, ui, theme, fullRedraw);
+      break;
+    case Page::Drone:
+      drawDronePage(canvas, layout, snapshot, ui, theme, fullRedraw);
+      break;
+    case Page::Lora:
+      drawLoraPage(canvas, layout, snapshot, ui, theme, fullRedraw);
+      break;
+    case Page::Settings:
+      drawSettingsPage(canvas, layout, snapshot, ui, theme, fullRedraw);
+      break;
+    case Page::GoodKarma:
+      drawGoodKarmaPage(canvas, layout, snapshot, theme, fullRedraw);
+      break;
+    case Page::CollectionsEap:
+      break;
+    case Page::Gps:
+      drawGpsPage(canvas, layout, snapshot, theme, fullRedraw);
+      break;
+  }
+}
+
+void restorePopoverUnderlay(Canvas& canvas, const ScreenLayout& layout,
+                            const Snapshot& snapshot, const UiState& ui,
+                            const Theme& theme) {
+  const int u = layout.unit;
+  const Rect pop = layout.headerPopover();
+  canvas.clip(pop);
+  canvas.fill(pop, theme.bg);
+  // Restore the sliver of header strip/outline covered by the popover.
+  drawHeaderStatusPart(canvas, layout, snapshot, theme, ui.headerMenuOpen,
+                       kHeaderStatusAll);
+  canvas.fill({pop.x, layout.header.h - u, pop.w, u}, theme.outline);
+  canvas.setRestoreUnderlay(true);
+  drawCurrentPage(canvas, layout, snapshot, ui, theme, false);
+  canvas.setRestoreUnderlay(false);
+  canvas.clearClip();
 }
 
 int drawAppScreen(bsp::Display& display, const Snapshot& snapshot,
@@ -2260,20 +4484,247 @@ int drawAppScreen(bsp::Display& display, const Snapshot& snapshot,
   }
   if (fullRedraw) {
     canvas.fill({0, 0, layout.width, layout.height}, theme.bg);
-    drawHeader(canvas, layout, snapshot, theme);
+    drawHeader(canvas, layout, snapshot, theme, true, ui.headerMenuOpen);
     drawFooter(canvas, layout, ui.page, theme);
+  } else {
+    // Partial refresh: update the status strip, content and popover only.
+    // The brand banner and footer stay untouched to avoid a visible flash.
+    drawHeader(canvas, layout, snapshot, theme, false, ui.headerMenuOpen);
   }
+  canvas.clip(layout.content);
+  drawCurrentPage(canvas, layout, snapshot, ui, theme, fullRedraw);
+  canvas.clearClip();
+  if (ui.headerMenuOpen) {
+    drawHeaderPopover(canvas, layout, snapshot, theme);
+  }
+  return canvas.error();
+}
+
+int drawAppScreenContent(bsp::Display& display, const Snapshot& snapshot,
+                         const UiState& ui, bool redrawFooter) {
+  const ScreenLayout layout(display.width(), display.height());
+  Canvas canvas(display);
+  const Theme& theme = themeFor(snapshot.darkTheme);
+  if (layout.width < 240 || layout.height < 240) {
+    canvas.fill({0, 0, layout.width, layout.height}, theme.bg);
+    canvas.text({0, 0, layout.width, layout.height}, "DISPLAY TOO SMALL",
+                theme.ink, theme.bg);
+    return canvas.error();
+  }
+  if (ui.confirmRestart) {
+    drawConfirm(canvas, layout, theme);
+    return canvas.error();
+  }
+  if (redrawFooter) drawFooter(canvas, layout, ui.page, theme);
+  drawHeader(canvas, layout, snapshot, theme, false, ui.headerMenuOpen);
+  // Each page paints its own opaque cards/background strips, so avoid a
+  // full-content background clear that would flash on navigation.
+  canvas.clip(layout.content);
+  drawCurrentPage(canvas, layout, snapshot, ui, theme, false);
+  canvas.clearClip();
+  if (ui.headerMenuOpen) {
+    drawHeaderPopover(canvas, layout, snapshot, theme);
+  }
+  return canvas.error();
+}
+
+int drawAppScreenLive(bsp::Display& display, const Snapshot& snapshot,
+                      const Snapshot& previous, const UiState& ui) {
+  const ScreenLayout layout(display.width(), display.height());
+  Canvas canvas(display);
+  const Theme& theme = themeFor(snapshot.darkTheme);
+  if (layout.width < 240 || layout.height < 240) {
+    canvas.fill({0, 0, layout.width, layout.height}, theme.bg);
+    canvas.text({0, 0, layout.width, layout.height}, "DISPLAY TOO SMALL",
+                theme.ink, theme.bg);
+    return canvas.error();
+  }
+  if (ui.confirmRestart) {
+    drawConfirm(canvas, layout, theme);
+    return canvas.error();
+  }
+  if (snapshot.darkTheme != previous.darkTheme)
+    return drawAppScreen(display, snapshot, ui, true);
+
+  // Header status cells are fixed-position blocks; touch only the cells whose
+  // data changed so the brand banner and other status cells stay stable.
+  std::uint8_t headerParts = 0;
+  if (snapshot.gpsHasFix != previous.gpsHasFix)
+    headerParts |= kHeaderStatusGps;
+  if (snapshot.sdUp != previous.sdUp) headerParts |= kHeaderStatusSd;
+  if (snapshot.batteryPercent != previous.batteryPercent)
+    headerParts |= kHeaderStatusBattery;
+  if (headerParts != 0)
+    drawHeaderStatusPart(canvas, layout, snapshot, theme, ui.headerMenuOpen,
+                         headerParts);
+
+  if (ui.headerMenuOpen) {
+    // The quick-toggle popover sits above the page. Update only its switch
+    // cells while leaving the page body untouched underneath.
+    if (snapshot.wifiEnabled != previous.wifiEnabled)
+      drawHeaderPopoverSwitch(canvas, layout, snapshot, theme, 0);
+    if (snapshot.bleEnabled != previous.bleEnabled)
+      drawHeaderPopoverSwitch(canvas, layout, snapshot, theme, 1);
+    if (snapshot.loraActive != previous.loraActive)
+      drawHeaderPopoverSwitch(canvas, layout, snapshot, theme, 2);
+    return canvas.error();
+  }
+
   switch (ui.page) {
-    case Page::Overview: drawOverview(canvas, layout, snapshot, ui, theme, fullRedraw); break;
-    case Page::Map: drawMapPage(canvas, layout, snapshot, ui, theme, fullRedraw); break;
-    case Page::Devices: drawDevicesPage(canvas, layout, snapshot, theme, fullRedraw); break;
-    case Page::Logs: drawLogsPage(canvas, layout, snapshot, ui, theme, fullRedraw); break;
-    case Page::Settings:
-      drawSettingsPage(canvas, layout, snapshot, ui, theme, fullRedraw);
+    case Page::Overview:
+      updateOverviewLive(canvas, layout, snapshot, previous, ui, theme);
       break;
-    case Page::GoodKarma: drawGoodKarmaPage(canvas, layout, snapshot, theme, fullRedraw); break;
-    case Page::CollectionsEap: break;
-    case Page::Gps: drawGpsPage(canvas, layout, snapshot, theme, fullRedraw); break;
+    case Page::Wardrive:
+      updateWardriveLive(canvas, layout, snapshot, previous, ui, theme);
+      break;
+    case Page::Wifi:
+      updateWifiLive(canvas, layout, snapshot, previous, ui, theme);
+      break;
+    case Page::Bluetooth:
+      updateBleLive(canvas, layout, snapshot, previous, ui, theme);
+      break;
+    case Page::Drone:
+      updateDroneLive(canvas, layout, snapshot, previous, ui, theme);
+      break;
+    case Page::Lora:
+      updateLoraLive(canvas, layout, snapshot, previous, ui, theme);
+      break;
+    case Page::Settings:
+      updateSettingsLive(canvas, layout, snapshot, previous, ui, theme);
+      break;
+    case Page::Gps:
+      updateGpsLive(canvas, layout, snapshot, previous, theme);
+      break;
+    case Page::GoodKarma:
+    case Page::CollectionsEap:
+      break;
+  }
+  return canvas.error();
+}
+
+int drawAppScreenOverviewUpdate(bsp::Display& display, const Snapshot& snapshot,
+                                const UiState& ui, std::uint8_t mask) {
+  const ScreenLayout layout(display.width(), display.height());
+  Canvas canvas(display);
+  const Theme& theme = themeFor(snapshot.darkTheme);
+  if (layout.width < 240 || layout.height < 240) {
+    canvas.fill({0, 0, layout.width, layout.height}, theme.bg);
+    canvas.text({0, 0, layout.width, layout.height}, "DISPLAY TOO SMALL",
+                theme.ink, theme.bg);
+    return canvas.error();
+  }
+  if (ui.confirmRestart) {
+    drawConfirm(canvas, layout, theme);
+    return canvas.error();
+  }
+  if (ui.page != Page::Overview)
+    return drawAppScreenContent(display, snapshot, ui, false);
+
+  // Update only the right-hand header status strip when the popover chevron
+  // changed; the brand banner bitmap is left untouched.
+  if (mask & kOverviewDirtyHeaderStrip) {
+    drawHeader(canvas, layout, snapshot, theme, false, ui.headerMenuOpen);
+  }
+  // Dismissing the quick-toggle popover: repaint just the area underneath it
+  // so no stale pixels remain without touching the rest of the page.
+  if (mask & kOverviewDirtyClearPopover)
+    restorePopoverUnderlay(canvas, layout, snapshot, ui, theme);
+  if (mask & kOverviewDirtyTabs) {
+    drawPageTabsPartial(canvas, layout, snapshot, ui, theme);
+  }
+  if (mask & kOverviewDirtyCards) {
+    canvas.clip(layout.pageBody());
+    if (mask & kOverviewDirtySummary)
+      drawOverviewSummaryCard(canvas, layout, snapshot, ui, theme);
+    if (mask & kOverviewDirtyAllTime)
+      drawOverviewAllTimeCard(canvas, layout, snapshot, ui, theme);
+    if (mask & kOverviewDirtyChart)
+      drawOverviewChartCard(canvas, layout, snapshot, ui, theme);
+    if (mask & kOverviewDirtyRecent)
+      drawOverviewRecentCard(canvas, layout, snapshot, ui, theme);
+    scrollbar(canvas, layout.pageBody(), 194 * layout.unit,
+              ui.scroll[static_cast<int>(Page::Overview)], layout.unit, theme);
+    canvas.clearClip();
+  }
+  if (ui.headerMenuOpen) {
+    canvas.clearClip();
+    drawHeaderPopover(canvas, layout, snapshot, theme);
+  }
+  return canvas.error();
+}
+
+int drawAppScreenHeaderUpdate(bsp::Display& display,
+                               const Snapshot& snapshot, const UiState& ui,
+                               std::uint8_t mask) {
+  const ScreenLayout layout(display.width(), display.height());
+  Canvas canvas(display);
+  const Theme& theme = themeFor(snapshot.darkTheme);
+  if (layout.width < 240 || layout.height < 240) {
+    canvas.fill({0, 0, layout.width, layout.height}, theme.bg);
+    canvas.text({0, 0, layout.width, layout.height}, "DISPLAY TOO SMALL",
+                theme.ink, theme.bg);
+    return canvas.error();
+  }
+  if (ui.confirmRestart) {
+    drawConfirm(canvas, layout, theme);
+    return canvas.error();
+  }
+  if (mask & kHeaderDirtyChevron) {
+    drawHeaderStatusPart(canvas, layout, snapshot, theme, ui.headerMenuOpen,
+                         kHeaderStatusChevron);
+  }
+  if (mask & kHeaderDirtyPopover) {
+    if (ui.headerMenuOpen) {
+      canvas.clearClip();
+      drawHeaderPopover(canvas, layout, snapshot, theme);
+    } else {
+      restorePopoverUnderlay(canvas, layout, snapshot, ui, theme);
+    }
+  }
+  return canvas.error();
+}
+
+int drawAppScreenUpdate(bsp::Display& display, const Snapshot& snapshot,
+                        const UiState& ui, std::uint8_t mask,
+                        Page previousPage) {
+  const ScreenLayout layout(display.width(), display.height());
+  Canvas canvas(display);
+  const Theme& theme = themeFor(snapshot.darkTheme);
+  if (layout.width < 240 || layout.height < 240) {
+    canvas.fill({0, 0, layout.width, layout.height}, theme.bg);
+    canvas.text({0, 0, layout.width, layout.height}, "DISPLAY TOO SMALL",
+                theme.ink, theme.bg);
+    return canvas.error();
+  }
+  if (ui.confirmRestart) {
+    drawConfirm(canvas, layout, theme);
+    return canvas.error();
+  }
+  if (mask & kUiDirtyFooter)
+    drawFooterUpdate(canvas, layout, previousPage, ui.page, theme);
+  if (mask & kUiDirtyHeader)
+    drawHeader(canvas, layout, snapshot, theme, false, ui.headerMenuOpen);
+  if (mask & kUiDirtyPage) {
+    canvas.clip(layout.content);
+    drawCurrentPage(canvas, layout, snapshot, ui, theme, false);
+    canvas.clearClip();
+  } else if (mask & (kUiDirtyTabs | kUiDirtyBody)) {
+    if (mask & kUiDirtyTabs)
+      drawPageTabsPartial(canvas, layout, snapshot, ui, theme);
+    const Rect viewport = ui.page == Page::Settings
+                              ? layout.settingsScrollArea()
+                              : layout.pageBody();
+    canvas.clip(viewport);
+    drawCurrentPage(canvas, layout, snapshot, ui, theme, false);
+    canvas.clearClip();
+  }
+  if (mask & kUiDirtyPopover) {
+    if (ui.headerMenuOpen) {
+      canvas.clearClip();
+      drawHeaderPopover(canvas, layout, snapshot, theme);
+    } else {
+      restorePopoverUnderlay(canvas, layout, snapshot, ui, theme);
+    }
   }
   return canvas.error();
 }
@@ -2288,91 +4739,92 @@ Action actionAt(const ScreenLayout& layout, const UiState& ui,
     if (layout.confirmButton(false).contains(x, y)) return Action::CancelRestart;
     return Action::None;
   }
-  constexpr Action tabs[] = {Action::TabOverview, Action::TabMap,
-                             Action::TabDevices, Action::TabLogs,
-                             Action::TabSettings, Action::TabGps};
+  // Header menu and status hotspot.
+  if (ui.headerMenuOpen) {
+    if (layout.headerChevron().contains(x, y)) return Action::HeaderMenu;
+    if (layout.headerPopoverRow(0).contains(x, y)) return Action::HeaderWifi;
+    if (layout.headerPopoverRow(1).contains(x, y)) return Action::HeaderBle;
+    if (layout.headerPopoverRow(2).contains(x, y)) return Action::HeaderLora;
+    if (layout.headerPopover().contains(x, y)) return Action::HeaderClose;
+  } else if (layout.headerChevron().contains(x, y)) {
+    return Action::HeaderMenu;
+  }
+  if (y < layout.header.h && layout.headerBrand().contains(x, y)) {
+    return Action::TabSettings;
+  }
+  constexpr Action tabs[6] = {Action::TabOverview, Action::TabWardrive,
+                              Action::TabWifi, Action::TabBluetooth,
+                              Action::TabDrone, Action::TabLora};
   for (int i = 0; i < 6; ++i) {
     if (layout.tab(i).contains(x, y)) return tabs[i];
   }
-  const int u = layout.unit;
   switch (ui.page) {
     case Page::Overview: {
-      const int btnH = 34 * u;
-      const int gap = 4 * u;
-      const int btnW = (layout.content.w - gap * 5) / 6;
-      const int btnY = layout.content.y + 22 * u; // below heading
-      for (int i = 0; i < 6; ++i) {
-        const Rect btn{layout.content.x + i * (btnW + gap), btnY, btnW, btnH};
-        if (btn.contains(x, y)) {
-          switch (i) {
-            case 0: return Action::OverviewWifi;
-            case 1: return Action::OverviewEdroneHome;
-            case 2: return Action::OverviewBle;
-            case 3: return Action::OverviewGameTime;
-            case 4: return Action::ToggleWardrive;
-            case 5: return Action::ToggleLoRa;
-          }
-        }
-      }
-      break;
-    }
-    case Page::Map: {
-      constexpr Action filters[] = {Action::MapFilterAll, Action::MapFilterWifi,
-                                    Action::MapFilterBle, Action::MapFilterOpen};
-      for (int i = 0; i < 4; ++i) {
-        if (layout.mapFilterChip(i).contains(x, y)) return filters[i];
-      }
-      const Rect scrollArea = layout.mapScrollArea();
-      if (scrollArea.contains(x, y) && layout.mapBox(ui).contains(x, y)) {
-        const Rect zoomIn = layout.mapZoomButton(ui, true);
-        const Rect zoomOut = layout.mapZoomButton(ui, false);
-        if (zoomIn.contains(x, y) && ui.mapZoom < 3) return Action::MapZoomIn;
-        if (zoomOut.contains(x, y) && ui.mapZoom > 1) return Action::MapZoomOut;
-      }
-      break;
-    }
-    case Page::Devices: {
-      constexpr Action filters[] = {Action::DeviceFilterAll,
-                                    Action::DeviceFilterWifi,
-                                    Action::DeviceFilterBle};
+      constexpr Action overviewTabs[3] = {Action::OverviewLive,
+                                          Action::OverviewAllTime,
+                                          Action::OverviewRecent};
       for (int i = 0; i < 3; ++i) {
-        if (layout.deviceFilterChip(i).contains(x, y)) return filters[i];
+        if (layout.subTab(i, 3).contains(x, y)) return overviewTabs[i];
       }
-      if (layout.deviceListArea().contains(x, y)) {
-        const int row = layout.deviceRowAt(y);
-        const int visible = layout.deviceVisibleRows();
-        const unsigned remaining =
-            snapshot.deviceRecords > snapshot.deviceOffset
-                ? snapshot.deviceRecords - snapshot.deviceOffset
-                : 0;
-        if (row >= 0 && row < visible &&
-            static_cast<unsigned>(row) < remaining &&
-            snapshot.deviceItems[row].name[0] != '\0' &&
-            layout.deviceListRow(row).contains(x, y)) {
-          return Action::DeviceRow;
-        }
+      constexpr Action filters[3] = {Action::RecentFilterAll,
+                                     Action::RecentFilterWifi,
+                                     Action::RecentFilterBle};
+      for (int i = 0; i < 3; ++i) {
+        if (overviewRecentPillRect(layout, ui, i).contains(x, y))
+          return filters[i];
       }
-      const bool canPrev = snapshot.deviceOffset > 0;
-      const bool canNext =
-          snapshot.deviceRecords >
-          snapshot.deviceOffset + static_cast<unsigned>(layout.deviceVisibleRows());
-      if (canPrev && layout.devicePrevButton().contains(x, y))
-        return Action::DevicePrevious;
-      if (canNext && layout.deviceNextButton().contains(x, y))
-        return Action::DeviceNext;
+      if (overviewRecentToggleRect(layout, ui).contains(x, y))
+        return Action::RecentToggle;
       break;
     }
-    case Page::Logs: {
-      if (snapshot.sdUp && layout.content.contains(x, y) &&
-          logsExportButton(layout, ui).contains(x, y)) {
-        return Action::Export;
+    case Page::Wardrive: {
+      constexpr Action sub[3] = {Action::WardriveLive, Action::WardriveMapTab,
+                                 Action::WardriveHistory};
+      for (int i = 0; i < 3; ++i) {
+        if (layout.subTab(i, 3).contains(x, y)) return sub[i];
+      }
+      if (ui.wardriveTab == 0 && layout.pageBody().contains(x, y) &&
+          wardrivePositionCardRect(layout, ui).contains(x, y)) {
+        return Action::OpenGps;
+      }
+      break;
+    }
+    case Page::Wifi: {
+      constexpr Action sub[4] = {Action::WifiDiscover, Action::WifiChannels,
+                                 Action::WifiReconnect, Action::WifiTools};
+      for (int i = 0; i < 4; ++i) {
+        if (layout.subTab(i, 4).contains(x, y)) return sub[i];
+      }
+      break;
+    }
+    case Page::Bluetooth: {
+      constexpr Action sub[3] = {Action::BleNearby, Action::BleSignals,
+                                 Action::BleHistory};
+      for (int i = 0; i < 3; ++i) {
+        if (layout.subTab(i, 3).contains(x, y)) return sub[i];
+      }
+      break;
+    }
+    case Page::Drone: {
+      constexpr Action sub[3] = {Action::DroneRemoteId, Action::DroneAlerts,
+                                 Action::DroneHistory};
+      for (int i = 0; i < 3; ++i) {
+        if (layout.subTab(i, 3).contains(x, y)) return sub[i];
+      }
+      break;
+    }
+    case Page::Lora: {
+      constexpr Action sub[3] = {Action::LoraStatus, Action::LoraTraffic,
+                                 Action::LoraHistory};
+      for (int i = 0; i < 3; ++i) {
+        if (layout.subTab(i, 3).contains(x, y)) return sub[i];
       }
       break;
     }
     case Page::Settings: {
       const Rect scrollArea = layout.settingsScrollArea();
       if (!scrollArea.contains(x, y)) break;
-      SettingsRow rows[kMaxSettingsRows];
+      SettingsRow* rows = gSettingsRows;
       const int count = buildSettingsRows(layout, ui, snapshot, rows, kMaxSettingsRows);
       const int pending = settingsPendingChanges(snapshot, ui);
       for (int i = 0; i < count && i < kMaxSettingsRows; ++i) {
@@ -2386,9 +4838,9 @@ Action actionAt(const ScreenLayout& layout, const UiState& ui,
           case kRowField: {
             const FieldControl control = fieldControl(row.category, row.index);
             if (control == FieldControl::Theme) {
-              if (themeButtonRect(row, false, u).contains(x, y))
+              if (themeButtonRect(row, false, layout.unit).contains(x, y))
                 return Action::ThemeLight;
-              if (themeButtonRect(row, true, u).contains(x, y))
+              if (themeButtonRect(row, true, layout.unit).contains(x, y))
                 return Action::ThemeDark;
             } else if (row.action != Action::None) {
               return row.action;
@@ -2398,7 +4850,7 @@ Action actionAt(const ScreenLayout& layout, const UiState& ui,
           case kRowApiHeader: return Action::SettingsApiToggle;
           case kRowApiField:
             if (row.index % kApiRowIndexBase == 2 &&
-                apiRevealRect(row, u).contains(x, y)) {
+                apiRevealRect(row, layout.unit).contains(x, y)) {
               return Action::SettingsApiReveal;
             }
             break;
@@ -2427,6 +4879,7 @@ Action actionAt(const ScreenLayout& layout, const UiState& ui,
     case Page::CollectionsEap:
       break;
     case Page::Gps:
+      if (layout.content.contains(x, y)) return Action::TabOverview;
       break;
   }
   return Action::None;
@@ -2436,7 +4889,7 @@ int settingsCategoryAt(const ScreenLayout& layout, const UiState& ui,
                        const Snapshot& snapshot, int y) {
   const Rect scrollArea = layout.settingsScrollArea();
   if (y < scrollArea.y || y >= scrollArea.y + scrollArea.h) return -1;
-  SettingsRow rows[kMaxSettingsRows];
+  SettingsRow* rows = gSettingsRows;
   const int count = buildSettingsRows(layout, ui, snapshot, rows, kMaxSettingsRows);
   for (int i = 0; i < count && i < kMaxSettingsRows; ++i) {
     const SettingsRow& row = rows[i];
@@ -2452,7 +4905,7 @@ int settingsApiAt(const ScreenLayout& layout, const UiState& ui,
                   const Snapshot& snapshot, int y) {
   const Rect scrollArea = layout.settingsScrollArea();
   if (y < scrollArea.y || y >= scrollArea.y + scrollArea.h) return -1;
-  SettingsRow rows[kMaxSettingsRows];
+  SettingsRow* rows = gSettingsRows;
   const int count = buildSettingsRows(layout, ui, snapshot, rows, kMaxSettingsRows);
   for (int i = 0; i < count && i < kMaxSettingsRows; ++i) {
     const SettingsRow& row = rows[i];
@@ -2468,7 +4921,7 @@ int settingsApiRevealAt(const ScreenLayout& layout, const UiState& ui,
                         const Snapshot& snapshot, int y) {
   const Rect scrollArea = layout.settingsScrollArea();
   if (y < scrollArea.y || y >= scrollArea.y + scrollArea.h) return -1;
-  SettingsRow rows[kMaxSettingsRows];
+  SettingsRow* rows = gSettingsRows;
   const int count = buildSettingsRows(layout, ui, snapshot, rows, kMaxSettingsRows);
   for (int i = 0; i < count && i < kMaxSettingsRows; ++i) {
     const SettingsRow& row = rows[i];
@@ -2484,25 +4937,30 @@ int maxScroll(const ScreenLayout& layout, const UiState& ui,
               const Snapshot& snapshot) {
   const int u = layout.unit;
   int contentHeight = 0;
-  int viewportHeight = 0;
+  int viewportHeight = layout.pageBody().h;
   switch (ui.page) {
     case Page::Overview:
-      contentHeight = kOverviewHeight * u;
-      viewportHeight = layout.content.h;
+      contentHeight = 194 * u;
       break;
-    case Page::Map:
-      contentHeight = kMapHeight * u;
-      viewportHeight = layout.mapScrollArea().h;
+    case Page::Wardrive:
+      contentHeight = (ui.wardriveTab == 1 ? 136 : (ui.wardriveTab == 2 ? 80 : 108)) * u;
       break;
-    case Page::Logs:
-      contentHeight = kLogsHeight * u;
-      viewportHeight = layout.content.h;
+    case Page::Wifi:
+      contentHeight = (ui.wifiTab == 0 ? 187 : (ui.wifiTab == 1 ? 110 : 90)) * u;
+      break;
+    case Page::Bluetooth:
+      contentHeight = (ui.bleTab == 0 ? 187 : 100) * u;
+      break;
+    case Page::Drone:
+      contentHeight = (ui.droneTab == 0 ? 166 : 90) * u;
+      break;
+    case Page::Lora:
+      contentHeight = (ui.loraTab == 0 ? 171 : 100) * u;
       break;
     case Page::Settings:
       contentHeight = settingsTotalHeight(layout, ui, snapshot);
       viewportHeight = layout.settingsScrollArea().h;
       break;
-    case Page::Devices:
     case Page::GoodKarma:
     case Page::CollectionsEap:
     case Page::Gps:

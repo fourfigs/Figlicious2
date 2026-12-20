@@ -8,19 +8,22 @@ class Display;
 
 namespace figlicious::ui {
 
-// Destinations. GoodKarma is a sub-page reached from Settings > About
-// Figlicious; the fixed footer keeps the Settings destination highlighted
-// while it is open.
+// Primary destinations mirror the six mockup footer tabs. Settings,
+// GoodKarma, CollectionsEap and Gps remain reachable as secondary pages.
 enum class Page : std::uint8_t {
   Overview,
-  Map,
-  Devices,
-  Logs,
+  Wardrive,
+  Wifi,
+  Bluetooth,
+  Drone,
+  Lora,
   Settings,
   GoodKarma,
   CollectionsEap,
   Gps
 };
+
+inline constexpr int kPageCount = 10;
 
 enum class Action : std::uint8_t {
   None,
@@ -30,6 +33,40 @@ enum class Action : std::uint8_t {
   TabLogs,
   TabSettings,
   TabGps,
+  TabWardrive,
+  TabWifi,
+  TabBluetooth,
+  TabDrone,
+  TabLora,
+  HeaderMenu,
+  HeaderClose,
+  HeaderWifi,
+  HeaderBle,
+  HeaderLora,
+  OverviewLive,
+  OverviewAllTime,
+  OverviewRecent,
+  RecentFilterAll,
+  RecentFilterWifi,
+  RecentFilterBle,
+  RecentToggle,
+  WardriveLive,
+  WardriveMapTab,
+  WardriveHistory,
+  WifiDiscover,
+  WifiChannels,
+  WifiReconnect,
+  WifiTools,
+  BleNearby,
+  BleSignals,
+  BleHistory,
+  DroneRemoteId,
+  DroneAlerts,
+  DroneHistory,
+  LoraStatus,
+  LoraTraffic,
+  LoraHistory,
+  OpenGps,
   MapFilterAll,
   MapFilterWifi,
   MapFilterBle,
@@ -81,13 +118,10 @@ enum class Action : std::uint8_t {
 inline constexpr int kSettingsCategoryCount = 13;
 inline constexpr int kSettingsApiCount = 3;
 inline constexpr int kMaxDeviceRows = 12;
-// Reduced from 160 to fix stack overflow in settings page rendering.
-// Each SettingsRow is ~24 bytes; 160 × 24 = 3.8KB per stack buffer.
-// Multiple call sites (drawSettingsPage, maxScroll, actionAt, etc.)
-// allocate this simultaneously during settings navigation, exhausting
-// the ESP32's limited stack. 64 rows is more than enough for visible
-// content on a 240×320 screen (~14 rows fit in the content area).
-inline constexpr int kMaxSettingsRows = 64;
+// Settings rows are stored in a shared static scratch buffer in
+// app_screen.cpp instead of on the stack, so the full expanded settings tree
+// fits without risking the ESP32's limited stack.
+inline constexpr int kMaxSettingsRows = 160;
 
 struct Snapshot {
   bool wifiEnabled{true}, bleEnabled{true}, wifiUp{false}, bleUp{false}, sdUp{false};
@@ -107,6 +141,7 @@ struct Snapshot {
   struct DeviceItem {
     char name[33]{};
     char address[18]{};
+    char type[12]{};
     int rssi{0};
     unsigned channel{0};
     bool hidden{false};
@@ -121,6 +156,31 @@ struct Snapshot {
   unsigned historyWifi[12]{};
   unsigned historyBle[12]{};
   std::uint8_t historyCount{0};
+  double wardriveDistanceMeters{0.0};
+  unsigned sessionRuns{0};
+  // Recent BLE RSSI samples for the Bluetooth signal trend card.
+  int bleSignalHistory[12]{};
+  std::uint8_t bleSignalHistoryCount{0};
+
+  struct DroneItem {
+    char remoteId[20]{};
+    char type[16]{};
+    char lastSeen[12]{};
+    float distanceMeters{0.0f};
+    float altitudeMeters{0.0f};
+    int rssi{0};
+  };
+  DroneItem droneItems[6]{};
+  std::uint8_t droneItemCount{0};
+
+  // Optional LoRa telemetry (honest unavailable defaults when no module).
+  bool loraModulePresent{false};
+  char loraModule[16]{};
+  int loraRssi{-127};
+  float loraSnr{0.0f};
+  bool loraLinkUp{false};
+  std::uint8_t loraRx[16]{};
+  std::uint8_t loraTx[16]{};
 
   struct KarmaItem {
     char ssid[33]{};
@@ -163,7 +223,7 @@ struct Rect {
 
 struct UiState {
   Page page{Page::Overview};
-  std::int16_t scroll[6]{};
+  std::int16_t scroll[kPageCount]{};
   bool settingsOpen[kSettingsCategoryCount]{};
   bool apiOpen[kSettingsApiCount]{};
   bool apiReveal[kSettingsApiCount]{};
@@ -171,9 +231,18 @@ struct UiState {
   std::int8_t wifiDraft{-1};
   std::int8_t bleDraft{-1};
   std::int8_t activeDraft{-1};
-  std::uint8_t mapFilter{0};  // 0 all, 1 Wi-Fi, 2 BLE, 3 open
-  std::uint8_t mapZoom{1};    // 1x, 2x, 3x
+  std::uint8_t mapFilter{0};  // retained for legacy action compatibility
+  std::uint8_t mapZoom{1};
   bool confirmRestart{false};
+  bool headerMenuOpen{false};
+  bool recentExpanded{true};
+  std::uint8_t overviewTab{0};   // 0 Live, 1 All time, 2 Recent
+  std::uint8_t recentFilter{0};  // 0 all, 1 Wi-Fi, 2 BLE
+  std::uint8_t wardriveTab{0};   // 0 Live, 1 Map, 2 History
+  std::uint8_t wifiTab{0};       // 0 Discover, 1 Channels, 2 Reconnect, 3 Tools
+  std::uint8_t bleTab{0};        // 0 Nearby, 1 Signals, 2 History
+  std::uint8_t droneTab{0};      // 0 Remote ID, 1 Alerts, 2 History
+  std::uint8_t loraTab{0};       // 0 Status, 1 Traffic, 2 History
 };
 
 inline bool effectiveWifi(const Snapshot& snapshot, const UiState& ui) {
@@ -201,105 +270,87 @@ struct ScreenLayout {
       : width(w),
         height(h),
         unit((w >= 640 && h >= 480) ? 2 : 1),
-        header{0, 0, w, 58 * unit},
-        status{0, 42 * unit, w, 15 * unit},
-        content{8 * unit, 61 * unit, w - 16 * unit, h - 61 * unit - 42 * unit},
+        header{0, 0, w, 42 * unit},
+        status{0, 0, w, 42 * unit},
+        content{4 * unit, 43 * unit, w - 8 * unit,
+                h - 43 * unit - 42 * unit},
         footer{0, h - 42 * unit, w, 42 * unit} {}
 
+  // Footer tabs are slightly wider for longer labels so "Overview" and
+  // "Bluetooth" fit at 240 px without clipping.
   Rect tab(int index) const {
-    const int left = width * index / 6;
-    const int right = width * (index + 1) / 6;
+    static constexpr int kWeights[6] = {40, 40, 34, 46, 40, 40};
+    int totalWeight = 0;
+    int beforeWeight = 0;
+    for (int i = 0; i < 6; ++i) totalWeight += kWeights[i];
+    for (int i = 0; i < index && i < 6; ++i) beforeWeight += kWeights[i];
+    const int left = width * beforeWeight / totalWeight;
+    const int right =
+        index >= 5 ? width : width * (beforeWeight + kWeights[index]) / totalWeight;
     return {left, footer.y, right - left, footer.h};
   }
 
-  // Devices page: heading + compact search + filter row stay fixed above a
-  // paged discovery list; the paging bar sits just above the footer.
-  Rect deviceHeading() const {
+  // Shared page chrome: fixed title row, sub-tab strip, and scrolling body.
+  Rect pageTitle() const {
     return {content.x, content.y, content.w, 20 * unit};
   }
-  Rect deviceSearchRow() const {
-    return {content.x, content.y + 20 * unit, content.w, 20 * unit};
+  Rect pageTabs() const {
+    return {content.x, content.y + 20 * unit, content.w, 16 * unit};
   }
-  Rect deviceFilterRow() const {
-    return {content.x, content.y + 42 * unit, content.w, 20 * unit};
+  Rect pageBody() const {
+    const int top = content.y + 38 * unit;
+    return {content.x, top, content.w, content.y + content.h - top};
   }
-  Rect deviceFilterChip(int index) const {
-    const int gap = 2 * unit;
-    const int chipW = (content.w - gap * 2) / 3;
-    return {content.x + index * (chipW + gap), deviceFilterRow().y, chipW,
-            deviceFilterRow().h};
+  Rect subTab(int index, int count) const {
+    const Rect tabs = pageTabs();
+    const int gap = unit;
+    const int usable = tabs.w - gap * (count - 1);
+    const int left = tabs.x + usable * index / count + gap * index;
+    const int right = tabs.x + usable * (index + 1) / count + gap * index;
+    return {left, tabs.y, right - left, tabs.h};
   }
-  Rect deviceButtonBar() const {
-    return {content.x, content.y + content.h - 22 * unit, content.w, 22 * unit};
+  Rect headerBrand() const {
+    const int hotspot = width / 2 < 140 * unit ? width / 2 : 140 * unit;
+    return {0, 0, hotspot, header.h};
   }
-  Rect deviceListArea() const {
-    const int top = content.y + 64 * unit;
-    const int bottom = deviceButtonBar().y - 2 * unit;
-    return {content.x, top, content.w, bottom - top};
+  Rect headerChevron() const {
+    const int size = 12 * unit;
+    return {width - size - 4 * unit, (header.h - size) / 2, size, size};
   }
+  Rect headerPopover() const {
+    const int w = width - 4 * unit < 86 * unit ? width - 4 * unit : 86 * unit;
+    return {width - w - 2 * unit, header.h - unit, w, 48 * unit};
+  }
+  Rect headerPopoverRow(int index) const {
+    const Rect pop = headerPopover();
+    const int pad = 3 * unit;
+    const int rowH = (pop.h - pad * 2) / 3;
+    return {pop.x + pad, pop.y + pad + index * rowH, pop.w - pad * 2, rowH};
+  }
+  Rect headerSwitch(int index) const {
+    const Rect row = headerPopoverRow(index);
+    const int w = 22 * unit;
+    const int h = 10 * unit;
+    return {row.x + row.w - w, row.y + (row.h - h) / 2, w, h};
+  }
+  Rect headerPopoverRect() const { return headerPopover(); }
+
+  // Device tables on the Wi-Fi / Bluetooth pages share compact rows.
+  Rect deviceListArea() const { return pageBody(); }
   int deviceVisibleRows() const {
-    const Rect area = deviceListArea();
-    int rows = area.h / (30 * unit);
-    if (rows < 1) rows = 1;
-    if (rows > kMaxDeviceRows) rows = kMaxDeviceRows;
-    return rows;
+    const int rows = deviceListArea().h / (15 * unit);
+    return rows < 1 ? 1 : (rows > kMaxDeviceRows ? kMaxDeviceRows : rows);
   }
   Rect deviceListRow(int index) const {
     const Rect area = deviceListArea();
-    const int rows = deviceVisibleRows();
-    const int top = area.y + area.h * index / rows;
-    const int bottom = area.y + area.h * (index + 1) / rows;
-    return {area.x, top, area.w, bottom - top};
+    return {area.x, area.y + 12 * unit + index * 15 * unit, area.w, 15 * unit};
   }
   int deviceRowAt(int y) const {
     const Rect area = deviceListArea();
-    if (y < area.y || y >= area.y + area.h) return -1;
-    const int rows = deviceVisibleRows();
-    int index = (y - area.y) * rows / area.h;
-    if (index < 0) index = 0;
-    if (index >= rows) index = rows - 1;
-    return index;
-  }
-  Rect devicePrevButton() const {
-    const Rect bar = deviceButtonBar();
-    return {bar.x, bar.y, bar.w * 26 / 100, bar.h};
-  }
-  Rect deviceNextButton() const {
-    const Rect bar = deviceButtonBar();
-    const int left = bar.x + bar.w * 74 / 100;
-    return {left, bar.y, bar.x + bar.w - left, bar.h};
-  }
-
-  // Map page: heading and filter chips are fixed; the map and location
-  // details scroll beneath them.
-  Rect mapHeading() const {
-    return {content.x, content.y, content.w, 20 * unit};
-  }
-  Rect mapFilterRow() const {
-    return {content.x, content.y + 20 * unit, content.w, 20 * unit};
-  }
-  Rect mapFilterChip(int index) const {
-    const int gap = 2 * unit;
-    const int chipW = (content.w - gap * 3) / 4;
-    return {content.x + index * (chipW + gap), mapFilterRow().y, chipW,
-            mapFilterRow().h};
-  }
-  Rect mapScrollArea() const {
-    const int top = content.y + 42 * unit;
-    return {content.x, top, content.w, content.y + content.h - top};
-  }
-  Rect mapBox(const UiState& ui) const {
-    const Rect area = mapScrollArea();
-    return {area.x,
-            area.y - static_cast<int>(ui.scroll[static_cast<int>(Page::Map)]),
-            area.w, 150 * unit};
-  }
-  Rect mapZoomButton(const UiState& ui, bool zoomIn) const {
-    const Rect box = mapBox(ui);
-    const int size = 18 * unit;
-    const int x = box.x + box.w - size - 4 * unit;
-    const int y = box.y + 5 * unit + (zoomIn ? 0 : (size + 2 * unit));
-    return {x, y, size, size};
+    const int rel = y - (area.y + 12 * unit);
+    if (rel < 0) return -1;
+    const int index = rel / (15 * unit);
+    return index >= 0 && index < kMaxDeviceRows ? index : -1;
   }
 
   // Settings page: the heading, search hint, configuration row, category
@@ -351,6 +402,45 @@ struct ScreenLayout {
 // Returns an ESP-IDF error code without requiring hardware headers here.
 int drawAppScreen(bsp::Display& display, const Snapshot& snapshot,
                   const UiState& ui, bool fullRedraw = true);
+// Redraws only the page body (and optionally the footer) without clearing the
+// whole panel or repainting the brand banner. Used for touch/UI changes.
+int drawAppScreenContent(bsp::Display& display, const Snapshot& snapshot,
+                         const UiState& ui, bool redrawFooter);
+// Refreshes live values in place. On the Overview page only cards whose data
+// changed are repainted, so periodic updates do not flash the screen.
+int drawAppScreenLive(bsp::Display& display, const Snapshot& snapshot,
+                      const Snapshot& previous, const UiState& ui);
+// Bitmask for drawAppScreenOverviewUpdate: touch interactions repaint only the
+// affected Overview regions instead of blanking the whole content area.
+inline constexpr std::uint8_t kOverviewDirtySummary = 1u << 0;
+inline constexpr std::uint8_t kOverviewDirtyAllTime = 1u << 1;
+inline constexpr std::uint8_t kOverviewDirtyChart = 1u << 2;
+inline constexpr std::uint8_t kOverviewDirtyRecent = 1u << 3;
+inline constexpr std::uint8_t kOverviewDirtyTabs = 1u << 4;
+inline constexpr std::uint8_t kOverviewDirtyHeaderStrip = 1u << 5;
+inline constexpr std::uint8_t kOverviewDirtyClearPopover = 1u << 6;
+inline constexpr std::uint8_t kOverviewDirtyCards =
+    kOverviewDirtySummary | kOverviewDirtyAllTime | kOverviewDirtyChart |
+    kOverviewDirtyRecent;
+int drawAppScreenOverviewUpdate(bsp::Display& display, const Snapshot& snapshot,
+                                const UiState& ui, std::uint8_t mask);
+// Header-only updates (quick-toggle popover open/close, chevron) for pages
+// other than Overview, without repainting the page body.
+inline constexpr std::uint8_t kHeaderDirtyChevron = 1u << 0;
+inline constexpr std::uint8_t kHeaderDirtyPopover = 1u << 1;
+int drawAppScreenHeaderUpdate(bsp::Display& display, const Snapshot& snapshot,
+                              const UiState& ui, std::uint8_t mask);
+// Granular touch/scroll update masks for non-Overview pages. Every path paints
+// only the affected region (never a whole content/body background clear).
+inline constexpr std::uint8_t kUiDirtyBody = 1u << 0;
+inline constexpr std::uint8_t kUiDirtyTabs = 1u << 1;
+inline constexpr std::uint8_t kUiDirtyFooter = 1u << 2;
+inline constexpr std::uint8_t kUiDirtyHeader = 1u << 3;
+inline constexpr std::uint8_t kUiDirtyPopover = 1u << 4;
+inline constexpr std::uint8_t kUiDirtyPage = 1u << 5;
+int drawAppScreenUpdate(bsp::Display& display, const Snapshot& snapshot,
+                        const UiState& ui, std::uint8_t mask,
+                        Page previousPage);
 int drawSplash(bsp::Display& display);
 
 Action actionAt(const ScreenLayout& layout, const UiState& ui,
@@ -361,7 +451,6 @@ int settingsApiAt(const ScreenLayout& layout, const UiState& ui,
                   const Snapshot& snapshot, int y);
 int settingsApiRevealAt(const ScreenLayout& layout, const UiState& ui,
                         const Snapshot& snapshot, int y);
-Rect logsExportButton(const ScreenLayout& layout, const UiState& ui);
 Rect settingsApplyButton(const ScreenLayout& layout, const UiState& ui,
                          const Snapshot& snapshot);
 Rect settingsDiscardButton(const ScreenLayout& layout, const UiState& ui,

@@ -1,9 +1,11 @@
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <string>
 #include <utility>
 
 #include "app/radios.hpp"
@@ -50,6 +52,19 @@ static_assert(FIGLICIOUS_EVENT_QUEUE_CAPACITY >= 16 &&
               FIGLICIOUS_EVENT_QUEUE_CAPACITY <= 256);
 static_assert(FIGLICIOUS_OBSERVATION_CAPACITY >= 16 &&
               FIGLICIOUS_OBSERVATION_CAPACITY <= 256);
+
+double haversineMeters(double lat1, double lon1, double lat2, double lon2) {
+  constexpr double kPi = 3.14159265358979323846;
+  constexpr double kEarthRadius = 6371000.0;
+  const double dLat = (lat2 - lat1) * kPi / 180.0;
+  const double dLon = (lon2 - lon1) * kPi / 180.0;
+  const double a = std::sin(dLat / 2) * std::sin(dLat / 2) +
+                   std::cos(lat1 * kPi / 180.0) *
+                       std::cos(lat2 * kPi / 180.0) *
+                       std::sin(dLon / 2) * std::sin(dLon / 2);
+  const double c = 2.0 * std::atan2(std::sqrt(a), std::sqrt(1.0 - a));
+  return kEarthRadius * c;
+}
 
 class Clock final : public core::IClock {
  public:
@@ -242,6 +257,85 @@ class Runtime final {
           view_.historyBle[i] = historyBle_[i];
         }
       }
+      view_.sessionRuns = status.state == core::SessionState::Running ? 1u : 0u;
+      view_.wardriveDistanceMeters = distanceMeters_;
+
+      // Keep recent signal history populated from real BLE observations.
+      if (view_.hasBleSignal) {
+        if (bleSignalCount_ < 12) {
+          bleSignalHistory_[bleSignalCount_] = view_.bleRssi;
+          ++bleSignalCount_;
+        } else {
+          for (int i = 1; i < 12; ++i)
+            bleSignalHistory_[i - 1] = bleSignalHistory_[i];
+          bleSignalHistory_[11] = view_.bleRssi;
+        }
+        view_.bleSignalHistoryCount = bleSignalCount_;
+        for (int i = 0; i < 12; ++i)
+          view_.bleSignalHistory[i] = bleSignalHistory_[i];
+      }
+
+      // Populate recent drone records (bounded for the compact drone table).
+      view_.droneItemCount = 0;
+      const auto& droneRecords = wardriver_.droneRecords();
+      const auto nowUtc = clock_.nowUtc();
+      const int droneLimit =
+          std::min<int>(6, static_cast<int>(droneRecords.size()));
+      for (int i = 0; i < droneLimit; ++i) {
+        const auto& record = droneRecords[droneRecords.size() - 1 - i];
+        const auto& sighting = record.sighting;
+        auto& item = view_.droneItems[i];
+        item = {};
+        std::string identity = !sighting.remoteId.empty()
+                                   ? sighting.remoteId
+                                   : (!sighting.ssid.empty()
+                                          ? sighting.ssid
+                                          : (!sighting.addressLabel.empty()
+                                                 ? sighting.addressLabel
+                                                 : sighting.address.toString()));
+        std::snprintf(item.remoteId, sizeof(item.remoteId), "%.19s",
+                      identity.c_str());
+        for (char& ch : item.remoteId)
+          if (ch != '\0' && (static_cast<unsigned char>(ch) < 32 ||
+                             static_cast<unsigned char>(ch) > 126)) ch = '?';
+        const auto source = core::toString(sighting.source);
+        std::snprintf(item.type, sizeof(item.type), "%.15s",
+                      std::string(source).c_str());
+        item.rssi = sighting.rssiDbm;
+        if (record.fix.fix && record.fix.fix->hasCoordinates()) {
+          item.altitudeMeters =
+              static_cast<float>(record.fix.fix->altitudeMeters);
+          if (gpsFix_.valid) {
+            item.distanceMeters = static_cast<float>(haversineMeters(
+                gpsFix_.latitude, gpsFix_.longitude,
+                record.fix.fix->latitude, record.fix.fix->longitude));
+          }
+        }
+        if (sighting.lastSeen != core::SystemTime{} &&
+            nowUtc > sighting.lastSeen) {
+          const auto ageSec = std::chrono::duration_cast<std::chrono::seconds>(
+                                  nowUtc - sighting.lastSeen)
+                                  .count();
+          if (ageSec < 5)
+            std::snprintf(item.lastSeen, sizeof(item.lastSeen), "Just now");
+          else if (ageSec < 60)
+            std::snprintf(item.lastSeen, sizeof(item.lastSeen), "%llds ago",
+                          static_cast<long long>(ageSec));
+          else {
+            const auto minutes = ageSec / 60;
+            const unsigned short shown =
+                static_cast<unsigned short>(minutes > 9999 ? 9999 : minutes);
+            std::snprintf(item.lastSeen, sizeof(item.lastSeen), "%hum ago",
+                          static_cast<unsigned>(shown));
+          }
+        } else {
+          std::snprintf(item.lastSeen, sizeof(item.lastSeen), "--");
+        }
+        if (item.remoteId[0] == '\0')
+          std::snprintf(item.remoteId, sizeof(item.remoteId), "--");
+      }
+      view_.droneItemCount = static_cast<std::uint8_t>(droneLimit);
+
       const std::size_t total = deviceFilter_ == 1
                                     ? wifiCount
                                     : (deviceFilter_ == 2 ? bleCount
@@ -256,47 +350,63 @@ class Runtime final {
       view_.deviceRecords = static_cast<unsigned>(total);
       view_.wifiRecords = static_cast<unsigned>(wifiCount);
       view_.bleRecords = static_cast<unsigned>(bleCount);
-      for (int i = 0; i < visible && i < ui::kMaxDeviceRows; ++i) {
-        auto& item = view_.deviceItems[i];
+      for (int i = 0; i < ui::kMaxDeviceRows; ++i) view_.deviceItems[i] = {};
+      auto fillWifi = [&](int slot, std::size_t index) {
+        if (slot < 0 || slot >= ui::kMaxDeviceRows || index >= wifiCount) return;
+        auto& item = view_.deviceItems[slot];
         item = {};
-        const std::size_t index = deviceOffset_ + static_cast<std::size_t>(i);
-        if (index >= total) continue;
-        const bool isWifi = deviceFilter_ == 1 ||
-                            (deviceFilter_ == 0 && index < wifiCount);
-        if (isWifi) {
-          const auto& ap = wifiRecords[index].ap;
-          std::snprintf(item.name, sizeof(item.name), "%.32s",
-                        ap.ssid.empty() ? "<hidden>" : ap.ssid.c_str());
-          for (char& ch : item.name)
-            if (ch != '\0' && (static_cast<unsigned char>(ch) < 32 ||
-                               static_cast<unsigned char>(ch) > 126)) ch = '?';
-          std::snprintf(item.address, sizeof(item.address), "%s",
-                        ap.bssid.toString().c_str());
-          item.rssi = ap.rssiDbm;
-          item.channel = ap.channel;
-          item.hidden =
-              std::find(hiddenWifi_.begin(), hiddenWifi_.end(), ap.bssid) !=
-              hiddenWifi_.end();
-          item.ble = false;
-          item.open = ap.authMode == core::WifiAuthMode::Open;
-        } else {
-          const std::size_t bleIndex =
-              deviceFilter_ == 2 ? index : index - wifiCount;
-          const auto& device = bleRecords[bleIndex].device;
-          std::snprintf(item.name, sizeof(item.name), "%.32s",
-                        device.name.empty() ? device.address.toString().c_str()
-                                            : device.name.c_str());
-          for (char& ch : item.name)
-            if (ch != '\0' && (static_cast<unsigned char>(ch) < 32 ||
-                               static_cast<unsigned char>(ch) > 126)) ch = '?';
-          std::snprintf(item.address, sizeof(item.address), "%s",
-                        device.address.toString().c_str());
-          item.rssi = device.rssiDbm;
-          item.channel = 0;
-          item.hidden = false;
-          item.ble = true;
-          item.open = false;
-        }
+        const auto& ap = wifiRecords[index].ap;
+        std::snprintf(item.name, sizeof(item.name), "%.32s",
+                      ap.ssid.empty() ? "<hidden>" : ap.ssid.c_str());
+        for (char& ch : item.name)
+          if (ch != '\0' && (static_cast<unsigned char>(ch) < 32 ||
+                             static_cast<unsigned char>(ch) > 126)) ch = '?';
+        std::snprintf(item.address, sizeof(item.address), "%s",
+                      ap.bssid.toString().c_str());
+        std::snprintf(item.type, sizeof(item.type), "Wi-Fi");
+        item.rssi = ap.rssiDbm;
+        item.channel = ap.channel;
+        item.hidden =
+            std::find(hiddenWifi_.begin(), hiddenWifi_.end(), ap.bssid) !=
+            hiddenWifi_.end();
+        item.ble = false;
+        item.open = ap.authMode == core::WifiAuthMode::Open;
+      };
+      auto fillBle = [&](int slot, std::size_t index) {
+        if (slot < 0 || slot >= ui::kMaxDeviceRows || index >= bleCount) return;
+        auto& item = view_.deviceItems[slot];
+        item = {};
+        const auto& device = bleRecords[index].device;
+        std::snprintf(item.name, sizeof(item.name), "%.32s",
+                      device.name.empty() ? device.address.toString().c_str()
+                                          : device.name.c_str());
+        for (char& ch : item.name)
+          if (ch != '\0' && (static_cast<unsigned char>(ch) < 32 ||
+                             static_cast<unsigned char>(ch) > 126)) ch = '?';
+        std::snprintf(item.address, sizeof(item.address), "%s",
+                      device.address.toString().c_str());
+        const auto type = core::toString(device.deviceClass);
+        std::snprintf(item.type, sizeof(item.type), "%.11s",
+                      type == "Unknown" ? "BLE" : std::string(type).c_str());
+        item.rssi = device.rssiDbm;
+        item.channel = 0;
+        item.hidden = false;
+        item.ble = true;
+        item.open = false;
+      };
+      if (deviceFilter_ == 1) {
+        for (int i = 0; i < 6; ++i)
+          fillWifi(i, deviceOffset_ + static_cast<std::size_t>(i));
+      } else if (deviceFilter_ == 2) {
+        for (int i = 0; i < 6; ++i)
+          fillBle(i, deviceOffset_ + static_cast<std::size_t>(i));
+      } else {
+        const std::size_t wifiShown = std::min<std::size_t>(6, wifiCount);
+        const std::size_t bleShown = std::min<std::size_t>(6, bleCount);
+        for (std::size_t i = 0; i < wifiShown; ++i)
+          fillWifi(static_cast<int>(i), i);
+        for (std::size_t i = 0; i < bleShown; ++i)
+          fillBle(static_cast<int>(wifiShown + i), i);
       }
       xSemaphoreGive(mutex_);
     }
@@ -562,6 +672,13 @@ class Runtime final {
       gpsFix_.quality.valid = fix.valid;
       gpsFix_.utc = fix.utc;
       gpsFix_.valid = true;
+      if (hasLastGps_) {
+        distanceMeters_ += haversineMeters(lastGpsLat_, lastGpsLon_,
+                                           gpsFix_.latitude, gpsFix_.longitude);
+      }
+      lastGpsLat_ = gpsFix_.latitude;
+      lastGpsLon_ = gpsFix_.longitude;
+      hasLastGps_ = true;
       wardriver_.onGpsFix(gpsFix_);
     } else if (gnss.state() == bsp::GnssCyd2Usb::State::ReceivingNoFix) {
       gpsFix_.valid = false;
@@ -633,6 +750,12 @@ class Runtime final {
   unsigned historyBle_[12]{};
   std::uint8_t historyCount_{0};
   std::uint32_t lastHistoryMs_{0};
+  int bleSignalHistory_[12]{};
+  std::uint8_t bleSignalCount_{0};
+  bool hasLastGps_{false};
+  double lastGpsLat_{0.0};
+  double lastGpsLon_{0.0};
+  double distanceMeters_{0.0};
   std::vector<core::MacAddress> hiddenWifi_{};
   core::MacAddress lastWifiAddress_{};
   View view_{};
@@ -762,6 +885,20 @@ inline bool snapshotChanged(const figlicious::ui::Snapshot& a,
       a.historyCount != b.historyCount ||
       std::memcmp(a.historyWifi, b.historyWifi, sizeof(a.historyWifi)) != 0 ||
       std::memcmp(a.historyBle, b.historyBle, sizeof(a.historyBle)) != 0 ||
+      a.wardriveDistanceMeters != b.wardriveDistanceMeters ||
+      a.sessionRuns != b.sessionRuns ||
+      a.bleSignalHistoryCount != b.bleSignalHistoryCount ||
+      std::memcmp(a.bleSignalHistory, b.bleSignalHistory,
+                  sizeof(a.bleSignalHistory)) != 0 ||
+      a.droneItemCount != b.droneItemCount ||
+      std::memcmp(a.droneItems, b.droneItems, sizeof(a.droneItems)) != 0 ||
+      a.loraModulePresent != b.loraModulePresent ||
+      std::strcmp(a.loraModule, b.loraModule) != 0 ||
+      a.loraRssi != b.loraRssi || a.loraSnr != b.loraSnr ||
+      a.loraLinkUp != b.loraLinkUp ||
+      std::memcmp(a.loraRx, b.loraRx, sizeof(a.loraRx)) != 0 ||
+      std::memcmp(a.loraTx, b.loraTx, sizeof(a.loraTx)) != 0 ||
+      a.uptimeSeconds / 60 != b.uptimeSeconds / 60 ||
       a.karmaCount != b.karmaCount || a.karmaProbes != b.karmaProbes ||
       a.karmaClients != b.karmaClients || a.karmaOffset != b.karmaOffset ||
       a.karmaSelected != b.karmaSelected || a.karmaCollecting != b.karmaCollecting ||
@@ -790,6 +927,34 @@ inline bool snapshotChanged(const figlicious::ui::Snapshot& a,
       return true;
   }
   return false;
+}
+
+inline bool uiStateEqualExceptHeader(const figlicious::ui::UiState& a,
+                                     const figlicious::ui::UiState& b) {
+  if (a.page != b.page ||
+      std::memcmp(a.scroll, b.scroll, sizeof(a.scroll)) != 0 ||
+      std::memcmp(a.settingsOpen, b.settingsOpen,
+                  sizeof(a.settingsOpen)) != 0 ||
+      std::memcmp(a.apiOpen, b.apiOpen, sizeof(a.apiOpen)) != 0 ||
+      std::memcmp(a.apiReveal, b.apiReveal, sizeof(a.apiReveal)) != 0 ||
+      a.wifiDraft != b.wifiDraft || a.bleDraft != b.bleDraft ||
+      a.activeDraft != b.activeDraft || a.mapFilter != b.mapFilter ||
+      a.mapZoom != b.mapZoom || a.confirmRestart != b.confirmRestart ||
+      a.recentExpanded != b.recentExpanded ||
+      a.overviewTab != b.overviewTab || a.recentFilter != b.recentFilter ||
+      a.wardriveTab != b.wardriveTab || a.wifiTab != b.wifiTab ||
+      a.bleTab != b.bleTab || a.droneTab != b.droneTab ||
+      a.loraTab != b.loraTab) {
+    return false;
+  }
+  return true;
+}
+
+inline bool uiTabChanged(const figlicious::ui::UiState& a,
+                         const figlicious::ui::UiState& b) {
+  return a.wardriveTab != b.wardriveTab || a.wifiTab != b.wifiTab ||
+         a.bleTab != b.bleTab || a.droneTab != b.droneTab ||
+         a.loraTab != b.loraTab;
 }
 
 extern "C" void app_main(void) {
@@ -883,17 +1048,19 @@ extern "C" void app_main(void) {
 
   const ui::ScreenLayout layout(display.width(), display.height());
   ui::UiState uiState{};
-  ui::Page drawnPage = ui::Page::Overview;
   bool wasPressed = false;
   bool pressActive = false;
   bool dragging = false;
   int pressX = 0, pressY = 0, lastY = 0;
   bool loggedFirstDraw = false;
   bool needsFullDraw = true;
+  std::uint8_t overviewDirty = 0;
+  std::uint8_t uiUpdateDirty = 0;
+  ui::Page uiUpdateOldPage = uiState.page;
   ui::Snapshot displayedView{};
   TickType_t lastDraw = 0;
   TickType_t lastDataDraw = 0;
-  TickType_t fullUntil = 0;
+  TickType_t lastPoll = 0;
   for (;;) {
     const ui::Page pageBeforeInput = uiState.page;
     const auto sample = touchReady ? touch.read() : bsp::Touch::Sample{};
@@ -915,14 +1082,20 @@ extern "C" void app_main(void) {
           dragging = true;
         if (dragging && dy != 0) {
           const int index = static_cast<int>(uiState.page);
-          int next = static_cast<int>(uiState.scroll[index]) - dy;
+          const std::int16_t previousScroll = uiState.scroll[index];
+          int next = static_cast<int>(previousScroll) - dy;
           if (next < -32768) next = -32768;
           if (next > 32767) next = 32767;
           uiState.scroll[index] = static_cast<std::int16_t>(next);
           ui::clampScroll(layout, uiState, displayedView);
-          needsFullDraw = true;
-          fullUntil = xTaskGetTickCount() + pdMS_TO_TICKS(250);
-          lastDraw = 0;
+          // Skip redrawing when the drag is already clamped at an edge, and
+          // otherwise repaint only the scrolled body/rows.
+          if (uiState.scroll[index] != previousScroll) {
+            uiUpdateDirty |= ui::kUiDirtyBody;
+            if (uiState.headerMenuOpen)
+              uiUpdateDirty |= ui::kUiDirtyPopover;
+            lastDraw = 0;
+          }
         }
         lastY = y;
       }
@@ -930,16 +1103,61 @@ extern "C" void app_main(void) {
       if (wasPressed && pressActive && !dragging &&
           uiState.page != ui::Page::GoodKarma &&
           uiState.page != ui::Page::CollectionsEap) {
+        const ui::UiState uiBefore = uiState;
         const ui::Action action =
             ui::actionAt(layout, uiState, displayedView, pressX, pressY);
         bool acted = true;
         switch (action) {
           case ui::Action::TabOverview: uiState.page = ui::Page::Overview; break;
-          case ui::Action::TabMap: uiState.page = ui::Page::Map; break;
-          case ui::Action::TabDevices: uiState.page = ui::Page::Devices; break;
-          case ui::Action::TabLogs: uiState.page = ui::Page::Logs; break;
+          case ui::Action::TabWardrive: uiState.page = ui::Page::Wardrive; break;
+          case ui::Action::TabWifi: uiState.page = ui::Page::Wifi; break;
+          case ui::Action::TabBluetooth: uiState.page = ui::Page::Bluetooth; break;
+          case ui::Action::TabDrone: uiState.page = ui::Page::Drone; break;
+          case ui::Action::TabLora: uiState.page = ui::Page::Lora; break;
+          case ui::Action::TabMap:
+            uiState.page = ui::Page::Wardrive;
+            uiState.wardriveTab = 1;
+            break;
+          case ui::Action::TabDevices:
+            uiState.page = ui::Page::Wifi;
+            uiState.wifiTab = 0;
+            break;
+          case ui::Action::TabLogs: uiState.page = ui::Page::Settings; break;
           case ui::Action::TabSettings: uiState.page = ui::Page::Settings; break;
           case ui::Action::TabGps: uiState.page = ui::Page::Gps; break;
+          case ui::Action::HeaderMenu:
+            uiState.headerMenuOpen = !uiState.headerMenuOpen;
+            break;
+          case ui::Action::HeaderClose: uiState.headerMenuOpen = false; break;
+          case ui::Action::HeaderWifi: runtime.send(app::Command::Wifi); break;
+          case ui::Action::HeaderBle: runtime.send(app::Command::Ble); break;
+          case ui::Action::HeaderLora: runtime.send(app::Command::LoRa); break;
+          case ui::Action::OverviewLive: uiState.overviewTab = 0; break;
+          case ui::Action::OverviewAllTime: uiState.overviewTab = 1; break;
+          case ui::Action::OverviewRecent: uiState.overviewTab = 2; break;
+          case ui::Action::RecentFilterAll: uiState.recentFilter = 0; break;
+          case ui::Action::RecentFilterWifi: uiState.recentFilter = 1; break;
+          case ui::Action::RecentFilterBle: uiState.recentFilter = 2; break;
+          case ui::Action::RecentToggle:
+            uiState.recentExpanded = !uiState.recentExpanded;
+            break;
+          case ui::Action::WardriveLive: uiState.wardriveTab = 0; break;
+          case ui::Action::WardriveMapTab: uiState.wardriveTab = 1; break;
+          case ui::Action::WardriveHistory: uiState.wardriveTab = 2; break;
+          case ui::Action::WifiDiscover: uiState.wifiTab = 0; break;
+          case ui::Action::WifiChannels: uiState.wifiTab = 1; break;
+          case ui::Action::WifiReconnect: uiState.wifiTab = 2; break;
+          case ui::Action::WifiTools: uiState.wifiTab = 3; break;
+          case ui::Action::BleNearby: uiState.bleTab = 0; break;
+          case ui::Action::BleSignals: uiState.bleTab = 1; break;
+          case ui::Action::BleHistory: uiState.bleTab = 2; break;
+          case ui::Action::DroneRemoteId: uiState.droneTab = 0; break;
+          case ui::Action::DroneAlerts: uiState.droneTab = 1; break;
+          case ui::Action::DroneHistory: uiState.droneTab = 2; break;
+          case ui::Action::LoraStatus: uiState.loraTab = 0; break;
+          case ui::Action::LoraTraffic: uiState.loraTab = 1; break;
+          case ui::Action::LoraHistory: uiState.loraTab = 2; break;
+          case ui::Action::OpenGps: uiState.page = ui::Page::Gps; break;
           case ui::Action::MapFilterAll: uiState.mapFilter = 0; break;
           case ui::Action::MapFilterWifi: uiState.mapFilter = 1; break;
           case ui::Action::MapFilterBle: uiState.mapFilter = 2; break;
@@ -1111,9 +1329,64 @@ extern "C" void app_main(void) {
           case ui::Action::None: acted = false; break;
         }
         if (acted) {
-          needsFullDraw = true;
-          fullUntil = xTaskGetTickCount() + pdMS_TO_TICKS(350);
-          lastDraw = 0;
+          const bool headerMenuAction =
+              action == ui::Action::HeaderMenu ||
+              action == ui::Action::HeaderClose;
+          const bool headerToggleAction =
+              action == ui::Action::HeaderWifi ||
+              action == ui::Action::HeaderBle ||
+              action == ui::Action::HeaderLora;
+          if (!headerMenuAction && !headerToggleAction)
+            uiState.headerMenuOpen = false;
+          ui::clampScroll(layout, uiState, displayedView);
+          const bool popoverChanged =
+              uiState.headerMenuOpen != uiBefore.headerMenuOpen;
+          if (action == ui::Action::RestartPrompt ||
+              action == ui::Action::CancelRestart) {
+            // The confirmation dialog covers the entire panel, so opening or
+            // closing it needs a full restore of the underlying chrome.
+            needsFullDraw = true;
+            lastDraw = 0;
+          } else if (uiState.page != uiBefore.page) {
+            // Page navigation: paint the new page opaquely without clearing
+            // its whole background first, and update only the changed footer
+            // tab tiles.
+            uiUpdateDirty |= ui::kUiDirtyPage | ui::kUiDirtyFooter;
+            uiUpdateOldPage = uiBefore.page;
+            if (popoverChanged)
+              uiUpdateDirty |= ui::kUiDirtyHeader | ui::kUiDirtyPopover;
+            lastDraw = 0;
+          } else if (uiState.page == ui::Page::Overview) {
+            if (popoverChanged) {
+              overviewDirty |= ui::kOverviewDirtyHeaderStrip;
+              if (!uiState.headerMenuOpen)
+                overviewDirty |= ui::kOverviewDirtyClearPopover;
+            }
+            if (uiState.overviewTab != uiBefore.overviewTab)
+              overviewDirty |= ui::kOverviewDirtyTabs;
+            if (uiState.recentFilter != uiBefore.recentFilter ||
+                uiState.recentExpanded != uiBefore.recentExpanded)
+              overviewDirty |= ui::kOverviewDirtyRecent;
+            if (headerMenuAction || popoverChanged ||
+                uiState.overviewTab != uiBefore.overviewTab ||
+                uiState.recentFilter != uiBefore.recentFilter ||
+                uiState.recentExpanded != uiBefore.recentExpanded)
+              lastDraw = 0;
+            // Actions that only sent runtime commands (header toggles etc.)
+            // intentionally do nothing here: the live snapshot update will
+            // repaint only the cells that actually changed.
+          } else {
+            const bool contentChanged =
+                !uiStateEqualExceptHeader(uiState, uiBefore);
+            if (contentChanged) {
+              if (uiTabChanged(uiState, uiBefore))
+                uiUpdateDirty |= ui::kUiDirtyTabs;
+              uiUpdateDirty |= ui::kUiDirtyBody;
+            }
+            if (popoverChanged)
+              uiUpdateDirty |= ui::kUiDirtyHeader | ui::kUiDirtyPopover;
+            if (contentChanged || popoverChanged) lastDraw = 0;
+          }
         }
       }
       pressActive = false;
@@ -1162,53 +1435,81 @@ extern "C" void app_main(void) {
         CollectionsEap::cleanup();
         uiState.page = ui::Page::Overview;
         ui::clampScroll(layout, uiState, displayedView);
+        uiUpdateDirty |= ui::kUiDirtyPage | ui::kUiDirtyFooter;
+        uiUpdateOldPage = ui::Page::CollectionsEap;
       }
       lastDraw = now;
       vTaskDelay(pdMS_TO_TICKS(50));
       continue;
 #endif
     }
-    if (uiState.page == ui::Page::Gps) {
-      // GPS page: just redraw with current snapshot data
-      // No special loop needed - GNSS driver runs in background task
-      // The periodic redraw below will pick up GPS data changes
-      lastDraw = now;
-      vTaskDelay(pdMS_TO_TICKS(50));
-      continue;
-    }
     const auto nextView = runtime.snapshot();
     bool shouldDraw = false;
     bool isFull = false;
-    if (lastDraw == 0 || now < fullUntil) {
-      // First draw or post-action burst: always redraw (full clear)
+    bool liveUpdate = false;
+    bool overviewPartial = false;
+    bool uiPartial = false;
+    if (needsFullDraw) {
       shouldDraw = true;
       isFull = true;
-    } else if (now - lastDraw >= pdMS_TO_TICKS(10000) &&
-               now - lastDataDraw >= pdMS_TO_TICKS(500)) {
-      // Periodic refresh: only redraw if live data actually changed,
-      // and no more than once every 500ms for data-driven updates.
-      shouldDraw = snapshotChanged(displayedView, nextView);
-      isFull = false;
+    } else if (overviewDirty != 0) {
+      shouldDraw = true;
+      overviewPartial = true;
+    } else if (uiUpdateDirty != 0) {
+      shouldDraw = true;
+      uiPartial = true;
+    } else if (now - lastPoll >= pdMS_TO_TICKS(250)) {
+      lastPoll = now;
+      bool changed = snapshotChanged(displayedView, nextView);
+      // The Overview elapsed clock ticks once a second; refresh only its
+      // summary card instead of repainting the whole page every frame.
+      if (!changed && uiState.page == ui::Page::Overview &&
+          now - lastDataDraw >= pdMS_TO_TICKS(1000) &&
+          nextView.uptimeSeconds != displayedView.uptimeSeconds) {
+        changed = true;
+      }
+      if (changed) {
+        shouldDraw = true;
+        liveUpdate = true;
+      }
     }
+    // A theme change repaints every surface, so partial interaction masks
+    // must fall back to a full redraw instead of mixing light/dark pixels.
+    if (shouldDraw && !isFull && nextView.darkTheme != displayedView.darkTheme)
+      isFull = true;
 
     if (shouldDraw) {
       ui::clampScroll(layout, uiState, nextView);
-      const auto drawError =
-          ui::drawAppScreen(display, nextView, uiState, isFull);
+      int drawError = ESP_OK;
+      if (isFull) {
+        drawError = ui::drawAppScreen(display, nextView, uiState, true);
+      } else if (overviewPartial) {
+        drawError = ui::drawAppScreenOverviewUpdate(display, nextView, uiState,
+                                                     overviewDirty);
+      } else if (uiPartial) {
+        drawError = ui::drawAppScreenUpdate(display, nextView, uiState,
+                                            uiUpdateDirty, uiUpdateOldPage);
+      } else if (liveUpdate) {
+        drawError =
+            ui::drawAppScreenLive(display, nextView, displayedView, uiState);
+      }
       if (drawError != ESP_OK) {
         ESP_LOGE("FIG2", "screen draw failed: %s", esp_err_to_name(drawError));
         needsFullDraw = true;
+        overviewDirty = 0;
+        uiUpdateDirty = 0;
       } else {
-        drawnPage = uiState.page;
         displayedView = nextView;
         needsFullDraw = false;
+        overviewDirty = 0;
+        uiUpdateDirty = 0;
         if (!loggedFirstDraw) {
           ESP_LOGI("FIG2", "main screen drawn");
           loggedFirstDraw = true;
         }
       }
       lastDraw = xTaskGetTickCount();
-      if (!isFull) lastDataDraw = lastDraw;
+      if (liveUpdate) lastDataDraw = lastDraw;
     }
     vTaskDelay(pdMS_TO_TICKS(50));
   }

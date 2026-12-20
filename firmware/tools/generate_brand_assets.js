@@ -10,6 +10,8 @@ const root = path.resolve(__dirname, '../..');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'figlicious-brand-'));
 const LIGHT_BG = [250, 245, 238]; // Fig & Cream canvas #FAF5EE
 const DARK_BG = [27, 16, 27]; // Dark Fig canvas #1B101B
+const HEADER_LIGHT_BG = [74, 21, 75]; // Header brand plum #4A154B
+const HEADER_DARK_BG = [52, 16, 48]; // Dark Fig header plum #341030
 const assets = [
   {
     name: 'Banner',
@@ -17,7 +19,7 @@ const assets = [
     width: 136,
     height: 40,
     fit: 'stretch',
-    background: LIGHT_BG,
+    background: HEADER_LIGHT_BG,
   },
   {
     name: 'BannerDark',
@@ -25,7 +27,7 @@ const assets = [
     width: 136,
     height: 40,
     fit: 'stretch',
-    background: DARK_BG,
+    background: HEADER_DARK_BG,
   },
   {
     name: 'Logo',
