@@ -835,6 +835,20 @@
     document.documentElement.dataset.textSize = state.draft.textSize === 'Extra large'
       ? 'xlarge'
       : state.draft.textSize === 'Large' ? 'large' : 'default';
+    syncActionButtons();
+  }
+
+  function syncActionButtons() {
+    $$('#page-overview .action-grid [data-action]').forEach((btn) => {
+      const action = btn.dataset.action;
+      let on = false;
+      if (action === 'wifi') on = Boolean(state.draft.wifi24);
+      else if (action === 'ble') on = Boolean(state.draft.ble);
+      else if (action === 'wardrive') on = Boolean(state.draft.wardrive);
+      else if (action === 'lora') on = Boolean(state.draft.lora);
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
   }
 
   function updateStatusBar() {
@@ -893,6 +907,45 @@
       }
     }
     setField('battery', batteryValue, batteryTitle, batteryTone);
+
+    // Radio status dots (Wi-Fi / Eifi and BLE)
+    const setDot = (field, on) => {
+      const el = $(`[data-field="${field}"]`);
+      if (!el) return;
+      el.classList.toggle('is-on', Boolean(on));
+      el.classList.toggle('is-off', !Boolean(on));
+      el.title = on ? 'Radio on' : 'Radio off';
+    };
+    setDot('wifi-dot', state.settings.wifi24 === true);
+    setDot('ble-dot', state.settings.ble === true);
+
+    // Wardrive status
+    const wardriveEl = $('[data-field="wardrive-status"]');
+    if (wardriveEl) {
+      const active = Boolean(state.draft.wardrive);
+      wardriveEl.textContent = active ? 'ACTIVE' : 'INACTIVE';
+      wardriveEl.classList.toggle('positive', active);
+      wardriveEl.title = active ? 'Wardrive is running (GPS-tagged scan).' : 'Wardrive is stopped.';
+    }
+
+    // LoRa status
+    const loraEl = $('[data-field="lora-status"]');
+    if (loraEl) {
+      const active = Boolean(state.draft.lora);
+      loraEl.textContent = active ? 'ACTIVE' : 'INACTIVE';
+      loraEl.classList.toggle('positive', active);
+      loraEl.title = active ? 'LoRa is running (long-range scan).' : 'LoRa is stopped.';
+    }
+
+    // Upload status
+    const uploadEl = $('[data-field="upload-status"]');
+    if (uploadEl) {
+      const enabled = Boolean(state.draft.allowExternalDataUploads);
+      uploadEl.textContent = enabled ? 'ON' : 'OFF';
+      uploadEl.classList.toggle('positive', enabled);
+      uploadEl.title = enabled ? 'External data uploads enabled.' : 'External data uploads disabled.';
+    }
+
     updatePageContext();
   }
 
@@ -1833,6 +1886,90 @@
     $$('[data-go]').forEach((button) => {
       button.addEventListener('click', () => activateTab(button.dataset.go));
     });
+
+    // ---------- Opening view quick action buttons ----------
+    const actionGrid = $('#page-overview .action-grid');
+    if (actionGrid) {
+      actionGrid.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        if (action === 'wifi') {
+          toggleRadio('wifi24', btn);
+        } else if (action === 'ble') {
+          toggleRadio('ble', btn);
+        } else if (action === 'edrone-home') {
+          btn.classList.add('is-active');
+          setTimeout(() => btn.classList.remove('is-active'), 200);
+          toast('eDrone Home — return to launch point.');
+        } else if (action === 'game-time') {
+          btn.classList.add('is-active');
+          setTimeout(() => btn.classList.remove('is-active'), 200);
+          toast('Game Time mode engaged.');
+        } else if (action === 'wardrive') {
+          toggleWardrive(btn);
+        } else if (action === 'lora') {
+          toggleLora(btn);
+        }
+      });
+    }
+
+    // ---------- Status row toggle dots (click to activate/deactivate) ----------
+    const statusRow = $('.status-row');
+    if (statusRow) {
+      statusRow.addEventListener('click', (event) => {
+        const toggle = event.target.closest('.status-toggle');
+        if (!toggle) return;
+        const action = toggle.dataset.action;
+        if (action === 'wifi24' || action === 'ble') {
+          // Find the matching action-grid button and click it to keep state in sync
+          const gridBtn = $(`#page-overview .action-grid [data-action="${action}"]`);
+          if (gridBtn) gridBtn.click();
+        }
+      });
+      statusRow.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          const toggle = event.target.closest('.status-toggle');
+          if (!toggle) return;
+          const action = toggle.dataset.action;
+          if (action === 'wifi24' || action === 'ble') {
+            const gridBtn = $(`#page-overview .action-grid [data-action="${action}"]`);
+            if (gridBtn) gridBtn.click();
+          }
+        }
+      });
+    }
+
+    function toggleRadio(fieldId, btn) {
+      const current = Boolean(state.draft[fieldId]);
+      const next = !current;
+      state.draft[fieldId] = next;
+      state.settings[fieldId] = next;
+      state.touched.add(fieldId);
+      btn.classList.toggle('is-active', next);
+      btn.setAttribute('aria-pressed', next ? 'true' : 'false');
+      updatePending();
+      updateStatusBar();
+      applyPresentation();
+      applyMapLayers();
+    }
+
+    function toggleWardrive(btn) {
+      const active = btn.classList.toggle('is-active');
+      state.draft.wardrive = active;
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      updateStatusBar();
+      toast(active ? 'Wardrive started — GPS-tagged scan.' : 'Wardrive stopped.');
+    }
+
+    function toggleLora(btn) {
+      const active = btn.classList.toggle('is-active');
+      state.draft.lora = active;
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      updateStatusBar();
+      toast(active ? 'LoRa started — long-range scan.' : 'LoRa stopped.');
+    }
 
     const settingsSearch = $('#settings-search');
     if (settingsSearch) {

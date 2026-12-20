@@ -44,10 +44,13 @@
         <img class="banner banner-dark" src="assets/FigliciousBANNER_Dark.svg" alt="Figlicious2" width="1344" height="756">
       </div>
       <div class="status-row" role="status" aria-label="Device status">
-        <span class="status-item" aria-label="GPS"><svg class="icon" aria-hidden="true"><use href="#i-gps"/></svg><span class="status-label">GPS</span><span class="status-value" data-field="gps">—</span></span>
-        <span class="status-item" aria-label="MicroSD"><svg class="icon" aria-hidden="true"><use href="#i-sd"/></svg><span class="status-label">SD</span><span class="status-value" data-field="sd">—</span></span>
-        <span class="status-item" aria-label="Survey mode"><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg><span class="status-value" data-field="mode">Passive</span></span>
+        <span class="status-item status-toggle" aria-label="Wi-Fi" data-status-item="wifi" data-action="wifi24" role="button" tabindex="0"><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg><span class="status-label">Eifi</span><span class="status-dot" data-field="wifi-dot" aria-hidden="true"></span></span>
+        <span class="status-item status-toggle" aria-label="Bluetooth LE" data-status-item="ble" data-action="ble" role="button" tabindex="0"><svg class="icon" aria-hidden="true"><use href="#i-bluetooth"/></svg><span class="status-label">Ble</span><span class="status-dot" data-field="ble-dot" aria-hidden="true"></span></span>
         <span class="status-item" aria-label="Battery"><svg class="icon" aria-hidden="true"><use href="#i-battery"/></svg><span class="status-value" data-field="battery">—</span></span>
+        <span class="status-item" aria-label="GPS"><svg class="icon" aria-hidden="true"><use href="#i-gps"/></svg><span class="status-value" data-field="gps">—</span></span>
+        <span class="status-item" aria-label="Wardrive" data-status-item="wardrive"><svg class="icon" aria-hidden="true"><use href="#i-signal"/></svg><span class="status-label">Wardrive</span><span class="status-value" data-field="wardrive-status">—</span></span>
+        <span class="status-item" aria-label="LoRa" data-status-item="lora"><svg class="icon" aria-hidden="true"><use href="#i-signal"/></svg><span class="status-label">LoRa</span><span class="status-value" data-field="lora-status">—</span></span>
+        <span class="status-item" aria-label="Upload" data-status-item="upload"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg><span class="status-label">Upload</span><span class="status-value" data-field="upload-status">—</span></span>
       </div>
     </header>
 
@@ -59,6 +62,14 @@
 
       <!-- Overview -->
       <section class="page" id="page-overview" data-page="overview" aria-labelledby="page-title">
+        <div class="action-grid" role="group" aria-label="Quick actions">
+          <button type="button" class="button" data-action="wifi" aria-label="Wi-Fi"><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg><span>Wifi</span></button>
+          <button type="button" class="button" data-action="edrone-home" aria-label="eDrone Home"><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg><span>eDrone Home</span></button>
+          <button type="button" class="button" data-action="ble" aria-label="Bluetooth LE"><svg class="icon" aria-hidden="true"><use href="#i-bluetooth"/></svg><span>Ble</span></button>
+          <button type="button" class="button" data-action="game-time" aria-label="Game Time"><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg><span>Game Time</span></button>
+          <button type="button" class="button" data-action="wardrive" aria-label="Wardrive"><svg class="icon" aria-hidden="true"><use href="#i-signal"/></svg><span>Wardrive</span></button>
+          <button type="button" class="button" data-action="lora" aria-label="LoRa"><svg class="icon" aria-hidden="true"><use href="#i-signal"/></svg><span>LoRa</span></button>
+        </div>
         <div class="stat-grid">
           <article class="card stat-card">
             <div class="stat-label"><svg class="icon"><use href="#i-wifi"/></svg>Wi-Fi networks</div>

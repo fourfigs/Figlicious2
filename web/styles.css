@@ -380,6 +380,84 @@ a {
   vertical-align: 1px;
 }
 
+.status-dot.is-off {
+  background: var(--muted);
+  opacity: 0.6;
+}
+
+.status-dot.is-on {
+  background: var(--leaf);
+  box-shadow: 0 0 0 2px rgba(110, 123, 44, 0.2);
+}
+
+.status-item.status-toggle {
+  cursor: pointer;
+}
+
+.status-item.status-toggle:hover {
+  color: var(--accent);
+}
+
+.status-item.status-toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.status-item.status-toggle .status-dot {
+  margin-right: 0;
+}
+
+.action-grid .button.is-active {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+
+[data-theme="dark"] .action-grid .button.is-active {
+  background: var(--accent);
+  color: #240A24;
+}
+
+/* ---------- Quick action grid (opening view) ---------- */
+
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.action-grid .button {
+  min-height: 56px;
+  padding: 8px 4px;
+  font-size: 15px;
+  font-weight: 700;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.action-grid .button .icon {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2;
+}
+
+.action-grid .button.primary {
+  background: var(--brand);
+  color: #FAF5EE;
+}
+
+[data-theme="dark"] .action-grid .button.primary {
+  background: var(--accent);
+  color: #240A24;
+}
+
+@media (max-width: 599px) {
+  .action-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .action-grid .button { min-height: 48px; }
+}
+
 /* Stat cards */
 
 .stat-grid,
