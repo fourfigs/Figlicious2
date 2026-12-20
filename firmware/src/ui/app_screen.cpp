@@ -484,42 +484,65 @@ void drawHeader(Canvas& canvas, const ScreenLayout& layout, const Snapshot& snap
   canvas.bitmap((layout.width - bannerWidth) / 2, 0,
                 brand::kBannerWidth, brand::kBannerHeight, banner, u);
 
-  // Compact status row: GPS fix, SD readiness, survey mode, battery.
-  // Unavailable telemetry is shown as N/A rather than decorative mock values.
+  // Compact status row: Wi-Fi on/off toggle, BLE on/off toggle,
+  // battery charge, GPS fix status. Each toggle shows depressed
+  // (filled accent) when its radio is on.
   const Rect status = layout.status;
   const int colW = layout.width / 4;
   auto colX = [&](int index) { return index * colW + 4 * u; };
-  char sdLabel[16];
-  std::snprintf(sdLabel, sizeof(sdLabel), "%s", snapshot.sdUp ? "SD ready" : "No SD");
-  const char* modeLabel = snapshot.activeScan ? "Active" : "Passive";
   const int textH = 8 * u;
   const int iconY = status.y + (status.h - 10 * u) / 2;
   const int textY = status.y + (status.h - textH) / 2;
   const int textW = colW - 16 * u;
-  // Col 1: GPS (never present on the CYD build).
+
+  // Col 1: Wi-Fi toggle button.
   const int col1 = colX(0);
-  drawCategoryIcon(canvas, {col1, iconY, 10 * u, 10 * u}, 1, theme.muted);
-  canvas.tiny({col1 + 11 * u, textY, textW, textH}, "GPS N/A", theme.muted,
+  drawCategoryIcon(canvas, {col1, iconY, 10 * u, 10 * u}, 4,
+                   snapshot.wifiEnabled ? theme.amber : theme.muted);
+  canvas.tiny({col1 + 11 * u, textY, textW, textH}, "Wifi",
+              snapshot.wifiEnabled ? theme.ink : theme.muted,
               theme.bg, u, false, 5);
-  // Col 2: SD readiness.
+  const Rect wifiBtn{col1 + 11 * u + textW + 2 * u, iconY, 10 * u, 10 * u};
+  canvas.fill(wifiBtn, snapshot.wifiEnabled ? theme.amber : theme.card);
+  canvas.border(wifiBtn, snapshot.wifiEnabled ? theme.amber : theme.outline);
+  canvas.tiny(wifiBtn, snapshot.wifiEnabled ? "1" : "0",
+              snapshot.wifiEnabled ? theme.onAmber : theme.ink, u, true);
+
+  // Col 2: BLE toggle button.
   const int col2 = colX(1);
-  canvas.border({col2 + 1 * u, iconY + 1 * u, 7 * u, 8 * u},
-                snapshot.sdUp ? theme.leaf : theme.amber);
-  canvas.fill({col2 + 3 * u, iconY + 4 * u, 3 * u, 1 * u},
-              snapshot.sdUp ? theme.leaf : theme.amber);
-  canvas.tiny({col2 + 11 * u, textY, textW, textH}, sdLabel,
-              snapshot.sdUp ? theme.leaf : theme.amber, theme.bg, u, false, 5);
-  // Col 3: survey mode.
+  drawBleIcon(canvas, col2 + 1 * u, iconY, u,
+              snapshot.bleEnabled ? theme.amber : theme.muted);
+  canvas.tiny({col2 + 12 * u, textY, textW, textH}, "Ble",
+              snapshot.bleEnabled ? theme.ink : theme.muted,
+              theme.bg, u, false, 5);
+  const Rect bleBtn{col2 + 12 * u + textW + 2 * u, iconY, 10 * u, 10 * u};
+  canvas.fill(bleBtn, snapshot.bleEnabled ? theme.amber : theme.card);
+  canvas.border(bleBtn, snapshot.bleEnabled ? theme.amber : theme.outline);
+  canvas.tiny(bleBtn, snapshot.bleEnabled ? "1" : "0",
+              snapshot.bleEnabled ? theme.onAmber : theme.ink, u, true);
+
+  // Col 3: Battery charge.
   const int col3 = colX(2);
-  drawCategoryIcon(canvas, {col3, iconY, 10 * u, 10 * u}, 4, theme.leaf);
-  canvas.tiny({col3 + 11 * u, textY, textW, textH}, modeLabel, theme.leaf,
+  drawCategoryIcon(canvas, {col3, iconY, 10 * u, 10 * u}, 8, theme.muted);
+  char batLabel[16];
+  if (snapshot.batteryPercent == 255) {
+    std::snprintf(batLabel, sizeof(batLabel), "Bat N/A");
+  } else {
+    std::snprintf(batLabel, sizeof(batLabel), "Bat %u%%", snapshot.batteryPercent);
+  }
+  canvas.tiny({col3 + 11 * u, textY, textW, textH}, batLabel,
+              snapshot.batteryPercent <= 20 && snapshot.batteryPercent != 255
+                  ? theme.amber : theme.muted,
               theme.bg, u, false, 5);
-  // Col 4: battery (no monitor on this board).
+
+  // Col 4: GPS fix status.
   const int col4 = colX(3);
-  canvas.border({col4 + 1 * u, iconY + 2 * u, 8 * u, 6 * u}, theme.muted);
-  canvas.fill({col4 + 9 * u, iconY + 3 * u, 2 * u, 4 * u}, theme.muted);
-  canvas.tiny({col4 + 12 * u, textY, 26 * u, textH}, "N/A", theme.muted,
+  drawCategoryIcon(canvas, {col4, iconY, 10 * u, 10 * u}, 1,
+                   snapshot.gpsHasFix ? theme.leaf : theme.muted);
+  canvas.tiny({col4 + 11 * u, textY, textW, textH}, snapshot.gpsStatusText,
+              snapshot.gpsHasFix ? theme.leaf : theme.muted,
               theme.bg, u, false, 5);
+
   canvas.fill({status.x + 6 * u, status.y + status.h - 1,
                layout.width - 12 * u, 1},
               theme.divider);
@@ -913,8 +936,6 @@ enum RowKind : std::uint8_t {
   kRowDiscard
 };
 
-constexpr int kMaxSettingsRows = 160;
-
 int fieldRowHeightUnits(int category, int index, const Snapshot& snapshot,
                         const UiState& ui) {
   const FieldControl control = fieldControl(category, index);
@@ -1121,6 +1142,111 @@ void drawOverview(Canvas& canvas, const ScreenLayout& layout,
   canvas.tiny({area.x, y, area.w, 20 * u}, "Overview", theme.heading, theme.bg,
               2 * u);
   y += 22 * u;
+
+  // ------------------------------------------------------------------
+  // Quick-action button row: Wifi, eDrone Home, Ble, Game Time,
+  // Wardrive, LoRa. Active state is shown depressed (filled accent).
+  // ------------------------------------------------------------------
+  {
+    const int btnH = 34 * u;
+    const int gap = 4 * u;
+    const int btnW = (area.w - gap * 5) / 6;
+    for (int i = 0; i < 6; ++i) {
+      const Rect btn{area.x + i * (btnW + gap), y, btnW, btnH};
+      bool on = false;
+      const char* label = "";
+      int icon = 0;
+      switch (i) {
+        case 0: on = effectiveWifi(snapshot, ui); label = "Wifi"; icon = 0; break;
+        case 1: label = "eDrone Home"; icon = 2; break;
+        case 2: on = effectiveBle(snapshot, ui); label = "Ble"; icon = 1; break;
+        case 3: label = "Game Time"; icon = 6; break;
+        case 4: on = snapshot.wardriveActive; label = "Wardrive"; icon = 3; break;
+        case 5: on = snapshot.loraActive; label = "LoRa"; icon = 8; break;
+      }
+      const std::uint16_t fill = on ? theme.amber : theme.card;
+      const std::uint16_t border = on ? theme.amber : theme.outline;
+      const std::uint16_t fg = on ? theme.onAmber : theme.amber;
+      canvas.fill(btn, fill);
+      canvas.border(btn, border);
+      const int ix = btn.x + btn.w / 2 - 5 * u;
+      const int iy = btn.y + 4 * u;
+      if (icon == 0) drawWifiIcon(canvas, ix, iy, u, fg);
+      else if (icon == 1) drawBleIcon(canvas, ix, iy, u, fg);
+      else if (icon == 2) drawCategoryIcon(canvas, {ix, iy, 10 * u, 10 * u}, 6, fg, theme.card);
+      else if (icon == 3) {
+        canvas.fill({ix + 4 * u, iy + 7 * u, 2 * u, 2 * u}, fg);
+        canvas.fill({ix + 3 * u, iy + 3 * u, 4 * u, 1 * u}, fg);
+        canvas.fill({ix + 1 * u, iy + 2 * u, 2 * u, 1 * u}, fg);
+        canvas.fill({ix + 7 * u, iy + 2 * u, 2 * u, 1 * u}, fg);
+        canvas.fill({ix, iy, 2 * u, 2 * u}, fg);
+        canvas.fill({ix + 8 * u, iy, 2 * u, 2 * u}, fg);
+      } else if (icon == 8) {
+        canvas.border({ix, iy + 1, 8, 8}, fg);
+        canvas.fill({ix + 8, iy + 3, 2, 4}, fg);
+      }
+      const int lblW = strLen(label) * 6 * u;
+      canvas.tiny({btn.x + (btn.w - lblW) / 2, btn.y + 20 * u, lblW, 10 * u},
+                  label, on ? theme.onAmber : theme.ink, theme.card, u);
+    }
+    y += btnH + gap;
+  }
+
+  // ------------------------------------------------------------------
+  // Wardrive / LoRa / Upload status row.
+  // ------------------------------------------------------------------
+  {
+    const int rowH = 20 * u;
+    const int gap = 4 * u;
+    const int colW = (area.w - gap * 3) / 4;
+    auto colX = [&](int index) { return area.x + index * (colW + gap); };
+    const int iconY = y + (rowH - 10 * u) / 2;
+    const int textY = y + (rowH - 8 * u) / 2;
+    const int textW = colW - 14 * u;
+
+    const int wdX = colX(0);
+    canvas.fill({wdX, iconY, 10 * u, 10 * u}, snapshot.wardriveActive ? theme.amber : theme.card);
+    canvas.border({wdX, iconY, 10 * u, 10 * u}, snapshot.wardriveActive ? theme.amber : theme.outline);
+    canvas.tiny({wdX + 12 * u, textY, textW, 8 * u}, "Wardrive",
+                snapshot.wardriveActive ? theme.ink : theme.muted, theme.bg, u, false, 5);
+    canvas.tiny({wdX + 12 * u, textY + 9 * u, textW, 8 * u},
+                snapshot.wardriveActive ? "ACTIVE" : "IDLE",
+                snapshot.wardriveActive ? theme.leaf : theme.muted, theme.bg, u, false, 5);
+
+    const int lrX = colX(1);
+    canvas.fill({lrX, iconY, 10 * u, 10 * u}, snapshot.loraActive ? theme.amber : theme.card);
+    canvas.border({lrX, iconY, 10 * u, 10 * u}, snapshot.loraActive ? theme.amber : theme.outline);
+    canvas.tiny({lrX + 12 * u, textY, textW, 8 * u}, "LoRa",
+                snapshot.loraActive ? theme.ink : theme.muted, theme.bg, u, false, 5);
+    canvas.tiny({lrX + 12 * u, textY + 9 * u, textW, 8 * u},
+                snapshot.loraActive ? "ACTIVE" : "IDLE",
+                snapshot.loraActive ? theme.leaf : theme.muted, theme.bg, u, false, 5);
+
+    const int upX = colX(2);
+    canvas.fill({upX, iconY, 10 * u, 10 * u}, snapshot.uploadActive ? theme.amber : theme.card);
+    canvas.border({upX, iconY, 10 * u, 10 * u}, snapshot.uploadActive ? theme.amber : theme.outline);
+    canvas.tiny({upX + 12 * u, textY, textW, 8 * u}, "Upload",
+                snapshot.uploadActive ? theme.ink : theme.muted, theme.bg, u, false, 5);
+    canvas.tiny({upX + 12 * u, textY + 9 * u, textW, 8 * u},
+                snapshot.uploadActive ? "ACTIVE" : "IDLE",
+                snapshot.uploadActive ? theme.leaf : theme.muted, theme.bg, u, false, 5);
+
+    const int btX = colX(3);
+    canvas.fill({btX, iconY, 10 * u, 10 * u}, theme.card);
+    canvas.border({btX, iconY, 10 * u, 10 * u}, theme.outline);
+    canvas.tiny({btX + 12 * u, textY, textW, 8 * u}, "Battery",
+                theme.muted, theme.bg, u, false, 5);
+    char batLabel[16];
+    if (snapshot.batteryPercent == 255)
+      std::snprintf(batLabel, sizeof(batLabel), "N/A");
+    else
+      std::snprintf(batLabel, sizeof(batLabel), "%u%%", snapshot.batteryPercent);
+    canvas.tiny({btX + 12 * u, textY + 9 * u, textW, 8 * u}, batLabel,
+                snapshot.batteryPercent <= 20 && snapshot.batteryPercent != 255
+                    ? theme.amber : theme.muted, theme.bg, u, false, 5);
+
+    y += rowH + gap;
+  }
 
   // 2x2 stat cards.
   const int gap = 4 * u;
@@ -2170,8 +2296,26 @@ Action actionAt(const ScreenLayout& layout, const UiState& ui,
   }
   const int u = layout.unit;
   switch (ui.page) {
-    case Page::Overview:
+    case Page::Overview: {
+      const int btnH = 34 * u;
+      const int gap = 4 * u;
+      const int btnW = (layout.content.w - gap * 5) / 6;
+      const int btnY = layout.content.y + 22 * u; // below heading
+      for (int i = 0; i < 6; ++i) {
+        const Rect btn{layout.content.x + i * (btnW + gap), btnY, btnW, btnH};
+        if (btn.contains(x, y)) {
+          switch (i) {
+            case 0: return Action::OverviewWifi;
+            case 1: return Action::OverviewEdroneHome;
+            case 2: return Action::OverviewBle;
+            case 3: return Action::OverviewGameTime;
+            case 4: return Action::ToggleWardrive;
+            case 5: return Action::ToggleLoRa;
+          }
+        }
+      }
       break;
+    }
     case Page::Map: {
       constexpr Action filters[] = {Action::MapFilterAll, Action::MapFilterWifi,
                                     Action::MapFilterBle, Action::MapFilterOpen};

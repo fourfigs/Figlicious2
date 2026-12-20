@@ -65,6 +65,13 @@ enum class Action : std::uint8_t {
   ToggleWifi,
   ToggleBle,
   ToggleActive,
+  ToggleWardrive,
+  ToggleLoRa,
+  ToggleUpload,
+  OverviewWifi,
+  OverviewEdroneHome,
+  OverviewBle,
+  OverviewGameTime,
   Calibrate,
   RestartPrompt,
   ConfirmRestart,
@@ -74,6 +81,13 @@ enum class Action : std::uint8_t {
 inline constexpr int kSettingsCategoryCount = 13;
 inline constexpr int kSettingsApiCount = 3;
 inline constexpr int kMaxDeviceRows = 12;
+// Reduced from 160 to fix stack overflow in settings page rendering.
+// Each SettingsRow is ~24 bytes; 160 × 24 = 3.8KB per stack buffer.
+// Multiple call sites (drawSettingsPage, maxScroll, actionAt, etc.)
+// allocate this simultaneously during settings navigation, exhausting
+// the ESP32's limited stack. 64 rows is more than enough for visible
+// content on a 240×320 screen (~14 rows fit in the content area).
+inline constexpr int kMaxSettingsRows = 64;
 
 struct Snapshot {
   bool wifiEnabled{true}, bleEnabled{true}, wifiUp{false}, bleUp{false}, sdUp{false};
@@ -83,6 +97,12 @@ struct Snapshot {
   bool hasWifiSignal{false}, hasBleSignal{false};
   int wifiRssi{0}, bleRssi{0};
   char latestWifi[33]{}, latestBle[33]{}, message[48]{};
+
+  // Opening-dashboard status (populated by Runtime in main.cpp)
+  std::uint8_t batteryPercent{255};  // 0-100, 255 = unknown/no monitor
+  bool wardriveActive{false};        // Wardrive scan running
+  bool loraActive{false};            // LoRa scan running
+  bool uploadActive{false};          // Wardrive API uploads active
 
   struct DeviceItem {
     char name[33]{};

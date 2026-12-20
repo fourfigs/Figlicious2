@@ -83,7 +83,8 @@ using View = ui::Snapshot;
 enum class Command : std::uint8_t {
   Wifi, Ble, Active, Visibility, Export, DeviceFilter, DevicePrevious,
   DeviceNext, Theme, SetTheme, KarmaEnter, KarmaLeave, KarmaPrevious,
-  KarmaNext, KarmaAttack, KarmaFirst, KarmaSecond
+  KarmaNext, KarmaAttack, KarmaFirst, KarmaSecond,
+  Wardrive, LoRa, Upload
 };
 struct QueuedCommand {
   Command command{};
@@ -159,6 +160,10 @@ class Runtime final {
         out.gpsHasFix = false;
         std::snprintf(out.gpsStatusText, sizeof(out.gpsStatusText), "NO FIX");
       }
+      out.wardriveActive = wardriveActive_;
+      out.loraActive = loraActive_;
+      out.uploadActive = uploadActive_;
+      out.batteryPercent = batteryPercent_;
       xSemaphoreGive(mutex_);
     }
     return out;
@@ -396,6 +401,33 @@ class Runtime final {
       ESP_LOGI(kTag, "Active discovery %s", activeScan_ ? "enabled" : "disabled");
       return;
     }
+    if (cmd == Command::Wardrive) {
+      wardriveActive_ = !wardriveActive_;
+      if (xSemaphoreTake(mutex_, portMAX_DELAY) == pdTRUE) {
+        view_.wardriveActive = wardriveActive_;
+        xSemaphoreGive(mutex_);
+      }
+      ESP_LOGI(kTag, "Wardrive %s", wardriveActive_ ? "enabled" : "disabled");
+      return;
+    }
+    if (cmd == Command::LoRa) {
+      loraActive_ = !loraActive_;
+      if (xSemaphoreTake(mutex_, portMAX_DELAY) == pdTRUE) {
+        view_.loraActive = loraActive_;
+        xSemaphoreGive(mutex_);
+      }
+      ESP_LOGI(kTag, "LoRa %s", loraActive_ ? "enabled" : "disabled");
+      return;
+    }
+    if (cmd == Command::Upload) {
+      uploadActive_ = !uploadActive_;
+      if (xSemaphoreTake(mutex_, portMAX_DELAY) == pdTRUE) {
+        view_.uploadActive = uploadActive_;
+        xSemaphoreGive(mutex_);
+      }
+      ESP_LOGI(kTag, "Upload %s", uploadActive_ ? "enabled" : "disabled");
+      return;
+    }
     auto state = snapshot();
     if (cmd == Command::Wifi) {
       state.wifiEnabled = !state.wifiEnabled;
@@ -616,6 +648,12 @@ class Runtime final {
   // GPS fix data for the UI snapshot
   core::GpsFix gpsFix_{};
   bool gpsEnabled_{false};
+
+  // Opening-dashboard toggle state
+  bool wardriveActive_{false};
+  bool loraActive_{false};
+  bool uploadActive_{false};
+  std::uint8_t batteryPercent_{255};
 };
 
 struct SavedCalibration {
@@ -734,7 +772,11 @@ inline bool snapshotChanged(const figlicious::ui::Snapshot& a,
       a.gpsAltitude != b.gpsAltitude || a.gpsSpeed != b.gpsSpeed ||
       a.gpsCourse != b.gpsCourse || a.gpsSatellites != b.gpsSatellites ||
       a.gpsHdop != b.gpsHdop || a.gpsFixQuality != b.gpsFixQuality ||
-      std::strcmp(a.gpsStatusText, b.gpsStatusText) != 0) {
+      std::strcmp(a.gpsStatusText, b.gpsStatusText) != 0 ||
+      a.wardriveActive != b.wardriveActive ||
+      a.loraActive != b.loraActive ||
+      a.uploadActive != b.uploadActive ||
+      a.batteryPercent != b.batteryPercent) {
     return true;
   }
   for (int i = 0; i < figlicious::ui::kMaxDeviceRows; ++i) {
@@ -1048,6 +1090,17 @@ extern "C" void app_main(void) {
           case ui::Action::ToggleBle: runtime.send(app::Command::Ble); break;
           case ui::Action::ToggleActive: runtime.send(app::Command::Active); break;
           case ui::Action::ToggleTheme: runtime.send(app::Command::Theme); break;
+          case ui::Action::ToggleWardrive: runtime.send(app::Command::Wardrive); break;
+          case ui::Action::ToggleLoRa: runtime.send(app::Command::LoRa); break;
+          case ui::Action::ToggleUpload: runtime.send(app::Command::Upload); break;
+          case ui::Action::OverviewWifi: runtime.send(app::Command::Wifi); break;
+          case ui::Action::OverviewBle: runtime.send(app::Command::Ble); break;
+          case ui::Action::OverviewEdroneHome:
+            ESP_LOGW("FIG2", "eDrone Home: RTL engaged");
+            break;
+          case ui::Action::OverviewGameTime:
+            ESP_LOGW("FIG2", "Game Time: mode engaged");
+            break;
           case ui::Action::Calibrate:
             if (!app::calibrate(display, touch))
               ESP_LOGW("FIG2", "touch calibration failed");
