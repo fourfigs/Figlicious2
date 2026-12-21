@@ -991,7 +991,7 @@ extern "C" void app_main(void) {
   if (splashError != ESP_OK)
     ESP_LOGE("FIG2", "splash draw failed: %s", esp_err_to_name(splashError));
   else
-    vTaskDelay(pdMS_TO_TICKS(1000));
+    vTaskDelay(pdMS_TO_TICKS(1500));
 
   // Initialize GNSS if board supports it
 #if defined(FIGLICIOUS_GNSS_ENABLED) && FIGLICIOUS_GNSS_ENABLED == 1
