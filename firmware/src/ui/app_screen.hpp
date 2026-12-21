@@ -270,10 +270,9 @@ struct ScreenLayout {
       : width(w),
         height(h),
         unit((w >= 640 && h >= 480) ? 2 : 1),
-        header{0, 0, w, 42 * unit},
-        status{0, 0, w, 42 * unit},
-        content{4 * unit, 43 * unit, w - 8 * unit,
-                h - 43 * unit - 42 * unit},
+        header{0, 0, w, 0},
+        status{0, 0, w, 0},
+        content{4 * unit, 2 * unit, w - 8 * unit, h - 42 * unit - 4 * unit},
         footer{0, h - 42 * unit, w, 42 * unit} {}
 
   // Footer tabs are slightly wider for longer labels so "Overview" and

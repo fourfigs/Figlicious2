@@ -4464,14 +4464,7 @@ void drawCurrentPage(Canvas& canvas, const ScreenLayout& layout,
 void restorePopoverUnderlay(Canvas& canvas, const ScreenLayout& layout,
                             const Snapshot& snapshot, const UiState& ui,
                             const Theme& theme) {
-  const int u = layout.unit;
-  const Rect pop = layout.headerPopover();
-  canvas.clip(pop);
-  canvas.fill(pop, theme.bg);
-  // Restore the sliver of header strip/outline covered by the popover.
-  drawHeaderStatusPart(canvas, layout, snapshot, theme, ui.headerMenuOpen,
-                       kHeaderStatusAll);
-  canvas.fill({pop.x, layout.header.h - u, pop.w, u}, theme.outline);
+  canvas.fill({0, 0, layout.width, layout.height}, theme.bg);
   canvas.setRestoreUnderlay(true);
   drawCurrentPage(canvas, layout, snapshot, ui, theme, false);
   canvas.setRestoreUnderlay(false);
@@ -4495,19 +4488,14 @@ int drawAppScreen(bsp::Display& display, const Snapshot& snapshot,
   }
   if (fullRedraw) {
     canvas.fill({0, 0, layout.width, layout.height}, theme.bg);
-    drawHeader(canvas, layout, snapshot, theme, true, ui.headerMenuOpen);
     drawFooter(canvas, layout, ui.page, theme);
   } else {
     // Partial refresh: update the status strip, content and popover only.
-    // The brand banner and footer stay untouched to avoid a visible flash.
-    drawHeader(canvas, layout, snapshot, theme, false, ui.headerMenuOpen);
+    drawFooter(canvas, layout, ui.page, theme);
   }
   canvas.clip(layout.content);
   drawCurrentPage(canvas, layout, snapshot, ui, theme, fullRedraw);
   canvas.clearClip();
-  if (ui.headerMenuOpen) {
-    drawHeaderPopover(canvas, layout, snapshot, theme);
-  }
   return canvas.error();
 }
 
@@ -4527,15 +4515,11 @@ int drawAppScreenContent(bsp::Display& display, const Snapshot& snapshot,
     return canvas.error();
   }
   if (redrawFooter) drawFooter(canvas, layout, ui.page, theme);
-  drawHeader(canvas, layout, snapshot, theme, false, ui.headerMenuOpen);
   // Each page paints its own opaque cards/background strips, so avoid a
   // full-content background clear that would flash on navigation.
   canvas.clip(layout.content);
   drawCurrentPage(canvas, layout, snapshot, ui, theme, false);
   canvas.clearClip();
-  if (ui.headerMenuOpen) {
-    drawHeaderPopover(canvas, layout, snapshot, theme);
-  }
   return canvas.error();
 }
 
@@ -4556,30 +4540,6 @@ int drawAppScreenLive(bsp::Display& display, const Snapshot& snapshot,
   }
   if (snapshot.darkTheme != previous.darkTheme)
     return drawAppScreen(display, snapshot, ui, true);
-
-  // Header status cells are fixed-position blocks; touch only the cells whose
-  // data changed so the brand banner and other status cells stay stable.
-  std::uint8_t headerParts = 0;
-  if (snapshot.gpsHasFix != previous.gpsHasFix)
-    headerParts |= kHeaderStatusGps;
-  if (snapshot.sdUp != previous.sdUp) headerParts |= kHeaderStatusSd;
-  if (snapshot.batteryPercent != previous.batteryPercent)
-    headerParts |= kHeaderStatusBattery;
-  if (headerParts != 0)
-    drawHeaderStatusPart(canvas, layout, snapshot, theme, ui.headerMenuOpen,
-                         headerParts);
-
-  if (ui.headerMenuOpen) {
-    // The quick-toggle popover sits above the page. Update only its switch
-    // cells while leaving the page body untouched underneath.
-    if (snapshot.wifiEnabled != previous.wifiEnabled)
-      drawHeaderPopoverSwitch(canvas, layout, snapshot, theme, 0);
-    if (snapshot.bleEnabled != previous.bleEnabled)
-      drawHeaderPopoverSwitch(canvas, layout, snapshot, theme, 1);
-    if (snapshot.loraActive != previous.loraActive)
-      drawHeaderPopoverSwitch(canvas, layout, snapshot, theme, 2);
-    return canvas.error();
-  }
 
   switch (ui.page) {
     case Page::Overview:
@@ -4631,11 +4591,6 @@ int drawAppScreenOverviewUpdate(bsp::Display& display, const Snapshot& snapshot,
   if (ui.page != Page::Overview)
     return drawAppScreenContent(display, snapshot, ui, false);
 
-  // Update only the right-hand header status strip when the popover chevron
-  // changed; the brand banner bitmap is left untouched.
-  if (mask & kOverviewDirtyHeaderStrip) {
-    drawHeader(canvas, layout, snapshot, theme, false, ui.headerMenuOpen);
-  }
   // Dismissing the quick-toggle popover: repaint just the area underneath it
   // so no stale pixels remain without touching the rest of the page.
   if (mask & kOverviewDirtyClearPopover)
@@ -4657,10 +4612,6 @@ int drawAppScreenOverviewUpdate(bsp::Display& display, const Snapshot& snapshot,
               ui.scroll[static_cast<int>(Page::Overview)], layout.unit, theme);
     canvas.clearClip();
   }
-  if (ui.headerMenuOpen) {
-    canvas.clearClip();
-    drawHeaderPopover(canvas, layout, snapshot, theme);
-  }
   return canvas.error();
 }
 
@@ -4680,18 +4631,7 @@ int drawAppScreenHeaderUpdate(bsp::Display& display,
     drawConfirm(canvas, layout, theme);
     return canvas.error();
   }
-  if (mask & kHeaderDirtyChevron) {
-    drawHeaderStatusPart(canvas, layout, snapshot, theme, ui.headerMenuOpen,
-                         kHeaderStatusChevron);
-  }
-  if (mask & kHeaderDirtyPopover) {
-    if (ui.headerMenuOpen) {
-      canvas.clearClip();
-      drawHeaderPopover(canvas, layout, snapshot, theme);
-    } else {
-      restorePopoverUnderlay(canvas, layout, snapshot, ui, theme);
-    }
-  }
+  // Header removed from tabs — nothing to update here.
   return canvas.error();
 }
 
@@ -4713,8 +4653,6 @@ int drawAppScreenUpdate(bsp::Display& display, const Snapshot& snapshot,
   }
   if (mask & kUiDirtyFooter)
     drawFooterUpdate(canvas, layout, previousPage, ui.page, theme);
-  if (mask & kUiDirtyHeader)
-    drawHeader(canvas, layout, snapshot, theme, false, ui.headerMenuOpen);
   if (mask & kUiDirtyPage) {
     canvas.clip(layout.content);
     drawCurrentPage(canvas, layout, snapshot, ui, theme, false);
@@ -4729,14 +4667,6 @@ int drawAppScreenUpdate(bsp::Display& display, const Snapshot& snapshot,
     drawCurrentPage(canvas, layout, snapshot, ui, theme, false);
     canvas.clearClip();
   }
-  if (mask & kUiDirtyPopover) {
-    if (ui.headerMenuOpen) {
-      canvas.clearClip();
-      drawHeaderPopover(canvas, layout, snapshot, theme);
-    } else {
-      restorePopoverUnderlay(canvas, layout, snapshot, ui, theme);
-    }
-  }
   return canvas.error();
 }
 
@@ -4749,19 +4679,6 @@ Action actionAt(const ScreenLayout& layout, const UiState& ui,
     if (layout.confirmButton(true).contains(x, y)) return Action::ConfirmRestart;
     if (layout.confirmButton(false).contains(x, y)) return Action::CancelRestart;
     return Action::None;
-  }
-  // Header menu and status hotspot.
-  if (ui.headerMenuOpen) {
-    if (layout.headerChevron().contains(x, y)) return Action::HeaderMenu;
-    if (layout.headerPopoverRow(0).contains(x, y)) return Action::HeaderWifi;
-    if (layout.headerPopoverRow(1).contains(x, y)) return Action::HeaderBle;
-    if (layout.headerPopoverRow(2).contains(x, y)) return Action::HeaderLora;
-    if (layout.headerPopover().contains(x, y)) return Action::HeaderClose;
-  } else if (layout.headerChevron().contains(x, y)) {
-    return Action::HeaderMenu;
-  }
-  if (y < layout.header.h && layout.headerBrand().contains(x, y)) {
-    return Action::TabSettings;
   }
   constexpr Action tabs[6] = {Action::TabOverview, Action::TabWardrive,
                               Action::TabWifi, Action::TabBluetooth,
