@@ -744,8 +744,8 @@ void drawHeader(Canvas& canvas, const ScreenLayout& layout,
   const int u = layout.unit;
   if (full) {
     canvas.fill(layout.header, theme.brand);
-    canvas.text({4 * u, u, 130 * u, 40 * u}, "FIGLICIOUS",
-                theme.onBrand, theme.brand, 1, true);
+    canvas.bitmap(2 * u, u, brand::kBannerDarkWidth, brand::kBannerDarkHeight,
+                  brand::kBannerDark, u);
   }
   // Update only the individual status cells so a changing battery/GPS/SD
   // value never blanks the whole right-hand header strip.
