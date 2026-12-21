@@ -117,13 +117,20 @@ static void delayMs(uint32_t ms) {
     vTaskDelay(pdMS_TO_TICKS(ms));
 }
 
-static bool getTouchPoint(uint16_t* tx, uint16_t* ty) {
+namespace {
+
+// Local touch helpers (internal linkage). These wrap the global getTouchPoint/
+// waitForTouchRelease declared in touch_buttons.h and defined in touch_buttons.cpp,
+// using this module's gDisplay/gTouch references.
+bool getTouchPoint(uint16_t* tx, uint16_t* ty) {
     return ::getTouchPoint(tx, ty);
 }
 
-static void waitForTouchRelease() {
+void waitForTouchRelease() {
     ::waitForTouchRelease();
 }
+
+}  // namespace
 
 // Color palette (RGB565)
 static constexpr uint16_t C_MAGENTA = 0xF81F;
@@ -390,10 +397,10 @@ static void drawHeader() {
     drawGlitchText(SCALE_Y(55), "PKT MONITOR");
 }
 
-void setDisplay(figlicious::figlicious::bsp::Display& display) { gDisplay = &display; }
-void setTouch(figlicious::figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
+void setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
+void setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
 
-void PacketMonitor::setup() {
+void setup() {
     ESP_LOGI(kTag, "[PKTMON] Initializing Packet Monitor...");
 
     fillScreen(C_BLACK);
@@ -459,7 +466,7 @@ void PacketMonitor::setup() {
     ESP_LOGI(kTag, "[PKTMON] Ready on channel %d", currentChannel);
 }
 
-void PacketMonitor::loop() {
+void loop() {
     if (!initialized) return;
 
     touchButtonsUpdate();
@@ -514,7 +521,7 @@ void PacketMonitor::loop() {
     }
 }
 
-void PacketMonitor::setChannel(int channel) {
+void setChannel(int channel) {
     currentChannel = channel;
     if (currentChannel > MAX_CH || currentChannel < 1) currentChannel = 1;
 
@@ -526,19 +533,19 @@ void PacketMonitor::setChannel(int channel) {
     ESP_LOGI(kTag, "[PKTMON] Channel: %d", currentChannel);
 }
 
-int PacketMonitor::getChannel() { return currentChannel; }
-uint32_t PacketMonitor::getPacketCount() { return packetCounter; }
-uint32_t PacketMonitor::getDeauthCount() { return deauthCounter; }
+int getChannel() { return currentChannel; }
+uint32_t getPacketCount() { return packetCounter; }
+uint32_t getDeauthCount() { return deauthCounter; }
 
-void PacketMonitor::resetCounters() {
+void resetCounters() {
     packetCounter = 0;
     deauthCounter = 0;
     rssiSum = 0;
 }
 
-bool PacketMonitor::isExitRequested() { return exitRequested; }
+bool isExitRequested() { return exitRequested; }
 
-void PacketMonitor::cleanup() {
+void cleanup() {
     stopFftTask();
     esp_wifi_set_promiscuous(false);
     esp_wifi_set_promiscuous_rx_cb(NULL);
@@ -844,10 +851,10 @@ static bool spamming = false;
 static SpamMode spamMode = SPAM_MODE_NORMAL;
 static bool beaconExitRequested = false;
 
-void setDisplay(figlicious::figlicious::bsp::Display& display) { gDisplay = &display; }
-void setTouch(figlicious::figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
+void setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
+void setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
 
-void BeaconSpammer::setup() {
+void setup() {
     spamming = false;
     spamMode = SPAM_MODE_NORMAL;
     beaconExitRequested = false;
@@ -858,7 +865,7 @@ void BeaconSpammer::setup() {
     ESP_LOGI(kTag, "[BEACON] Setup complete");
 }
 
-void BeaconSpammer::loop() {
+void loop() {
     if (beaconExitRequested) return;
 
     touchButtonsUpdate();
@@ -877,7 +884,7 @@ void BeaconSpammer::loop() {
     drawStatusBar();
 }
 
-void BeaconSpammer::start() {
+void start() {
     if (spamming) return;
     esp_wifi_set_mode(WIFI_MODE_NULL);
     delayMs(50);
@@ -893,29 +900,29 @@ void BeaconSpammer::start() {
     ESP_LOGI(kTag, "[BEACON] Spamming started");
 }
 
-void BeaconSpammer::stop() {
+void stop() {
     spamming = false;
     stopTxTask();
     ESP_LOGI(kTag, "[BEACON] Spamming stopped");
 }
 
-void BeaconSpammer::toggle() {
+void toggle() {
     if (spamming) stop();
     else start();
 }
 
-bool BeaconSpammer::isSpamming() { return spamming; }
+bool isSpamming() { return spamming; }
 
-void BeaconSpammer::setChannel(int channel) {
+void setChannel(int channel) {
     bsChannel = channel;
     if (bsChannel < 1) bsChannel = 1;
     if (bsChannel > MAX_CH) bsChannel = MAX_CH;
     esp_wifi_set_channel(bsChannel, WIFI_SECOND_CHAN_NONE);
 }
 
-int BeaconSpammer::getChannel() { return bsChannel; }
+int getChannel() { return bsChannel; }
 
-void BeaconSpammer::nukeMode() {
+void nukeMode() {
     if (nukeTxTaskRunning) return;
     esp_wifi_set_mode(WIFI_MODE_NULL);
     delayMs(50);
@@ -938,9 +945,9 @@ void BeaconSpammer::nukeMode() {
     stopNukeTxTask();
 }
 
-bool BeaconSpammer::isExitRequested() { return beaconExitRequested; }
+bool isExitRequested() { return beaconExitRequested; }
 
-void BeaconSpammer::cleanup() {
+void cleanup() {
     stopTxTask();
     stopNukeTxTask();
     esp_wifi_set_promiscuous(false);
@@ -1119,7 +1126,7 @@ static void stopDeauthTask() {
 
 static bool scanInProgress = false;
 
-bool Deauther::scanNetworks() {
+bool scanNetworks() {
     if (scanInProgress) return false;
     scanInProgress = true;
 
@@ -1159,9 +1166,9 @@ bool Deauther::scanNetworks() {
     return true;
 }
 
-int Deauther::getNetworkCount() { return networkCount; }
+int getNetworkCount() { return networkCount; }
 
-void Deauther::selectTarget(int index) {
+void selectTarget(int index) {
     if (index >= 0 && index < networkCount) {
         selectedApIndex = index;
         selectedAp = apList[index];
@@ -1169,9 +1176,9 @@ void Deauther::selectTarget(int index) {
     }
 }
 
-int Deauther::getSelectedTarget() { return selectedApIndex; }
+int getSelectedTarget() { return selectedApIndex; }
 
-void Deauther::startAttack() {
+void startAttack() {
     if (!attackRunning && selectedApIndex >= 0) {
         packetCount = 0;
         successCount = 0;
@@ -1181,35 +1188,35 @@ void Deauther::startAttack() {
     }
 }
 
-void Deauther::stopAttack() {
+void stopAttack() {
     if (attackRunning) {
         stopDeauthTask();
         attackRunning = false;
     }
 }
 
-bool Deauther::isAttackRunning() { return attackRunning; }
+bool isAttackRunning() { return attackRunning; }
 
-uint32_t Deauther::getPacketCount() { return packetCount; }
-uint32_t Deauther::getSuccessCount() { return successCount; }
+uint32_t getPacketCount() { return packetCount; }
+uint32_t getSuccessCount() { return successCount; }
 
-float Deauther::getSuccessRate() {
+float getSuccessRate() {
     return (packetCount > 0)
         ? (float)successCount / packetCount * 100.0f
         : 0.0f;
 }
 
-void Deauther::setPacketsPerBurst(int count) {
+void setPacketsPerBurst(int count) {
     packetsPerBurst = count;
     if (packetsPerBurst < 1) packetsPerBurst = 1;
     if (packetsPerBurst > 100) packetsPerBurst = 100;
 }
 
-int Deauther::getPacketsPerBurst() { return packetsPerBurst; }
+int getPacketsPerBurst() { return packetsPerBurst; }
 
-bool Deauther::isExitRequested() { return exitRequested; }
+bool isExitRequested() { return exitRequested; }
 
-void Deauther::setTarget(const char* bssid, const char* ssid, int channel) {
+void setTarget(const char* bssid, const char* ssid, int channel) {
     unsigned int b[6];
     if (sscanf(bssid, "%02X:%02X:%02X:%02X:%02X:%02X",
                &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
@@ -1344,10 +1351,10 @@ static void drawAttackScreen() {
     drawText(SCALE_X(182), tabY + 2, "Back", C_MAGENTA, C_DARK, 1);
 }
 
-void Deauther::setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
-void Deauther::setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
+void setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
+void setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
 
-void Deauther::setup() {
+void setup() {
     ESP_LOGI(kTag, "[DEAUTH] Initializing Deauther...");
     fillScreen(C_BLACK);
     drawStatusBar();
@@ -1378,7 +1385,7 @@ void Deauther::setup() {
     ESP_LOGI(kTag, "[DEAUTH] Ready");
 }
 
-void Deauther::loop() {
+void loop() {
     if (!initialized) return;
 
     static uint32_t lastIconTap = 0;
@@ -1630,7 +1637,7 @@ void Deauther::loop() {
     }
 }
 
-void Deauther::cleanup() {
+void cleanup() {
     if (attackRunning || dtTxTaskRunning) stopDeauthTask();
     attackRunning = false;
     if (inAttackMode) exitAttackMode();
@@ -1689,10 +1696,10 @@ static void afTxTask(void* param) {
     vTaskDelete(NULL);
 }
 
-void AuthFlood::setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
-void AuthFlood::setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
+void setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
+void setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
 
-void AuthFlood::setup() {
+void setup() {
     initialized = false;
     exitRequested = false;
     floodRunning = false;
@@ -1709,7 +1716,7 @@ void AuthFlood::setup() {
     ESP_LOGI(kTag, "[AUTH] Ready");
 }
 
-void AuthFlood::loop() {
+void loop() {
     if (!initialized) return;
 
     touchButtonsUpdate();
@@ -1753,9 +1760,9 @@ void AuthFlood::loop() {
     drawStatusBar();
 }
 
-bool AuthFlood::isExitRequested() { return exitRequested; }
+bool isExitRequested() { return exitRequested; }
 
-void AuthFlood::cleanup() {
+void cleanup() {
     afTxTaskRunning = false;
     if (afTxTaskHandle) {
         uint32_t waitStart = millisNow();
@@ -1799,10 +1806,10 @@ static void IRAM_ATTR detectCallback(void* buf,
     probeCount++;
 }
 
-void DeauthDetect::setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
-void DeauthDetect::setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
+void setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
+void setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
 
-void DeauthDetect::setup() {
+void setup() {
     initialized = false;
     exitRequested = false;
     scanning = false;
@@ -1825,7 +1832,7 @@ void DeauthDetect::setup() {
     ESP_LOGI(kTag, "[DETECT] Ready");
 }
 
-void DeauthDetect::loop() {
+void loop() {
     if (!initialized) return;
 
     touchButtonsUpdate();
@@ -1838,20 +1845,20 @@ void DeauthDetect::loop() {
     drawStatusBar();
 }
 
-void DeauthDetect::startScanning() { scanning = true; }
-void DeauthDetect::stopScanning()  { scanning = false; }
-bool DeauthDetect::isScanning()    { return scanning; }
+void startScanning() { scanning = true; }
+void stopScanning()  { scanning = false; }
+bool isScanning()    { return scanning; }
 
-int DeauthDetect::getDeviceCount()   { return 0; }
-int DeauthDetect::getSSIDCount()     { return 0; }
-int DeauthDetect::getProbeCount()    { return (int)probeCount; }
-bool DeauthDetect::isExitRequested() { return exitRequested; }
+int getDeviceCount()   { return 0; }
+int getSSIDCount()     { return 0; }
+int getProbeCount()    { return (int)probeCount; }
+bool isExitRequested() { return exitRequested; }
 
-const char* DeauthDetect::getSelectedSSID() { return ""; }
-bool DeauthDetect::isEvilTwinRequested() { return false; }
-void DeauthDetect::clearEvilTwinRequest() {}
+const char* getSelectedSSID() { return ""; }
+bool isEvilTwinRequested() { return false; }
+void clearEvilTwinRequest() {}
 
-void DeauthDetect::cleanup() {
+void cleanup() {
     esp_wifi_set_promiscuous(false);
     esp_wifi_set_promiscuous_rx_cb(NULL);
     esp_wifi_stop();
@@ -1902,10 +1909,10 @@ static const char* encToString(wifi_auth_mode_t mode) {
     }
 }
 
-void WifiScan::setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
-void WifiScan::setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
+void setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
+void setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
 
-void WifiScan::setup() {
+void setup() {
     initialized = false;
     exitRequested = false;
     scanning = false;
@@ -1922,7 +1929,7 @@ void WifiScan::setup() {
     ESP_LOGI(kTag, "[WIFI_SCAN] Ready");
 }
 
-void WifiScan::loop() {
+void loop() {
     if (!initialized) return;
 
     touchButtonsUpdate();
@@ -1935,7 +1942,7 @@ void WifiScan::loop() {
     drawStatusBar();
 }
 
-void WifiScan::startScan() {
+void startScan() {
     scanning = true;
     networkCount = 0;
     filteredCount = 0;
@@ -1966,15 +1973,15 @@ void WifiScan::startScan() {
     scanning = false;
 }
 
-int WifiScan::getNetworkCount() { return networkCount; }
-int WifiScan::getFilteredCount() { return filteredCount; }
+int getNetworkCount() { return networkCount; }
+int getFilteredCount() { return filteredCount; }
 
-const char* WifiScan::getSSID(int index) {
+const char* getSSID(int index) {
     if (index < 0 || index >= networkCount) return "";
     return (char*)apRecords[index].ssid;
 }
 
-const char* WifiScan::getBSSID(int index) {
+const char* getBSSID(int index) {
     static char buf[18];
     if (index < 0 || index >= networkCount) { buf[0] = '\0'; return buf; }
     snprintf(buf, sizeof(buf), "%02X:%02X:%02X:%02X:%02X:%02X",
@@ -1984,27 +1991,27 @@ const char* WifiScan::getBSSID(int index) {
     return buf;
 }
 
-int WifiScan::getRSSI(int index) {
+int getRSSI(int index) {
     if (index < 0 || index >= networkCount) return 0;
     return apRecords[index].rssi;
 }
 
-int WifiScan::getChannel(int index) {
+int getChannel(int index) {
     if (index < 0 || index >= networkCount) return 0;
     return apRecords[index].primary;
 }
 
-int WifiScan::getEncryption(int index) {
+int getEncryption(int index) {
     if (index < 0 || index >= networkCount) return 0;
     return (int)apRecords[index].authmode;
 }
 
-const char* WifiScan::getEncryptionString(int index) {
+const char* getEncryptionString(int index) {
     if (index < 0 || index >= networkCount) return "?";
     return encToString(apRecords[index].authmode);
 }
 
-float WifiScan::getEstimatedDistance(int index) {
+float getEstimatedDistance(int index) {
     if (index < 0 || index >= networkCount) return 0.0f;
     int rssi = apRecords[index].rssi;
     if (rssi == 0) return -1.0f;
@@ -2015,7 +2022,7 @@ float WifiScan::getEstimatedDistance(int index) {
     return std::pow(ratio, 3);
 }
 
-float WifiScan::getSignalQuality(int index) {
+float getSignalQuality(int index) {
     if (index < 0 || index >= networkCount) return 0.0f;
     int rssi = apRecords[index].rssi;
     if (rssi >= -50) return 100.0f;
@@ -2026,21 +2033,21 @@ float WifiScan::getSignalQuality(int index) {
     return 10.0f;
 }
 
-bool WifiScan::isExitRequested() { return exitRequested; }
+bool isExitRequested() { return exitRequested; }
 
-const char* WifiScan::getSelectedSSID() { return selectedSSID; }
-const char* WifiScan::getSelectedBSSID() { return selectedBSSID; }
-int WifiScan::getSelectedChannel() { return selectedChannel; }
+const char* getSelectedSSID() { return selectedSSID; }
+const char* getSelectedBSSID() { return selectedBSSID; }
+int getSelectedChannel() { return selectedChannel; }
 
-bool WifiScan::isDeauthRequested() { return deauthRequested; }
-bool WifiScan::isCloneRequested() { return cloneRequested; }
+bool isDeauthRequested() { return deauthRequested; }
+bool isCloneRequested() { return cloneRequested; }
 
-void WifiScan::clearAttackRequest() {
+void clearAttackRequest() {
     deauthRequested = false;
     cloneRequested = false;
 }
 
-void WifiScan::cleanup() {
+void cleanup() {
     esp_wifi_set_promiscuous(false);
     esp_wifi_set_promiscuous_rx_cb(NULL);
     esp_wifi_stop();
@@ -2068,10 +2075,10 @@ static int stationCount = 0;
 static int selectedCount = 0;
 static bool deauthRequested = false;
 
-void StationScan::setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
-void StationScan::setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
+void setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
+void setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
 
-void StationScan::setup() {
+void setup() {
     initialized = false;
     exitRequested = false;
     scanning = false;
@@ -2083,7 +2090,7 @@ void StationScan::setup() {
     ESP_LOGI(kTag, "[STATION] Ready");
 }
 
-void StationScan::loop() {
+void loop() {
     if (!initialized) return;
 
     touchButtonsUpdate();
@@ -2096,7 +2103,7 @@ void StationScan::loop() {
     drawStatusBar();
 }
 
-void StationScan::startScanning() {
+void startScanning() {
     scanning = true;
     stationCount = 0;
     selectedCount = 0;
@@ -2134,28 +2141,28 @@ void StationScan::startScanning() {
     esp_wifi_set_promiscuous(true);
 }
 
-void StationScan::stopScanning() {
+void stopScanning() {
     scanning = false;
     esp_wifi_set_promiscuous(false);
     esp_wifi_set_promiscuous_rx_cb(NULL);
 }
 
-bool StationScan::isScanning() { return scanning; }
+bool isScanning() { return scanning; }
 
-int StationScan::getStationCount() { return stationCount; }
-int StationScan::getSelectedCount() { return selectedCount; }
+int getStationCount() { return stationCount; }
+int getSelectedCount() { return selectedCount; }
 
-bool StationScan::isExitRequested() { return exitRequested; }
-bool StationScan::isDeauthRequested() { return deauthRequested; }
+bool isExitRequested() { return exitRequested; }
+bool isDeauthRequested() { return deauthRequested; }
 
-uint8_t* StationScan::getSelectedMAC(int index) {
+uint8_t* getSelectedMAC(int index) {
     if (index < 0 || index >= stationCount) return nullptr;
     return stationMacs[index];
 }
 
-void StationScan::clearDeauthRequest() { deauthRequested = false; }
+void clearDeauthRequest() { deauthRequested = false; }
 
-void StationScan::cleanup() {
+void cleanup() {
     stopScanning();
     esp_wifi_stop();
     delayMs(50);
@@ -2180,10 +2187,10 @@ static int credentialCount = 0;
 
 static CaptivePortal::Credential credentials[16];
 
-void CaptivePortal::setDisplay(figlicious::bsp::Display& display) { (void)display; }
-void CaptivePortal::setTouch(figlicious::bsp::Touch& touch)   { (void)touch; }
+void setDisplay(figlicious::bsp::Display& display) { (void)display; }
+void setTouch(figlicious::bsp::Touch& touch)   { (void)touch; }
 
-void CaptivePortal::setup() {
+void setup() {
     portalActive = false;
     exitRequested = false;
     portalSSID[0] = '\0';
@@ -2192,24 +2199,24 @@ void CaptivePortal::setup() {
     ESP_LOGW(kTag, "[CAPTIVE] STUB — full WebServer port pending");
 }
 
-void CaptivePortal::loop() {
+void loop() {
     if (exitRequested) return;
     (void)0;
 }
 
-void CaptivePortal::startPortal() {
+void startPortal() {
     portalActive = true;
     ESP_LOGW(kTag, "[CAPTIVE] STUB — startPortal() not implemented");
 }
 
-void CaptivePortal::stopPortal() {
+void stopPortal() {
     portalActive = false;
     ESP_LOGW(kTag, "[CAPTIVE] STUB — stopPortal() not implemented");
 }
 
-bool CaptivePortal::isPortalActive() { return portalActive; }
+bool isPortalActive() { return portalActive; }
 
-void CaptivePortal::setSSID(const char* ssid) {
+void setSSID(const char* ssid) {
     if (ssid) {
         strncpy(portalSSID, ssid, sizeof(portalSSID) - 1);
         portalSSID[sizeof(portalSSID) - 1] = '\0';
@@ -2217,27 +2224,27 @@ void CaptivePortal::setSSID(const char* ssid) {
     ESP_LOGI(kTag, "[CAPTIVE] STUB — SSID set to: %s", portalSSID);
 }
 
-const char* CaptivePortal::getSSID() { return portalSSID; }
+const char* getSSID() { return portalSSID; }
 
-int CaptivePortal::getCredentialCount() { return credentialCount; }
+int getCredentialCount() { return credentialCount; }
 
-CaptivePortal::Credential CaptivePortal::getCredential(int index) {
-    static CaptivePortal::Credential empty;
+Credential getCredential(int index) {
+    static Credential empty;
     if (index < 0 || index >= credentialCount) return empty;
     return credentials[index];
 }
 
-void CaptivePortal::deleteCredential(int index) {
+void deleteCredential(int index) {
     (void)index;
     ESP_LOGW(kTag, "[CAPTIVE] STUB — deleteCredential() not implemented");
 }
 
-void CaptivePortal::clearAllCredentials() {
+void clearAllCredentials() {
     credentialCount = 0;
     memset(credentials, 0, sizeof(credentials));
 }
 
-void CaptivePortal::saveSSID(const char* ssid) {
+void saveSSID(const char* ssid) {
     if (ssid) {
         nvs_handle_t handle;
         nvs_open("captive_portal", NVS_READWRITE, &handle);
@@ -2247,7 +2254,7 @@ void CaptivePortal::saveSSID(const char* ssid) {
     }
 }
 
-void CaptivePortal::loadSSID() {
+void loadSSID() {
     nvs_handle_t handle;
     if (nvs_open("captive_portal", NVS_READONLY, &handle) == ESP_OK) {
         size_t len = sizeof(portalSSID);
@@ -2256,9 +2263,9 @@ void CaptivePortal::loadSSID() {
     }
 }
 
-bool CaptivePortal::isExitRequested() { return exitRequested; }
+bool isExitRequested() { return exitRequested; }
 
-void CaptivePortal::cleanup() {
+void cleanup() {
     stopPortal();
     portalActive = false;
     exitRequested = false;
