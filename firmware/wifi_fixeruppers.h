@@ -2,60 +2,31 @@
 #define WIFI_FIXERUPPERS_H
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-// Figlicious2 WiFi Fixer Upper Modules
+// Figlicious2 WiFi Fixer Upper Modules (Pure ESP-IDF)
 // COMPLETE FIGLICIOUS WIFI FIXER UPPER SUITE - Adapted for CYD Touch Interface
 // Created: 2026-02-06
-// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 //
 // ATTACK MODULES:
-// ┌──────────────────────────────────────────────────────────────────────────┐
-// │ PacketMonitor - WiFi packet capture with FFT visualization              │
-// │   - Promiscuous mode packet sniffing                                    │
-// │   - Real-time FFT spectrum display                                      │
-// │   - Channel hopping support                                             │
-// │   - Deauth detection counter                                            │
-// ├──────────────────────────────────────────────────────────────────────────┤
-// │ BeaconSpammer - SSID beacon flood attack                                │
-// │   - Fake access point broadcasting                                      │
-// │   - Randomized MAC addresses                                            │
-// │   - Multi-channel support                                               │
-// │   - NUKE mode for maximum chaos                                         │
-// ├──────────────────────────────────────────────────────────────────────────┤
-// │ Deauther - 802.11 deauthentication attack                               │
-// │   - Network scanning and selection                                      │
-// │   - Configurable packet burst rate                                      │
-// │   - Real-time success/failure stats                                     │
-// │   - Skull spinner animation during attack                               │
-// ├──────────────────────────────────────────────────────────────────────────┤
-// │ DeauthDetect - Deauthentication attack detector                         │
-// │   - Promiscuous mode monitoring                                         │
-// │   - Evil twin detection                                                 │
-// │   - Hidden SSID alerts                                                  │
-// │   - Non-standard channel warnings                                       │
-// ├──────────────────────────────────────────────────────────────────────────┤
-// │ WifiScan - Network scanner with details                                 │
-// │   - Full network listing                                                │
-// │   - RSSI signal strength                                                │
-// │   - Encryption type detection                                           │
-// │   - Estimated distance calculation                                      │
-// ├──────────────────────────────────────────────────────────────────────────┤
-// │ CaptivePortal - Credential harvesting portal                            │
-// │   - Customizable SSID                                                   │
-// │   - On-screen keyboard                                                  │
-// │   - Credential storage in EEPROM                                        │
-// │   - Multi-platform captive portal detection                             │
-// └──────────────────────────────────────────────────────────────────────────┘
-//
+//  PacketMonitor - WiFi packet capture with FFT visualization
+//  BeaconSpammer - SSID beacon flood attack
+//  Deauther      - 802.11 deauthentication attack
+//  DeauthDetect  - Deauthentication attack detector
+//  WifiScan      - Network scanner with details
+//  CaptivePortal - Credential harvesting portal (STUB - full port pending)
+//  StationScan   - Client/Station Discovery via Probe Requests
+//  AuthFlood     - 802.11 Authentication Frame Flood Attack
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-#include <Arduino.h>
-#include <WiFi.h>
-#include <esp_wifi.h>
-#include <nvs_flash.h>
-#include <DNSServer.h>
-#include <WebServer.h>
-#include <EEPROM.h>
+#include <cstdint>
+#include <cstring>
+#include <string>
+
 #include "cyd_config.h"
+
+namespace figlicious::bsp {
+class Display;
+class Touch;
+}
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 // PACKET MONITOR
@@ -89,6 +60,10 @@ bool isExitRequested();
 
 // Cleanup and release WiFi
 void cleanup();
+
+// Attach drivers (owned by main.cpp)
+void setDisplay(figlicious::bsp::Display& display);
+void setTouch(figlicious::bsp::Touch& touch);
 
 }  // namespace PacketMonitor
 
@@ -136,6 +111,10 @@ bool isExitRequested();
 
 // Cleanup and release WiFi
 void cleanup();
+
+// Attach drivers (owned by main.cpp)
+void setDisplay(figlicious::bsp::Display& display);
+void setTouch(figlicious::bsp::Touch& touch);
 
 }  // namespace BeaconSpammer
 
@@ -196,6 +175,10 @@ void setTarget(const char* bssid, const char* ssid, int channel);
 // Cleanup and release WiFi
 void cleanup();
 
+// Attach drivers (owned by main.cpp)
+void setDisplay(figlicious::bsp::Display& display);
+void setTouch(figlicious::bsp::Touch& touch);
+
 }  // namespace Deauther
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -203,11 +186,6 @@ void cleanup();
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 namespace DeauthDetect {
-// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-// PROBE REQUEST SNIFFER v2.0
-// Captures devices broadcasting probe requests for networks
-// FIGlicious v2.7.0 - Added Evil Twin spawn, Filter View, Save Targets
-// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 // Initialize probe sniffer module
 void setup();
@@ -248,11 +226,14 @@ void clearEvilTwinRequest();
 // Cleanup and release WiFi
 void cleanup();
 
+// Attach drivers (owned by main.cpp)
+void setDisplay(figlicious::bsp::Display& display);
+void setTouch(figlicious::bsp::Touch& touch);
+
 }  // namespace DeauthDetect
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 // WIFI SCAN v2.0 - Network Scanner with Tap-to-Attack
-// Sort, Filter, Signal Bars, Attack Handoff
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 namespace WifiScan {
@@ -273,10 +254,10 @@ int getNetworkCount();
 int getFilteredCount();
 
 // Get SSID by index
-String getSSID(int index);
+const char* getSSID(int index);
 
 // Get BSSID by index
-String getBSSID(int index);
+const char* getBSSID(int index);
 
 // Get RSSI by index
 int getRSSI(int index);
@@ -288,7 +269,7 @@ int getChannel(int index);
 int getEncryption(int index);
 
 // Get encryption type as string
-String getEncryptionString(int index);
+const char* getEncryptionString(int index);
 
 // Calculate estimated distance (meters)
 float getEstimatedDistance(int index);
@@ -314,10 +295,14 @@ void clearAttackRequest();
 // Cleanup
 void cleanup();
 
+// Attach drivers (owned by main.cpp)
+void setDisplay(figlicious::bsp::Display& display);
+void setTouch(figlicious::bsp::Touch& touch);
+
 }  // namespace WifiScan
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-// CAPTIVE PORTAL - Credential Harvesting Portal
+// CAPTIVE PORTAL - Credential Harvesting Portal (STUB)
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 namespace CaptivePortal {
@@ -386,10 +371,10 @@ void deleteCredential(int index);
 // Clear all credentials
 void clearAllCredentials();
 
-// Save SSID to EEPROM
+// Save SSID to NVS
 void saveSSID(const char* ssid);
 
-// Load SSID from EEPROM
+// Load SSID from NVS
 void loadSSID();
 
 // Check if user requested exit
@@ -397,6 +382,10 @@ bool isExitRequested();
 
 // Cleanup
 void cleanup();
+
+// Attach drivers (owned by main.cpp)
+void setDisplay(figlicious::bsp::Display& display);
+void setTouch(figlicious::bsp::Touch& touch);
 
 }  // namespace CaptivePortal
 
@@ -443,11 +432,14 @@ void clearDeauthRequest();
 // Cleanup and release WiFi
 void cleanup();
 
+// Attach drivers (owned by main.cpp)
+void setDisplay(figlicious::bsp::Display& display);
+void setTouch(figlicious::bsp::Touch& touch);
+
 }  // namespace StationScan
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 // AUTH FLOOD - 802.11 Authentication Frame Flood Attack
-// Overwhelms AP client table with fake auth requests from random MACs
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 namespace AuthFlood {
@@ -463,6 +455,10 @@ bool isExitRequested();
 
 // Cleanup and release WiFi
 void cleanup();
+
+// Attach drivers (owned by main.cpp)
+void setDisplay(figlicious::bsp::Display& display);
+void setTouch(figlicious::bsp::Touch& touch);
 
 }  // namespace AuthFlood
 

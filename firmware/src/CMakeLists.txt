@@ -41,7 +41,6 @@ if(FIGLICIOUS_ARDUINO_COMPAT)
   target_link_libraries(${COMPONENT_LIB} PRIVATE idf::arduino_foundation)
   target_sources(${COMPONENT_LIB} PRIVATE
     "../good_karma.cpp"
-    "../wifi_fixeruppers.cpp"
   )
 endif()
 
@@ -51,4 +50,5 @@ target_sources(${COMPONENT_LIB} PRIVATE
   "../utils.cpp"
   "../touch_buttons.cpp"
   "../captive_portal.cpp"
+  "../wifi_fixeruppers.cpp"
 )

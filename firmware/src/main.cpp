@@ -22,6 +22,7 @@
 #include "captive_portal.h"
 #include "utils.h"
 #include "touch_buttons.h"
+#include "wifi_fixeruppers.h"
 #include "core/ble/ble_subsystem.hpp"
 #include "core/drone/drone_detect.hpp"
 #include "core/wardriver.hpp"
@@ -1020,6 +1021,22 @@ extern "C" void app_main(void) {
   CollectionsEap::setTouch(touch);
   GoodKarma::setDisplay(display);
   GoodKarma::setTouch(touch);
+  PacketMonitor::setDisplay(display);
+  PacketMonitor::setTouch(touch);
+  BeaconSpammer::setDisplay(display);
+  BeaconSpammer::setTouch(touch);
+  Deauther::setDisplay(display);
+  Deauther::setTouch(touch);
+  AuthFlood::setDisplay(display);
+  AuthFlood::setTouch(touch);
+  DeauthDetect::setDisplay(display);
+  DeauthDetect::setTouch(touch);
+  WifiScan::setDisplay(display);
+  WifiScan::setTouch(touch);
+  StationScan::setDisplay(display);
+  StationScan::setTouch(touch);
+  CaptivePortal::setDisplay(display);
+  CaptivePortal::setTouch(touch);
   touchButtonsSetup(display, touch);
   static app::Runtime runtime;
   if (!runtime.ready()) { ESP_LOGE("FIG2", "runtime allocation failed"); return; }
