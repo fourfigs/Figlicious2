@@ -112,7 +112,10 @@ enum class Action : std::uint8_t {
   Calibrate,
   RestartPrompt,
   ConfirmRestart,
-  CancelRestart
+  CancelRestart,
+  GoingPublic,
+  ConfirmGoingPublic,
+  CancelGoingPublic
 };
 
 inline constexpr int kSettingsCategoryCount = 13;
@@ -194,6 +197,7 @@ struct Snapshot {
   char karmaTarget[33]{};
 
   // GPS fix data (populated by Runtime from GnssCyd2Usb / NmeaParser)
+  bool labOnlyTestsEnabled{true};  // Lab-only test features enabled; set false when "going public"
   bool gpsEnabled{false};          // GPS receiver enabled
   bool gpsHasFix{false};           // GPS has a valid fix
   double gpsLatitude{0.0};         // Decimal degrees
@@ -234,6 +238,7 @@ struct UiState {
   std::uint8_t mapFilter{0};  // retained for legacy action compatibility
   std::uint8_t mapZoom{1};
   bool confirmRestart{false};
+  bool confirmGoingPublic{false};
   bool headerMenuOpen{false};
   bool recentExpanded{true};
   std::uint8_t overviewTab{0};   // 0 Live, 1 All time, 2 Recent

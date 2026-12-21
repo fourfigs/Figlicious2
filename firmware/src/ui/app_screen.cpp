@@ -942,7 +942,7 @@ constexpr const char* kCat9Fields[] = {
 constexpr const char* kCat10Fields[] = {
     "Require dashboard authentication", "Mask identifiers on screen",
     "Exclude private networks from exports", "Allow external data uploads",
-    "Automatically lock dashboard"};
+    "Automatically lock dashboard", "Going Public?"};
 constexpr const char* kCat11Fields[] = {
     "Device name", "Time zone", "Time synchronization", "Diagnostic log level",
     "Check firmware updates", "Export / import configuration",
@@ -958,7 +958,7 @@ struct CategoryDef {
 constexpr CategoryDef kCategoryDefs[kSettingsCategoryCount] = {
     {kCat0Fields, 10}, {kCat1Fields, 9}, {kCat2Fields, 9}, {kCat3Fields, 5},
     {kCat4Fields, 8},  {kCat5Fields, 8}, {kCat6Fields, 8}, {kCat7Fields, 8},
-    {kCat8Fields, 4},  {kCat9Fields, 7}, {kCat10Fields, 5},
+    {kCat8Fields, 4},  {kCat9Fields, 7}, {kCat10Fields, 6},
     {kCat11Fields, 9}, {kCat12Fields, 5}};
 
 constexpr int kApiCount = kSettingsApiCount;
@@ -995,6 +995,8 @@ Action fieldAction(int category, int index) {
   } else if (category == 12) {
     if (index == 4) return Action::GoodKarma;
     if (index == 5) return Action::CollectionsEap;
+  } else if (category == 10 && index == 5) {
+    return Action::GoingPublic;
   }
   return Action::None;
 }
@@ -1155,6 +1157,10 @@ void fieldValue(int category, int index, const Snapshot& snapshot,
         case 1: set("Off"); break;
         case 2: set("Not implemented"); break;
         case 3: set("Off"); break;
+        case 5:
+          set(snapshot.labOnlyTestsEnabled ? "Lab-only tests on"
+                                           : "Lab-only tests off");
+          break;
         default: set("N/A"); break;
       }
       break;
@@ -4389,6 +4395,28 @@ void drawConfirm(Canvas& canvas, const ScreenLayout& layout, const Theme& theme)
   buttonTiny(canvas, confirm, "RESTART", theme, true, true, u);
 }
 
+void drawGoingPublic(Canvas& canvas, const ScreenLayout& layout,
+                     const Theme& theme) {
+  const int u = layout.unit;
+  canvas.clearClip();
+  canvas.fill({0, 0, layout.width, layout.height}, theme.bg);
+  const Rect box = layout.confirmDialog();
+  panel(canvas, box, theme, theme.card, theme.amber);
+  canvas.fill({box.x, box.y, box.w, 3 * u}, theme.amber);
+  canvas.text({box.x + 8 * u, box.y + 8 * u, box.w - 16 * u, 16 * u},
+              "GOING PUBLIC?", theme.ink, theme.card, u, true);
+  canvas.tiny({box.x + 8 * u, box.y + 30 * u, box.w - 16 * u, 12 * u},
+              "Deactivates lab-only test features.", theme.muted, theme.card,
+              u, true);
+  canvas.tiny({box.x + 8 * u, box.y + 44 * u, box.w - 16 * u, 12 * u},
+              "This cannot be undone without NVS reset.", theme.muted,
+              theme.card, u, true);
+  const Rect cancel = layout.confirmButton(false);
+  const Rect confirm = layout.confirmButton(true);
+  buttonTiny(canvas, cancel, "CANCEL", theme, false, true, u);
+  buttonTiny(canvas, confirm, "GO PUBLIC", theme, true, true, u);
+}
+
 }  // namespace
 
 Rect settingsApplyButton(const ScreenLayout& layout, const UiState& ui,
@@ -4486,6 +4514,10 @@ int drawAppScreen(bsp::Display& display, const Snapshot& snapshot,
     drawConfirm(canvas, layout, theme);
     return canvas.error();
   }
+  if (ui.confirmGoingPublic) {
+    drawGoingPublic(canvas, layout, theme);
+    return canvas.error();
+  }
   if (fullRedraw) {
     canvas.fill({0, 0, layout.width, layout.height}, theme.bg);
     drawFooter(canvas, layout, ui.page, theme);
@@ -4514,6 +4546,10 @@ int drawAppScreenContent(bsp::Display& display, const Snapshot& snapshot,
     drawConfirm(canvas, layout, theme);
     return canvas.error();
   }
+  if (ui.confirmGoingPublic) {
+    drawGoingPublic(canvas, layout, theme);
+    return canvas.error();
+  }
   if (redrawFooter) drawFooter(canvas, layout, ui.page, theme);
   // Each page paints its own opaque cards/background strips, so avoid a
   // full-content background clear that would flash on navigation.
@@ -4536,6 +4572,10 @@ int drawAppScreenLive(bsp::Display& display, const Snapshot& snapshot,
   }
   if (ui.confirmRestart) {
     drawConfirm(canvas, layout, theme);
+    return canvas.error();
+  }
+  if (ui.confirmGoingPublic) {
+    drawGoingPublic(canvas, layout, theme);
     return canvas.error();
   }
   if (snapshot.darkTheme != previous.darkTheme)
@@ -4588,6 +4628,10 @@ int drawAppScreenOverviewUpdate(bsp::Display& display, const Snapshot& snapshot,
     drawConfirm(canvas, layout, theme);
     return canvas.error();
   }
+  if (ui.confirmGoingPublic) {
+    drawGoingPublic(canvas, layout, theme);
+    return canvas.error();
+  }
   if (ui.page != Page::Overview)
     return drawAppScreenContent(display, snapshot, ui, false);
 
@@ -4631,6 +4675,10 @@ int drawAppScreenHeaderUpdate(bsp::Display& display,
     drawConfirm(canvas, layout, theme);
     return canvas.error();
   }
+  if (ui.confirmGoingPublic) {
+    drawGoingPublic(canvas, layout, theme);
+    return canvas.error();
+  }
   // Header removed from tabs — nothing to update here.
   return canvas.error();
 }
@@ -4649,6 +4697,10 @@ int drawAppScreenUpdate(bsp::Display& display, const Snapshot& snapshot,
   }
   if (ui.confirmRestart) {
     drawConfirm(canvas, layout, theme);
+    return canvas.error();
+  }
+  if (ui.confirmGoingPublic) {
+    drawGoingPublic(canvas, layout, theme);
     return canvas.error();
   }
   if (mask & kUiDirtyFooter)
@@ -4678,6 +4730,11 @@ Action actionAt(const ScreenLayout& layout, const UiState& ui,
   if (ui.confirmRestart) {
     if (layout.confirmButton(true).contains(x, y)) return Action::ConfirmRestart;
     if (layout.confirmButton(false).contains(x, y)) return Action::CancelRestart;
+    return Action::None;
+  }
+  if (ui.confirmGoingPublic) {
+    if (layout.confirmButton(true).contains(x, y)) return Action::ConfirmGoingPublic;
+    if (layout.confirmButton(false).contains(x, y)) return Action::CancelGoingPublic;
     return Action::None;
   }
   constexpr Action tabs[6] = {Action::TabOverview, Action::TabWardrive,

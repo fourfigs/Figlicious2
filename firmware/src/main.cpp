@@ -131,6 +131,7 @@ class Runtime final {
       if (nvs_get_u8(nvs, "wifi", &value) == ESP_OK) view_.wifiEnabled = value;
       if (nvs_get_u8(nvs, "ble", &value) == ESP_OK) view_.bleEnabled = value;
       if (nvs_get_u8(nvs, "dark", &value) == ESP_OK) view_.darkTheme = value != 0;
+      if (nvs_get_u8(nvs, "labet", &value) == ESP_OK) view_.labOnlyTestsEnabled = value != 0;
       nvs_close(nvs);
     }
     wardriver_.setWifiSubsystem(&wifi_);
@@ -157,6 +158,7 @@ class Runtime final {
     View out;
     if (xSemaphoreTake(mutex_, portMAX_DELAY) == pdTRUE) {
       out = view_;
+      out.labOnlyTestsEnabled = view_.labOnlyTestsEnabled;
       out.gpsEnabled = gpsEnabled_;
       const auto& gstatus = gpsMonitor_.status();
       if (gstatus.lastFix.has_value() && gstatus.lastFix->valid) {
@@ -894,7 +896,8 @@ inline bool snapshotChanged(const figlicious::ui::Snapshot& a,
       a.wardriveActive != b.wardriveActive ||
       a.loraActive != b.loraActive ||
       a.uploadActive != b.uploadActive ||
-      a.batteryPercent != b.batteryPercent) {
+      a.batteryPercent != b.batteryPercent ||
+      a.labOnlyTestsEnabled != b.labOnlyTestsEnabled) {
     return true;
   }
   for (int i = 0; i < figlicious::ui::kMaxDeviceRows; ++i) {
@@ -1313,6 +1316,20 @@ extern "C" void app_main(void) {
           case ui::Action::RestartPrompt: uiState.confirmRestart = true; break;
           case ui::Action::ConfirmRestart: esp_restart(); break;
           case ui::Action::CancelRestart: uiState.confirmRestart = false; break;
+          case ui::Action::GoingPublic: uiState.confirmGoingPublic = true; break;
+          case ui::Action::ConfirmGoingPublic: {
+            uiState.confirmGoingPublic = false;
+            displayedView.labOnlyTestsEnabled = false;
+            nvs_handle_t nvs;
+            if (nvs_open("figlicious", NVS_READWRITE, &nvs) == ESP_OK) {
+              std::uint8_t value = 0;
+              nvs_set_u8(nvs, "labet", value);
+              nvs_commit(nvs);
+              nvs_close(nvs);
+            }
+            break;
+          }
+          case ui::Action::CancelGoingPublic: uiState.confirmGoingPublic = false; break;
           case ui::Action::None: acted = false; break;
         }
         if (acted) {
