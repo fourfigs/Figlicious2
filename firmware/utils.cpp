@@ -4,17 +4,18 @@
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 #include "utils.h"
-#include "shared.h"
 #include "bsp/display.hpp"
 #include "bsp/color.hpp"
 
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <cinttypes>
 
 #include "esp_log.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "esp_private/esp_clk.h"
 #include "nvs_flash.h"
 #include "nvs.h"
 
@@ -22,14 +23,6 @@ namespace {
 
 constexpr const char* kTag = "UTILS";
 constexpr const char* kNvsNamespace = "figlicious";
-
-// Theme color storage (matches legacy utils.cpp defaults)
-uint16_t FIGLICIOUS_MAGENTA = 0x041F;
-uint16_t FIGLICIOUS_HOTPINK = 0xF81F;
-uint16_t FIGLICIOUS_BRIGHT  = 0xF81F;
-uint16_t FIGLICIOUS_VIOLET  = 0x780F;
-uint16_t FIGLICIOUS_CYAN    = 0xF81F;
-uint16_t FIGLICIOUS_GREEN   = 0x780F;
 
 // NVS settings keys
 constexpr const char* kKeyMagic      = "magic";
@@ -49,6 +42,16 @@ constexpr uint16_t kSettingsMagic = 0xCD09;
 
 }  // namespace
 
+// Theme color storage (matches legacy utils.cpp defaults).
+// Defined at global scope to satisfy the extern declarations in utils.h and
+// be usable across translation units.
+uint16_t FIGLICIOUS_MAGENTA = 0x041F;
+uint16_t FIGLICIOUS_HOTPINK = 0xF81F;
+uint16_t FIGLICIOUS_BRIGHT  = 0xF81F;
+uint16_t FIGLICIOUS_VIOLET  = 0x780F;
+uint16_t FIGLICIOUS_CYAN    = 0xF81F;
+uint16_t FIGLICIOUS_GREEN   = 0x780F;
+
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 // DISPLAY HELPERS
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -65,7 +68,7 @@ void drawStatusBar(figlicious::bsp::Display& display) {
 void drawTitleBar(figlicious::bsp::Display& display, const char* title) {
     display.fillRect(0, STATUS_BAR_HEIGHT + 1, SCREEN_WIDTH, 25, FIGLICIOUS_DARK);
     display.drawText(5, STATUS_BAR_HEIGHT + 5, title, FIGLICIOUS_HOTPINK, FIGLICIOUS_DARK, 2);
-    display.drawLine(0, STATUS_BAR_HEIGHT + 26, SCREEN_WIDTH, STATUS_BAR_HEIGHT + 26, FIGLICIOUS_VIOLET);
+    display.fillRect(0, STATUS_BAR_HEIGHT + 26, SCREEN_WIDTH, 1, FIGLICIOUS_VIOLET);
 }
 
 void drawMenuItem(figlicious::bsp::Display& display, int y, const char* text, bool selected) {
@@ -152,11 +155,11 @@ void getElapsedTimeString(char* out, std::size_t out_size, uint32_t startMillis)
     uint32_t now = static_cast<uint32_t>(esp_timer_get_time() / 1000ULL);
     uint32_t elapsed = (now - startMillis) / 1000;
     if (elapsed < 60) {
-        std::snprintf(out, out_size, "%us", elapsed);
+        std::snprintf(out, out_size, "%" PRIu32 "s", elapsed);
     } else if (elapsed < 3600) {
-        std::snprintf(out, out_size, "%um %us", elapsed / 60, elapsed % 60);
+        std::snprintf(out, out_size, "%" PRIu32 "m %" PRIu32 "s", elapsed / 60, elapsed % 60);
     } else {
-        std::snprintf(out, out_size, "%uh %um", elapsed / 3600, (elapsed % 3600) / 60);
+        std::snprintf(out, out_size, "%" PRIu32 "h %" PRIu32 "m", elapsed / 3600, (elapsed % 3600) / 60);
     }
 }
 

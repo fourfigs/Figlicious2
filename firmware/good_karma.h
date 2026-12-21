@@ -12,6 +12,11 @@
 
 #include <cstdint>
 
+namespace figlicious::bsp {
+class Display;
+class Touch;
+}
+
 namespace GoodKarma {
 
 // Initialize — starts probe collection

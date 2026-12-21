@@ -11,7 +11,6 @@
 #include "good_karma.h"
 #include "captive_portal.h"
 #include "touch_buttons.h"
-#include "shared.h"
 #include "utils.h"
 #include "icon.h"
 #include "henny_penny_font.h"
@@ -19,6 +18,7 @@
 #include <cstdio>
 #include <cstdarg>
 #include <cstring>
+#include <cinttypes>
 #include <strings.h>
 
 #include "bsp/display.hpp"
@@ -32,18 +32,17 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-namespace figlicious::bsp {}
 namespace GoodKarma {
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 // DRIVER REFERENCES (owned by main.cpp)
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-static bsp::Display* gDisplay = nullptr;
-static bsp::Touch*   gTouch   = nullptr;
+static figlicious::bsp::Display* gDisplay = nullptr;
+static figlicious::bsp::Touch*   gTouch   = nullptr;
 
-void GoodKarma::setDisplay(bsp::Display& display) { gDisplay = &display; }
-void GoodKarma::setTouch(bsp::Touch& touch)   { gTouch   = &touch; }
+void setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
+void setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 // LOGGING
@@ -387,7 +386,7 @@ static void updateCollectDisplay() {
     // Stats values
     char buf[16];
     fillRect(50, 64, 45, 10, FIGLICIOUS_BLACK);
-    snprintf(buf, sizeof(buf), "%u", totalProbes);
+    snprintf(buf, sizeof(buf), "%" PRIu32, totalProbes);
     drawText(50, 64, buf, FIGLICIOUS_MAGENTA, FIGLICIOUS_BLACK, 1);
 
     fillRect(140, 64, 30, 10, FIGLICIOUS_BLACK);
@@ -395,7 +394,7 @@ static void updateCollectDisplay() {
     drawText(140, 64, buf, FIGLICIOUS_MAGENTA, FIGLICIOUS_BLACK, 1);
 
     fillRect(SCREEN_WIDTH - 15, 64, 15, 10, FIGLICIOUS_BLACK);
-    snprintf(buf, sizeof(buf), "%u", uniqueClients);
+    snprintf(buf, sizeof(buf), "%" PRIu32, uniqueClients);
     drawText(SCREEN_WIDTH - 15, 64, buf, FIGLICIOUS_MAGENTA, FIGLICIOUS_BLACK, 1);
 
     // Channel indicator
@@ -438,7 +437,7 @@ static void updateCollectDisplay() {
                  entry.clientMAC[3], entry.clientMAC[4], entry.clientMAC[5]);
         drawText(200, y, buf, FIGLICIOUS_GUNMETAL, FIGLICIOUS_BLACK, 1);
 
-        drawLine(10, y + lineH - 3, CONTENT_INNER_W, FIGLICIOUS_DARK);
+        drawLine(10, y + lineH - 3, CONTENT_INNER_W, y + lineH - 3, FIGLICIOUS_DARK);
     }
 
     if (ssidCount == 0) {
@@ -502,7 +501,7 @@ static void drawAttackScreen() {
 // PUBLIC API
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-void GoodKarma::setup() {
+void setup() {
     currentPhase = PHASE_COLLECT;
     exitRequested = false;
     selectedSSID = -1;
@@ -522,7 +521,7 @@ void GoodKarma::setup() {
     startCollection();
 }
 
-void GoodKarma::loop() {
+void loop() {
     if (exitRequested) return;
 
     touchButtonsUpdate();
@@ -615,11 +614,11 @@ void GoodKarma::loop() {
     delayMs(10);
 }
 
-bool GoodKarma::isExitRequested() {
+bool isExitRequested() {
     return exitRequested;
 }
 
-void GoodKarma::cleanup() {
+void cleanup() {
     if (currentPhase == PHASE_COLLECT) {
         stopCollection();
     } else {
