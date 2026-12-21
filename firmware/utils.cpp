@@ -7,6 +7,12 @@
 #include "bsp/display.hpp"
 #include "bsp/color.hpp"
 
+// STATUS_BAR_HEIGHT was previously provided by shared.h; define it here to
+// avoid pulling in the shared.h color redefinitions.
+#ifndef STATUS_BAR_HEIGHT
+#define STATUS_BAR_HEIGHT 0
+#endif
+
 #include <cstdio>
 #include <cstring>
 #include <ctime>

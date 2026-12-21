@@ -841,7 +841,7 @@ static void drawAPList() {
         if (ceCurrentPage > 0) {
             drawText(10, navY, "< Prev", C_HOTPINK, C_BLACK, 1);
         }
-        char pgBuf[16];
+        char pgBuf[32];
         snprintf(pgBuf, sizeof(pgBuf), "Pg %d/%d", ceCurrentPage + 1, totalPages);
         int pgW = static_cast<int>(strlen(pgBuf)) * 6;
         drawText((320 - pgW) / 2, navY, pgBuf, C_GUNMETAL, C_BLACK, 1);
