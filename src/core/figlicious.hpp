@@ -13,7 +13,6 @@
 #include "core/common/alert.hpp"
 #include "core/common/clock.hpp"
 #include "core/common/config.hpp"
-#include "core/common/guard.hpp"
 #include "core/common/log.hpp"
 #include "core/common/result.hpp"
 #include "core/common/types.hpp"

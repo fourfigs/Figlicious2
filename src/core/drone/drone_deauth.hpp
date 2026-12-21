@@ -25,7 +25,6 @@
 
 #include "core/common/alert.hpp"
 #include "core/common/clock.hpp"
-#include "core/common/guard.hpp"
 #include "core/common/log.hpp"
 #include "core/common/result.hpp"
 #include "core/common/types.hpp"
@@ -163,11 +162,11 @@ class SimulatedDroneDeauthBackend final : public IDroneDeauthBackend {
 
 class DroneDeauther final {
  public:
-  DroneDeauther(IDroneDeauthBackend* backend, OffensiveGuard* guard, ILogSink* log,
+  DroneDeauther(IDroneDeauthBackend* backend, ILogSink* log,
                 IAlertSink* alerts, IClock* clock)
-      : backend_(backend), guard_(guard), log_(log), alerts_(alerts), clock_(clock) {}
+      : backend_(backend), log_(log), alerts_(alerts), clock_(clock) {}
 
-  Status start(const DroneDeauthConfig& config, const GuardToken& token) {
+  Status start(const DroneDeauthConfig& config) {
     if (backend_ == nullptr) {
       return fail(ErrorCode::NotReady, "no drone deauth backend");
     }
@@ -178,9 +177,6 @@ class DroneDeauther final {
     // target list, channels, and text fields before any radio call.
     if (auto valid = validateDroneDeauthConfig(config); !valid.isOk()) {
       return fail(valid.error.code, valid.error.detail);
-    }
-    if (auto authorized = requireGuard(token); !authorized.isOk()) {
-      return authorized;
     }
 
     auto status = backend_->setup(config);
@@ -252,20 +248,6 @@ class DroneDeauther final {
   void onRestart() noexcept { stats_.restarts += 1; }
 
  private:
-  Status requireGuard(const GuardToken& token) {
-    if (guard_ == nullptr) {
-      return fail(ErrorCode::GuardDenied, "no offensive guard attached");
-    }
-    SystemClock fallback;
-    const IClock& clock = (clock_ != nullptr) ? *clock_ : fallback;
-    const auto decision =
-        guard_->authorize(token, OffensiveCapability::DroneDeauth, clock);
-    if (!decision.allowed) {
-      return fail(decision.reason, decision.detail);
-    }
-    return Status::ok();
-  }
-
   Status fail(ErrorCode code, std::string detail) {
     lastError_ = Error{code, detail};
     logLine(detail);
@@ -321,7 +303,6 @@ class DroneDeauther final {
   }
 
   IDroneDeauthBackend* backend_{nullptr};
-  OffensiveGuard* guard_{nullptr};
   ILogSink* log_{nullptr};
   IAlertSink* alerts_{nullptr};
   IClock* clock_{nullptr};

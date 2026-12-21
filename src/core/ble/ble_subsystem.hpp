@@ -32,7 +32,6 @@
 #include "core/ble/ble_types.hpp"
 #include "core/common/alert.hpp"
 #include "core/common/clock.hpp"
-#include "core/common/guard.hpp"
 #include "core/common/log.hpp"
 #include "core/common/result.hpp"
 
@@ -114,11 +113,10 @@ using BleTxSink = std::function<void(const BleTxEvent&)>;
 
 class BleSubsystem final {
  public:
-  BleSubsystem(IBleRadio* radio, IBleCustomDb* database, OffensiveGuard* guard,
-               ILogSink* log, IAlertSink* alerts, IClock* clock)
+  BleSubsystem(IBleRadio* radio, IBleCustomDb* database, ILogSink* log,
+               IAlertSink* alerts, IClock* clock)
       : radio_(radio),
         database_(database),
-        guard_(guard),
         log_(log),
         alerts_(alerts),
         clock_(clock) {}
@@ -263,14 +261,9 @@ class BleSubsystem final {
     return status;
   }
 
-  Status startBeacon(const BleBeaconConfig& config, const GuardToken& token) {
+  Status startBeacon(const BleBeaconConfig& config) {
     if (auto ready = readyForMode(); !ready.isOk()) {
       return ready;
-    }
-    if (auto authorized =
-            requireGuard(token, OffensiveCapability::BleBeaconSpam);
-        !authorized.isOk()) {
-      return authorized;
     }
     if (auto valid = validateBeaconConfig(config); !valid.isOk()) {
       return valid;
@@ -296,14 +289,9 @@ class BleSubsystem final {
     return status;
   }
 
-  Status startSpoofer(const BleSpooferConfig& config,
-                      const GuardToken& token) {
+  Status startSpoofer(const BleSpooferConfig& config) {
     if (auto ready = readyForMode(); !ready.isOk()) {
       return ready;
-    }
-    if (auto authorized = requireGuard(token, OffensiveCapability::BleSpoofer);
-        !authorized.isOk()) {
-      return authorized;
     }
     if (auto valid = validateSpooferConfig(config); !valid.isOk()) {
       return valid;
@@ -329,14 +317,9 @@ class BleSubsystem final {
     return status;
   }
 
-  Status startPredator(const BlePredatorConfig& config,
-                       const GuardToken& token) {
+  Status startPredator(const BlePredatorConfig& config) {
     if (auto ready = readyForMode(); !ready.isOk()) {
       return ready;
-    }
-    if (auto authorized = requireGuard(token, OffensiveCapability::BlePredator);
-        !authorized.isOk()) {
-      return authorized;
     }
     if (auto valid = validatePredatorConfig(config); !valid.isOk()) {
       return valid;
@@ -362,13 +345,9 @@ class BleSubsystem final {
     return status;
   }
 
-  Status startJammer(const BleJammerConfig& config, const GuardToken& token) {
+  Status startJammer(const BleJammerConfig& config) {
     if (auto ready = readyForMode(); !ready.isOk()) {
       return ready;
-    }
-    if (auto authorized = requireGuard(token, OffensiveCapability::BleJammer);
-        !authorized.isOk()) {
-      return authorized;
     }
     if (auto valid = validateJammerConfig(config); !valid.isOk()) {
       return valid;
@@ -561,20 +540,6 @@ class BleSubsystem final {
     return Status::ok();
   }
 
-  Status requireGuard(const GuardToken& token,
-                      OffensiveCapability capability) {
-    if (guard_ == nullptr) {
-      return fail(ErrorCode::GuardDenied, "no offensive guard attached");
-    }
-    SystemClock fallback;
-    const IClock& clock = (clock_ != nullptr) ? *clock_ : fallback;
-    const auto decision = guard_->authorize(token, capability, clock);
-    if (!decision.allowed) {
-      return fail(decision.reason, decision.detail);
-    }
-    return Status::ok();
-  }
-
   Status stopAll() {
     Status first = Status::ok();
     auto record = [&first](Status status) {
@@ -659,7 +624,6 @@ class BleSubsystem final {
 
   IBleRadio* radio_{nullptr};
   IBleCustomDb* database_{nullptr};
-  OffensiveGuard* guard_{nullptr};
   ILogSink* log_{nullptr};
   IAlertSink* alerts_{nullptr};
   IClock* clock_{nullptr};

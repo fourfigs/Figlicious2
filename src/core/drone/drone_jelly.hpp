@@ -27,7 +27,6 @@
 
 #include "core/common/alert.hpp"
 #include "core/common/clock.hpp"
-#include "core/common/guard.hpp"
 #include "core/common/log.hpp"
 #include "core/common/result.hpp"
 #include "core/common/types.hpp"
@@ -158,11 +157,11 @@ class SimulatedDroneJellyBackend final : public IDroneJellyBackend {
 
 class DroneJelly final {
  public:
-  DroneJelly(IDroneJellyBackend* backend, OffensiveGuard* guard, ILogSink* log,
+  DroneJelly(IDroneJellyBackend* backend, ILogSink* log,
              IAlertSink* alerts, IClock* clock)
-      : backend_(backend), guard_(guard), log_(log), alerts_(alerts), clock_(clock) {}
+      : backend_(backend), log_(log), alerts_(alerts), clock_(clock) {}
 
-  Status start(const DroneJellyConfig& config, const GuardToken& token) {
+  Status start(const DroneJellyConfig& config) {
     if (backend_ == nullptr) {
       return fail(ErrorCode::NotReady, "no drone jelly backend");
     }
@@ -176,9 +175,6 @@ class DroneJelly final {
       // [INFERRED] Band/Barrage use the caller's channel set when supplied;
       // an empty set is left to the backend default.
       logLine("drone jelly band mode using backend default channels");
-    }
-    if (auto authorized = requireGuard(token); !authorized.isOk()) {
-      return authorized;
     }
 
     auto status = backend_->setup(config);
@@ -259,20 +255,6 @@ class DroneJelly final {
   }
 
  private:
-  Status requireGuard(const GuardToken& token) {
-    if (guard_ == nullptr) {
-      return fail(ErrorCode::GuardDenied, "no offensive guard attached");
-    }
-    SystemClock fallback;
-    const IClock& clock = (clock_ != nullptr) ? *clock_ : fallback;
-    const auto decision =
-        guard_->authorize(token, OffensiveCapability::DroneJelly, clock);
-    if (!decision.allowed) {
-      return fail(decision.reason, decision.detail);
-    }
-    return Status::ok();
-  }
-
   Status fail(ErrorCode code, std::string detail) {
     lastError_ = Error{code, detail};
     logLine(detail);
@@ -328,7 +310,6 @@ class DroneJelly final {
   }
 
   IDroneJellyBackend* backend_{nullptr};
-  OffensiveGuard* guard_{nullptr};
   ILogSink* log_{nullptr};
   IAlertSink* alerts_{nullptr};
   IClock* clock_{nullptr};

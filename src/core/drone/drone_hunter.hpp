@@ -19,7 +19,6 @@
 #include "core/common/alert.hpp"
 #include "core/common/clock.hpp"
 #include "core/common/config.hpp"
-#include "core/common/guard.hpp"
 #include "core/common/log.hpp"
 #include "core/common/result.hpp"
 #include "core/drone/drone_deauth.hpp"
@@ -72,13 +71,13 @@ class DroneHunter final {
  public:
   DroneHunter(IRfBackend* rf, IDroneDeauthBackend* deauthBackend,
               IDroneJellyBackend* jellyBackend, IRidSpoofBackend* ridBackend,
-              OffensiveGuard* guard, ILogSink* log, IAlertSink* alerts,
+              ILogSink* log, IAlertSink* alerts,
               IClock* clock)
       : rf_(rf),
         detector_(DroneDetectorConfig{}, log, alerts, clock),
-        deauther_(deauthBackend, guard, log, alerts, clock),
-        jelly_(jellyBackend, guard, log, alerts, clock),
-        ridSpoofer_(ridBackend, guard, log, alerts, clock),
+        deauther_(deauthBackend, log, alerts, clock),
+        jelly_(jellyBackend, log, alerts, clock),
+        ridSpoofer_(ridBackend, log, alerts, clock),
         log_(log),
         clock_(clock) {}
 
@@ -187,11 +186,11 @@ class DroneHunter final {
     return status;
   }
 
-  Status startDeauth(const DroneDeauthConfig& config, const GuardToken& token) {
+  Status startDeauth(const DroneDeauthConfig& config) {
     if (auto idle = requireIdle("Drone Deauth"); !idle.isOk()) {
       return idle;
     }
-    auto status = deauther_.start(config, token);
+    auto status = deauther_.start(config);
     if (!status.isOk()) {
       return status;
     }
@@ -210,11 +209,11 @@ class DroneHunter final {
     return status;
   }
 
-  Status startJelly(const DroneJellyConfig& config, const GuardToken& token) {
+  Status startJelly(const DroneJellyConfig& config) {
     if (auto idle = requireIdle("Drone Jelly"); !idle.isOk()) {
       return idle;
     }
-    auto status = jelly_.start(config, token);
+    auto status = jelly_.start(config);
     if (!status.isOk()) {
       return status;
     }
@@ -234,11 +233,11 @@ class DroneHunter final {
     return status;
   }
 
-  Status startRidSpoof(const RidSpoofConfig& config, const GuardToken& token) {
+  Status startRidSpoof(const RidSpoofConfig& config) {
     if (auto idle = requireIdle("RID Spoof"); !idle.isOk()) {
       return idle;
     }
-    auto status = ridSpoofer_.start(config, token);
+    auto status = ridSpoofer_.start(config);
     if (!status.isOk()) {
       return status;
     }

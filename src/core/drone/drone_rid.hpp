@@ -30,7 +30,6 @@
 
 #include "core/common/alert.hpp"
 #include "core/common/clock.hpp"
-#include "core/common/guard.hpp"
 #include "core/common/log.hpp"
 #include "core/common/result.hpp"
 #include "core/common/types.hpp"
@@ -174,11 +173,11 @@ class SimulatedRidSpoofBackend final : public IRidSpoofBackend {
 
 class DroneRidSpoofer final {
  public:
-  DroneRidSpoofer(IRidSpoofBackend* backend, OffensiveGuard* guard, ILogSink* log,
+  DroneRidSpoofer(IRidSpoofBackend* backend, ILogSink* log,
                   IAlertSink* alerts, IClock* clock)
-      : backend_(backend), guard_(guard), log_(log), alerts_(alerts), clock_(clock) {}
+      : backend_(backend), log_(log), alerts_(alerts), clock_(clock) {}
 
-  Status start(const RidSpoofConfig& config, const GuardToken& token) {
+  Status start(const RidSpoofConfig& config) {
     if (backend_ == nullptr) {
       return fail(ErrorCode::NotReady, "no RID spoof backend");
     }
@@ -187,9 +186,6 @@ class DroneRidSpoofer final {
     }
     if (auto valid = validateRidSpoofConfig(config); !valid.isOk()) {
       return fail(valid.error.code, valid.error.detail);
-    }
-    if (auto authorized = requireGuard(token); !authorized.isOk()) {
-      return authorized;
     }
 
     auto status = backend_->init();
@@ -287,20 +283,6 @@ class DroneRidSpoofer final {
   }
 
  private:
-  Status requireGuard(const GuardToken& token) {
-    if (guard_ == nullptr) {
-      return fail(ErrorCode::GuardDenied, "no offensive guard attached");
-    }
-    SystemClock fallback;
-    const IClock& clock = (clock_ != nullptr) ? *clock_ : fallback;
-    const auto decision =
-        guard_->authorize(token, OffensiveCapability::DroneRidSpoof, clock);
-    if (!decision.allowed) {
-      return fail(decision.reason, decision.detail);
-    }
-    return Status::ok();
-  }
-
   Status fail(ErrorCode code, std::string detail) {
     lastError_ = Error{code, detail};
     logLine(detail);
@@ -352,7 +334,6 @@ class DroneRidSpoofer final {
   }
 
   IRidSpoofBackend* backend_{nullptr};
-  OffensiveGuard* guard_{nullptr};
   ILogSink* log_{nullptr};
   IAlertSink* alerts_{nullptr};
   IClock* clock_{nullptr};

@@ -26,7 +26,6 @@
 
 #include "core/common/alert.hpp"
 #include "core/common/clock.hpp"
-#include "core/common/guard.hpp"
 #include "core/common/log.hpp"
 #include "core/common/result.hpp"
 
@@ -180,10 +179,9 @@ class ISignetWorkflow {
 
 class SignetSubsystem final {
  public:
-  SignetSubsystem(ISignetWorkflow* workflow, OffensiveGuard* guard,
-                  ILogSink* log, IAlertSink* alerts, IClock* clock)
+  SignetSubsystem(ISignetWorkflow* workflow, ILogSink* log,
+                  IAlertSink* alerts, IClock* clock)
       : workflow_(workflow),
-        guard_(guard),
         log_(log),
         alerts_(alerts),
         clock_(clock) {}
@@ -195,9 +193,8 @@ class SignetSubsystem final {
 
   // Arm is the explicit safety stage between Idle and Running. The slices do
   // not define Signet, so the Armed state and this split are [INFERRED]; they
-  // only prevent a backend from being started without a validated config and,
-  // for an offensive workflow, an authorized GuardToken.
-  Status arm(const SignetConfig& config, const GuardToken& token = {}) {
+  // only prevent a backend from being started without a validated config.
+  Status arm(const SignetConfig& config) {
     if (workflow_ == nullptr) {
       return fail(ErrorCode::NotReady, "no Signet workflow attached");
     }
@@ -207,20 +204,6 @@ class SignetSubsystem final {
     if (auto valid = validateSignetConfig(config); !valid.isOk()) {
       lastError_ = valid.error;
       return fail(valid.error.code, valid.error.detail);
-    }
-    if (config.requiresGuard && !config.passiveOnly) {
-      if (guard_ == nullptr) {
-        publishAlert("no offensive guard attached");
-        return fail(ErrorCode::GuardDenied, "no offensive guard attached");
-      }
-      SystemClock fallback;
-      const IClock& clock = (clock_ != nullptr) ? *clock_ : fallback;
-      const auto decision =
-          guard_->authorize(token, OffensiveCapability::SignetWorkflow, clock);
-      if (!decision.allowed) {
-        publishAlert(decision.detail);
-        return fail(decision.reason, decision.detail);
-      }
     }
 
     emitHook(SignetHookPoint::BeforeArm, std::nullopt);
@@ -279,11 +262,11 @@ class SignetSubsystem final {
 
   // Convenience: arm then start. A previously armed workflow is re-armed with
   // the supplied config.
-  Status start(const SignetConfig& config, const GuardToken& token = {}) {
+  Status start(const SignetConfig& config) {
     if (state_ == SignetState::Armed) {
       state_ = SignetState::Idle;
     }
-    auto armed = arm(config, token);
+    auto armed = arm(config);
     if (!armed.isOk()) {
       return armed;
     }
@@ -474,7 +457,6 @@ class SignetSubsystem final {
   }
 
   ISignetWorkflow* workflow_{nullptr};
-  OffensiveGuard* guard_{nullptr};
   ILogSink* log_{nullptr};
   IAlertSink* alerts_{nullptr};
   IClock* clock_{nullptr};

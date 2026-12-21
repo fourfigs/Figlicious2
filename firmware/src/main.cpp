@@ -121,8 +121,8 @@ class Runtime final {
                 message(alert.detail.empty() ? alert.subject.c_str() : alert.detail.c_str());
               }),
               wifiRadio_(queue_), bleRadio_(queue_),
-              wifi_(&wifiRadio_, nullptr, &log_, &alerts_, &clock_),
-              ble_(&bleRadio_, nullptr, nullptr, &log_, &alerts_, &clock_),
+              wifi_(&wifiRadio_, &log_, &alerts_, &clock_),
+              ble_(&bleRadio_, nullptr, &log_, &alerts_, &clock_),
               wardriver_(clock_, &log_, &alerts_),
               drone_(droneConfig(), &log_, &alerts_, &clock_) {
     nvs_handle_t nvs;

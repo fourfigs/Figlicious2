@@ -27,7 +27,6 @@
 #include "core/common/alert.hpp"
 #include "core/common/clock.hpp"
 #include "core/common/config.hpp"
-#include "core/common/guard.hpp"
 #include "core/common/log.hpp"
 #include "core/common/result.hpp"
 #include "core/wifi/wifi_radio.hpp"
@@ -145,9 +144,9 @@ using WifiTxSink = std::function<void(const WifiTxEvent&)>;
 
 class WifiSubsystem final {
  public:
-  WifiSubsystem(IWifiRadio* radio, OffensiveGuard* guard, ILogSink* log,
+  WifiSubsystem(IWifiRadio* radio, ILogSink* log,
                 IAlertSink* alerts, IClock* clock)
-      : radio_(radio), guard_(guard), log_(log), alerts_(alerts), clock_(clock) {}
+      : radio_(radio), log_(log), alerts_(alerts), clock_(clock) {}
 
   void setApSink(WifiApSink sink) { apSink_ = std::move(sink); }
   void setStationSink(WifiStationSink sink) { stationSink_ = std::move(sink); }
@@ -287,15 +286,9 @@ class WifiSubsystem final {
     return status;
   }
 
-  Status startBeaconSpam(const BeaconSpamConfig& config,
-                         const GuardToken& token) {
+  Status startBeaconSpam(const BeaconSpamConfig& config) {
     if (auto ready = readyForMode(WifiMode::BeaconSpammer); !ready.isOk()) {
       return ready;
-    }
-    if (auto authorized =
-            requireGuard(token, OffensiveCapability::WifiBeaconSpam);
-        !authorized.isOk()) {
-      return authorized;
     }
     if (auto valid = validateBeaconSpamConfig(config); !valid.isOk()) {
       return valid;
@@ -321,15 +314,9 @@ class WifiSubsystem final {
     return status;
   }
 
-  Status startDeauther(const WifiDeauthConfig& config,
-                       const GuardToken& token) {
+  Status startDeauther(const WifiDeauthConfig& config) {
     if (auto ready = readyForMode(WifiMode::Deauther); !ready.isOk()) {
       return ready;
-    }
-    if (auto authorized =
-            requireGuard(token, OffensiveCapability::WifiDeauth);
-        !authorized.isOk()) {
-      return authorized;
     }
     if (auto valid = validateDeauthConfig(config); !valid.isOk()) {
       return valid;
@@ -659,20 +646,6 @@ class WifiSubsystem final {
     return Status::ok();
   }
 
-  Status requireGuard(const GuardToken& token,
-                      OffensiveCapability capability) {
-    if (guard_ == nullptr) {
-      return fail(ErrorCode::GuardDenied, "no offensive guard attached");
-    }
-    SystemClock fallback;
-    const IClock& clock = (clock_ != nullptr) ? *clock_ : fallback;
-    const auto decision = guard_->authorize(token, capability, clock);
-    if (!decision.allowed) {
-      return fail(decision.reason, decision.detail);
-    }
-    return Status::ok();
-  }
-
   Status fault(Status status) {
     mode_ = WifiMode::Fault;
     lastError_ = status.error;
@@ -753,7 +726,6 @@ class WifiSubsystem final {
   }
 
   IWifiRadio* radio_{nullptr};
-  OffensiveGuard* guard_{nullptr};
   ILogSink* log_{nullptr};
   IAlertSink* alerts_{nullptr};
   IClock* clock_{nullptr};

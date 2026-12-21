@@ -107,8 +107,6 @@ class IWifiRadio {
   virtual Status stopScan() = 0;
   virtual Status startStationScan(const WifiStationScanConfig& config) = 0;
   virtual Status stopStationScan() = 0;
-
-  // Callers must obtain and validate an OffensiveGuard token first.
   virtual Status startBeaconSpam(const BeaconSpamConfig& config) = 0;
   virtual Status stopBeaconSpam() = 0;
   virtual Status startDeauth(const WifiDeauthConfig& config) = 0;
