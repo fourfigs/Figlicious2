@@ -4,7 +4,7 @@
 // Figlicious2 GPS Module
 // Wraps the ESP-IDF GnssCyd2Usb / NmeaParser infrastructure with the
 // legacy gps_module.h API for backward compatibility.
-// Hardware: GNSS receiver via UART (CYD2USB HaleHound wiring: GPIO1 RX)
+// Hardware: GNSS receiver via UART (CYD2USB GPIO1 RX)
 // Created: 2026-02-19
 
 #pragma once

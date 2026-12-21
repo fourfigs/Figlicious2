@@ -1,4 +1,4 @@
-// GNSS driver for CYD2USB (HaleHound wiring) implementation
+// GNSS driver for CYD2USB implementation
 #include "bsp/gnss_cyd2usb.hpp"
 
 #include <cstring>

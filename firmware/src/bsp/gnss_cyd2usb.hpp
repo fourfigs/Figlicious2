@@ -1,4 +1,4 @@
-// GNSS driver for CYD2USB (HaleHound wiring):
+// GNSS driver for CYD2USB:
 // GNSS TX -> GPIO1 (UART0 RX), receive-only.
 // Requires console handoff: release UART0 from console, use as RX-only.
 #pragma once

@@ -992,10 +992,6 @@ static volatile bool dtTxTaskRunning = false;
 static volatile bool dtTxTaskDone = false;
 static volatile bool dtHeapLow = false;
 
-static int skullFrame = 0;
-
-static const int numSkulls = 8;
-
 static void initAttackMode() {
     esp_wifi_set_mode(WIFI_MODE_NULL);
     delayMs(50);
@@ -1352,7 +1348,6 @@ void setup() {
         initAttackMode();
         packetCount = 0;
         successCount = 0;
-        skullFrame = 0;
         drawAttackScreen();
         targetPreset = false;
         initialized = true;
@@ -1471,7 +1466,6 @@ void loop() {
                     selectedChannel = apList[index].primary;
                     packetCount = 0;
                     successCount = 0;
-                    skullFrame = 0;
                     if (!inAttackMode) initAttackMode();
                     drawAttackScreen();
                     delayMs(100);
@@ -1535,7 +1529,6 @@ void loop() {
                         packetCount = 0;
                         successCount = 0;
                         consecutiveFailures = 0;
-                        skullFrame = 0;
                         attackRunning = true;
                         startDeauthTask();
                     } else {
@@ -1561,7 +1554,6 @@ void loop() {
                 packetCount = 0;
                 successCount = 0;
                 consecutiveFailures = 0;
-                skullFrame = 0;
                 attackRunning = true;
                 startDeauthTask();
             } else {
@@ -1600,11 +1592,6 @@ void loop() {
                 attackRunning = false;
                 drawAttackScreen();
                 return;
-            }
-            static uint32_t lastSkullUpdate = 0;
-            if (now - lastSkullUpdate >= 100) {
-                skullFrame = (skullFrame + 1) % numSkulls;
-                lastSkullUpdate = now;
             }
             static uint32_t lastStatsUpdate = 0;
             if (now - lastStatsUpdate >= 500) {

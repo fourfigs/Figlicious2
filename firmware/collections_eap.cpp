@@ -135,16 +135,8 @@ static bool savedHandshake = false;
 static bool notifiedCapture = false;  // Alert + auto-save fired for this capture
 static unsigned long scanReturnTime = 0;  // Timestamp when we returned to scan from capture
 
-// Deauth spinner — skull loading animation with FIGlicious gradient
+// Deauth spinner — Figlicious logo pulse animation
 static int deauthAnimFrame = 0;
-static const unsigned char* skullFrames[] = {
-    bitmap_icon_skull_loading_1,  bitmap_icon_skull_loading_2,
-    bitmap_icon_skull_loading_3,  bitmap_icon_skull_loading_4,
-    bitmap_icon_skull_loading_5,  bitmap_icon_skull_loading_6,
-    bitmap_icon_skull_loading_7,  bitmap_icon_skull_loading_8,
-    bitmap_icon_skull_loading_9,  bitmap_icon_skull_loading_10
-};
-#define SKULL_FRAME_COUNT 10
 // Red gradient: very dark red → very bright red
 static const uint16_t gradientColors[] = {
     0x2000,  // Nearly black red
@@ -931,7 +923,7 @@ static void drawCaptureScreen() {
 
     drawRoundRect(CE_DEAUTH_X, CE_DEAUTH_Y, CE_DEAUTH_W, CE_DEAUTH_H, 6, C_HOTPINK);
     drawRoundRect(CE_DEAUTH_X + 1, CE_DEAUTH_Y + 1, CE_DEAUTH_W - 2, CE_DEAUTH_H - 2, 5, C_HOTPINK);
-    drawMonoIcon(CE_DEAUTH_X + 8, CE_DEAUTH_Y + 8, bitmap_icon_skull_wifi, C_HOTPINK);
+    drawMonoIcon(CE_DEAUTH_X + 8, CE_DEAUTH_Y + 8, bitmap_icon_figlicious_logo, C_HOTPINK);
     drawText(CE_DEAUTH_X + 30, CE_DEAUTH_Y + 12, "DEAUTH", C_HOTPINK, C_BLACK, 1);
 
     drawRoundRect(CE_SAVE_X, CE_SAVE_Y, CE_SAVE_W, CE_SAVE_H, 6, C_GUNMETAL);
@@ -1007,7 +999,7 @@ static void updateCaptureDisplay() {
         drawText(10, 234, "Tap SAVE for hashcat file", C_MAGENTA, C_BLACK, 1);
     } else if (deauthRunning) {
         uint16_t color = gradientColors[deauthAnimFrame % GRADIENT_COUNT];
-        drawMonoIcon(10, 205, skullFrames[deauthAnimFrame % SKULL_FRAME_COUNT], color);
+        drawMonoIcon(10, 205, bitmap_icon_figlicious_logo, color);
         drawText(32, 207, "DEAUTHING", color, C_BLACK, 2);
         char burstBuf[48];
         snprintf(burstBuf, sizeof(burstBuf), "CH:%d  %d frames/burst",
@@ -1188,13 +1180,13 @@ void loop() {
                 drawRoundRect(CE_DEAUTH_X, CE_DEAUTH_Y, CE_DEAUTH_W, CE_DEAUTH_H, 6, C_MAGENTA);
                 drawRoundRect(CE_DEAUTH_X + 1, CE_DEAUTH_Y + 1, CE_DEAUTH_W - 2, CE_DEAUTH_H - 2, 5, C_MAGENTA);
                 fillRoundRect(CE_DEAUTH_X + 2, CE_DEAUTH_Y + 2, CE_DEAUTH_W - 4, CE_DEAUTH_H - 4, 4, C_MAGENTA);
-                drawMonoIcon(CE_DEAUTH_X + 8, CE_DEAUTH_Y + 8, bitmap_icon_skull_wifi, C_BLACK);
+                drawMonoIcon(CE_DEAUTH_X + 8, CE_DEAUTH_Y + 8, bitmap_icon_figlicious_logo, C_BLACK);
                 drawText(CE_DEAUTH_X + 30, CE_DEAUTH_Y + 12, "STOP", C_BLACK, C_MAGENTA, 1);
                 lastDeauthSend = 0;
             } else {
                 drawRoundRect(CE_DEAUTH_X, CE_DEAUTH_Y, CE_DEAUTH_W, CE_DEAUTH_H, 6, C_HOTPINK);
                 drawRoundRect(CE_DEAUTH_X + 1, CE_DEAUTH_Y + 1, CE_DEAUTH_W - 2, CE_DEAUTH_H - 2, 5, C_HOTPINK);
-                drawMonoIcon(CE_DEAUTH_X + 8, CE_DEAUTH_Y + 8, bitmap_icon_skull_wifi, C_HOTPINK);
+                drawMonoIcon(CE_DEAUTH_X + 8, CE_DEAUTH_Y + 8, bitmap_icon_figlicious_logo, C_HOTPINK);
                 drawText(CE_DEAUTH_X + 30, CE_DEAUTH_Y + 12, "DEAUTH", C_HOTPINK, C_BLACK, 1);
             }
             delayMs(200);

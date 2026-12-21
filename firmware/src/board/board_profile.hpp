@@ -111,11 +111,11 @@ struct BoardProfile {
   // GNSS UART configuration (board-specific)
   int gnssRxGpio{kNoPin};      // RX from GNSS TX
   int gnssTxGpio{kNoPin};      // TX to GNSS RX (kNoPin if RX-only)
-  bool gnssUsesConsoleUart{false}; // true for CYD2USB-HaleHound (UART0 handoff)
+  bool gnssUsesConsoleUart{false}; // true for CYD2USB (UART0 handoff)
 };
 
 // Classic ESP32-2432S028R: single micro-USB, ILI9341, XPT2046.
-// GNSS: UART0 RX-only on GPIO1 (HaleHound wiring) — requires console handoff.
+// GNSS: UART0 RX-only on GPIO1 — requires console handoff.
 inline constexpr BoardProfile kEsp32_2432S028R{
     "esp32-2432s028r",
     "ESP32-2432S028R (classic CYD)",
@@ -150,7 +150,7 @@ inline constexpr BoardProfile kEsp32_2432S028R{
     26, // speaker
     4u * 1024u * 1024u, // flashBytes
     false, // hasPsram
-    1,   // gnssRxGpio: GPIO1 (UART0 RX) for HaleHound wiring
+    1,   // gnssRxGpio: GPIO1 (UART0 RX)
     kNoPin, // gnssTxGpio: RX-only
     true,  // gnssUsesConsoleUart
 };
@@ -193,7 +193,7 @@ inline constexpr BoardProfile kEsp32_2432S028DualUsb{
     26,
     4u * 1024u * 1024u, // flashBytes
     false, // hasPsram
-    1,       // gnssRxGpio: GPIO1 (UART0 RX) for HaleHound wiring
+    1,       // gnssRxGpio: GPIO1 (UART0 RX)
     kNoPin,  // gnssTxGpio: RX-only
     true,    // gnssUsesConsoleUart
 };
@@ -235,7 +235,7 @@ inline constexpr BoardProfile kEsp32_2432S028C{
     26,
     4u * 1024u * 1024u, // flashBytes
     false, // hasPsram
-    1,       // gnssRxGpio: GPIO1 (UART0 RX) for HaleHound wiring
+    1,       // gnssRxGpio: GPIO1 (UART0 RX)
     kNoPin,  // gnssTxGpio: RX-only
     true,    // gnssUsesConsoleUart
 };
