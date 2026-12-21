@@ -2,40 +2,55 @@
 #define UTILS_H
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-// Figlicious2 Utilities - Display Helpers
-// Minimal support header for Good Karma module
+// Figlicious2 Utilities - Display Helpers (Pure ESP-IDF)
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-#include <Arduino.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
+
 #include "cyd_config.h"
-#include "touch_buttons.h"
-#include "nosifer_font.h"
+#include "henny_penny_font.h"
+#include "icon.h"
 
-// External TFT object
-extern class TFT_eSPI tft;
+namespace figlicious::bsp {
+class Display;
+}
 
-// Display helper functions
-void clearScreen();
-void drawStatusBar();
-void drawTitleBar(const char* title);
-void drawMenuItem(int y, const char* text, bool selected);
-void drawProgressBar(int x, int y, int width, int height, int percent, uint16_t color);
-void drawCenteredText(int y, const char* text, uint16_t color, int size);
+// Theme colors (RGB565). Defined in utils.cpp.
+extern uint16_t FIGLICIOUS_MAGENTA;
+extern uint16_t FIGLICIOUS_HOTPINK;
+extern uint16_t FIGLICIOUS_BRIGHT;
+extern uint16_t FIGLICIOUS_VIOLET;
+extern uint16_t FIGLICIOUS_CYAN;
+extern uint16_t FIGLICIOUS_GREEN;
 
-// Glitch text - chromatic aberration with Nosifer horror font
-void drawGlitchText(int y, const char* text, const GFXfont* font);
-void drawGlitchTitle(int y, const char* text);
-void drawGlitchStatus(int y, const char* text, uint16_t color);
+const uint16_t FIGLICIOUS_DARK   = 0x2841;
+const uint16_t FIGLICIOUS_BLACK  = 0x0000;
+const uint16_t FIGLICIOUS_GUNMETAL = 0x18E3;
 
-// String utilities
-String truncateString(const String& str, int maxChars);
-String formatFrequency(float mhz);
-String formatRSSI(int rssi);
+// Display helper functions — take a Display& so they don't depend on a global tft.
+void clearScreen(figlicious::bsp::Display& display);
+void drawStatusBar(figlicious::bsp::Display& display);
+void drawTitleBar(figlicious::bsp::Display& display, const char* title);
+void drawMenuItem(figlicious::bsp::Display& display, int y, const char* text, bool selected);
+void drawProgressBar(figlicious::bsp::Display& display, int x, int y, int width,
+                     int height, int percent, uint16_t color);
+void drawCenteredText(figlicious::bsp::Display& display, int y, const char* text,
+                      uint16_t color, int size);
+void drawGlitchText(figlicious::bsp::Display& display, int y, const char* text);
+void drawGlitchTitle(figlicious::bsp::Display& display, int y, const char* text);
+void drawGlitchStatus(figlicious::bsp::Display& display, int y, const char* text,
+                      uint16_t color);
 
-// Timing utilities
-String getElapsedTimeString(uint32_t startMillis);
+// String utilities (no Arduino String)
+int truncateString(char* out, std::size_t out_size, const char* str, int maxChars);
+void formatFrequency(char* out, std::size_t out_size, float mhz);
+void formatRSSI(char* out, std::size_t out_size, int rssi);
+void getElapsedTimeString(char* out, std::size_t out_size, uint32_t startMillis);
 
-// EEPROM / storage helpers
+// EEPROM / storage helpers — now NVS-based
 void saveSettings();
 void loadSettings();
 void applyColorOrder();

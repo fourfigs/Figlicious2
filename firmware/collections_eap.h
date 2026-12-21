@@ -8,7 +8,12 @@
 // Created: 2026-02-16
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-#include <Arduino.h>
+#include <cstdint>
+
+namespace figlicious::bsp {
+class Display;
+class Touch;
+}
 
 namespace CollectionsEap {
 
@@ -23,6 +28,11 @@ bool isExitRequested();
 
 // Cleanup — stop promiscuous, release WiFi
 void cleanup();
+
+// Attach the display and touch drivers owned by main.cpp.
+// Call before setup().
+void setDisplay(figlicious::bsp::Display& display);
+void setTouch(figlicious::bsp::Touch& touch);
 
 }  // namespace CollectionsEap
 

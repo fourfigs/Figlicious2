@@ -6,7 +6,12 @@
 // 16x16 PROGMEM icons used by the Good Karma module
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+#if defined(__AVR__)
 #include <avr/pgmspace.h>
+#else
+// ESP-IDF: PROGMEM is a no-op (const data already resides in flash)
+#define PROGMEM
+#endif
 
 // 'go_back', 16x16px
 const unsigned char bitmap_icon_go_back [] PROGMEM = {

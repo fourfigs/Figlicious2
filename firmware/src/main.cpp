@@ -17,6 +17,11 @@
 #include "bsp/sd_card.hpp"
 #include "bsp/touch.hpp"
 #include "ui/app_screen.hpp"
+#include "collections_eap.h"
+#include "good_karma.h"
+#include "captive_portal.h"
+#include "utils.h"
+#include "touch_buttons.h"
 #include "core/ble/ble_subsystem.hpp"
 #include "core/drone/drone_detect.hpp"
 #include "core/wardriver.hpp"
@@ -28,10 +33,6 @@
 #include "freertos/task.h"
 #include "nvs.h"
 #include "nvs_flash.h"
-
-#ifdef FIGLICIOUS_ARDUINO_COMPAT
-#include "arduino_foundation.hpp"
-#endif
 
 void runDiagnostics(void);
 
@@ -976,13 +977,6 @@ extern "C" void app_main(void) {
     err = nvs_flash_init();
   }
   if (err != ESP_OK) ESP_LOGW("FIG2", "NVS unavailable: %s", esp_err_to_name(err));
-#ifdef FIGLICIOUS_ARDUINO_COMPAT
-  if (err != ESP_OK) {
-    ESP_LOGE("FIG2", "Arduino initialization requires NVS");
-    return;
-  }
-  app::initializeArduino();
-#endif
   // Initialize both SPI DMA buses before drawing, so SD setup or failure
   // cleanup cannot reset the display's active DMA channel.
   bsp::SdCard sd;
@@ -1022,6 +1016,11 @@ extern "C" void app_main(void) {
     else
       ESP_LOGW("FIG2", "touch calibration failed");
   }
+  CollectionsEap::setDisplay(display);
+  CollectionsEap::setTouch(touch);
+  GoodKarma::setDisplay(display);
+  GoodKarma::setTouch(touch);
+  touchButtonsSetup(display, touch);
   static app::Runtime runtime;
   if (!runtime.ready()) { ESP_LOGE("FIG2", "runtime allocation failed"); return; }
   runtime.setSd(sdReady);
@@ -1196,14 +1195,10 @@ extern "C" void app_main(void) {
           }
           case ui::Action::Export: runtime.send(app::Command::Export); break;
           case ui::Action::GoodKarma: 
-#ifdef FIGLICIOUS_ARDUINO_COMPAT
             uiState.page = ui::Page::GoodKarma; 
-#endif
             break;
           case ui::Action::CollectionsEap: 
-#ifdef FIGLICIOUS_ARDUINO_COMPAT
             uiState.page = ui::Page::CollectionsEap; 
-#endif
             break;
           case ui::Action::KarmaPrevious:
 #ifdef FIGLICIOUS_ARDUINO_COMPAT
@@ -1394,6 +1389,14 @@ extern "C" void app_main(void) {
     }
     if (uiState.page != pageBeforeInput) {
 #ifdef FIGLICIOUS_ARDUINO_COMPAT
+      if (pageBeforeInput == ui::Page::Gps &&
+          uiState.page != ui::Page::Gps) {
+        // GPS page exit: nothing to clean up (GNSS driver keeps running)
+      } else if (uiState.page == ui::Page::Gps &&
+                 pageBeforeInput != ui::Page::Gps) {
+        // GPS page entry: nothing to set up (GNSS driver already running)
+      }
+#endif
       if (pageBeforeInput == ui::Page::GoodKarma &&
           uiState.page != ui::Page::GoodKarma) {
         GoodKarma::cleanup();
@@ -1408,28 +1411,17 @@ extern "C" void app_main(void) {
                  pageBeforeInput != ui::Page::CollectionsEap) {
         CollectionsEap::setup();
       }
-      if (pageBeforeInput == ui::Page::Gps &&
-          uiState.page != ui::Page::Gps) {
-        // GPS page exit: nothing to clean up (GNSS driver keeps running)
-      } else if (uiState.page == ui::Page::Gps &&
-                 pageBeforeInput != ui::Page::Gps) {
-        // GPS page entry: nothing to set up (GNSS driver already running)
-      }
-#endif
       ui::clampScroll(layout, uiState, displayedView);
     }
     wasPressed = sample.pressed;
     const TickType_t now = xTaskGetTickCount();
     if (uiState.page == ui::Page::GoodKarma) {
-#ifdef FIGLICIOUS_ARDUINO_COMPAT
       GoodKarma::loop();
       lastDraw = now;
       vTaskDelay(pdMS_TO_TICKS(50));
       continue;
-#endif
     }
     if (uiState.page == ui::Page::CollectionsEap) {
-#ifdef FIGLICIOUS_ARDUINO_COMPAT
       CollectionsEap::loop();
       if (CollectionsEap::isExitRequested()) {
         CollectionsEap::cleanup();
@@ -1441,7 +1433,6 @@ extern "C" void app_main(void) {
       lastDraw = now;
       vTaskDelay(pdMS_TO_TICKS(50));
       continue;
-#endif
     }
     const auto nextView = runtime.snapshot();
     bool shouldDraw = false;

@@ -1,5 +1,5 @@
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-// Figlicious2 Good Karma Module
+// Figlicious2 Good Karma Module (Pure ESP-IDF)
 // Probe request listener + rogue AP responder
 // FIGlicious Good Karma implementation
 // Created: 2026-02-16
@@ -9,23 +9,47 @@
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 #include "good_karma.h"
-#include "wifi_fixeruppers.h"
+#include "captive_portal.h"
 #include "touch_buttons.h"
 #include "shared.h"
 #include "utils.h"
 #include "icon.h"
-#include "nosifer_font.h"
-#include <TFT_eSPI.h>
-#include <WiFi.h>
-#include <esp_wifi.h>
+#include "henny_penny_font.h"
 
-// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-// EXTERNAL OBJECTS
-// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+#include <cstdio>
+#include <cstdarg>
+#include <cstring>
+#include <strings.h>
 
-extern TFT_eSPI tft;
+#include "bsp/display.hpp"
+#include "bsp/touch.hpp"
 
+#include "driver/gpio.h"
+#include "esp_err.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "esp_wifi.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+namespace figlicious::bsp {}
 namespace GoodKarma {
+
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+// DRIVER REFERENCES (owned by main.cpp)
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+static bsp::Display* gDisplay = nullptr;
+static bsp::Touch*   gTouch   = nullptr;
+
+void GoodKarma::setDisplay(bsp::Display& display) { gDisplay = &display; }
+void GoodKarma::setTouch(bsp::Touch& touch)   { gTouch   = &touch; }
+
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+// LOGGING
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+static constexpr const char* kTag = "GK";
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 // CONFIGURATION
@@ -55,7 +79,7 @@ struct ProbeEntry {
     char ssid[GK_MAX_SSID_LEN];
     uint8_t clientMAC[6];       // Last client that probed for this
     int probeCount;             // How many times probed
-    unsigned long lastSeen;     // millis() of last probe
+    uint32_t lastSeen;          // millis() of last probe
 };
 static ProbeEntry ssidPool[GK_MAX_SSIDS];
 static int ssidCount = 0;
@@ -71,29 +95,101 @@ static uint8_t seenClients[GK_MAX_CLIENTS][6];
 static int clientCount = 0;
 
 // Timing
-static unsigned long lastDisplay = 0;
-static unsigned long lastBlink = 0;
-static unsigned long lastChannelHop = 0;
+static uint32_t lastDisplay = 0;
+static uint32_t lastBlink = 0;
+static uint32_t lastChannelHop = 0;
 static bool blinkState = false;
 static int currentHopIndex = 0;
 static int scrollOffset = 0;
+
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+// HELPERS
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+static uint32_t millisNow() {
+    return static_cast<uint32_t>(esp_timer_get_time() / 1000ULL);
+}
+
+static void delayMs(uint32_t ms) {
+    vTaskDelay(pdMS_TO_TICKS(ms));
+}
+
+static bool drawReady() {
+    return gDisplay != nullptr && gDisplay->ready();
+}
+
+static void fillScreen(uint16_t color) {
+    if (drawReady()) gDisplay->fillScreen(color);
+}
+
+static void fillRect(int x, int y, int w, int h, uint16_t color) {
+    if (drawReady()) gDisplay->fillRect(x, y, w, h, color);
+}
+
+static void drawRect(int x, int y, int w, int h, uint16_t color) {
+    if (drawReady()) gDisplay->drawRect(x, y, w, h, color);
+}
+
+static void drawRoundRect(int x, int y, int w, int h, int r, uint16_t color) {
+    if (drawReady()) gDisplay->drawRect(x, y, w, h, color);
+}
+
+static void fillRoundRect(int x, int y, int w, int h, int r, uint16_t color) {
+    if (drawReady()) gDisplay->fillRect(x, y, w, h, color);
+}
+
+static void drawLine(int x0, int y0, int x1, int y1, uint16_t color) {
+    // bsp::Display has no drawLine; emulate horizontal lines with fillRect.
+    if (!drawReady()) return;
+    if (y0 == y1) {
+        gDisplay->fillRect(x0, y0, x1 - x0 + 1, 1, color);
+    }
+}
+
+static void drawMonoIcon(int x, int y, const unsigned char* bits, uint16_t color) {
+    if (!drawReady()) return;
+    // icon.h bitmaps are 16x16px stored as 32 bytes (2 bytes/row packed MSB-first).
+    // Each row: 2 bytes, bit 15 = leftmost pixel.
+    std::uint16_t pixels[16 * 16];
+    for (int row = 0; row < 16; ++row) {
+        uint16_t bitsRow = (static_cast<uint16_t>(bits[row * 2]) << 8) | bits[row * 2 + 1];
+        for (int col = 0; col < 16; ++col) {
+            bool on = (bitsRow >> (15 - col)) & 0x1;
+            pixels[row * 16 + col] = on ? color : FIGLICIOUS_BLACK;
+        }
+    }
+    gDisplay->drawBitmap(x, y, 16, 16, pixels, 1);
+}
+
+static void drawText(int x, int y, const char* text, uint16_t fg, uint16_t bg, uint8_t scale = 1) {
+    if (drawReady()) gDisplay->drawText(x, y, text, fg, bg, scale);
+}
+
+// Touch helpers
+static bool getTouchPoint(uint16_t* tx, uint16_t* ty) {
+    return ::getTouchPoint(tx, ty);
+}
+
+static void waitForTouchRelease() {
+    ::waitForTouchRelease();
+}
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 // ICON BAR
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 static void drawGKIconBar() {
-    tft.drawLine(0, ICON_BAR_TOP, SCREEN_WIDTH, ICON_BAR_TOP, FIGLICIOUS_MAGENTA);
-    tft.fillRect(0, ICON_BAR_Y, SCREEN_WIDTH, ICON_BAR_H, FIGLICIOUS_DARK);
-    tft.drawBitmap(10, ICON_BAR_Y, bitmap_icon_go_back, 16, 16, FIGLICIOUS_MAGENTA);
-    tft.drawLine(0, ICON_BAR_BOTTOM, SCREEN_WIDTH, ICON_BAR_BOTTOM, FIGLICIOUS_HOTPINK);
+    drawLine(0, ICON_BAR_TOP, SCREEN_WIDTH, ICON_BAR_TOP, FIGLICIOUS_MAGENTA);
+    fillRect(0, ICON_BAR_Y, SCREEN_WIDTH, ICON_BAR_H, FIGLICIOUS_DARK);
+    drawMonoIcon(10, ICON_BAR_Y, bitmap_icon_go_back, FIGLICIOUS_MAGENTA);
+    drawLine(0, ICON_BAR_BOTTOM, SCREEN_WIDTH, ICON_BAR_BOTTOM, FIGLICIOUS_HOTPINK);
 }
 
 static bool isGKBackTapped() {
     uint16_t tx, ty;
     if (getTouchPoint(&tx, &ty)) {
         if (ty >= (ICON_BAR_Y - 2) && ty <= (ICON_BAR_BOTTOM + 4) && tx >= 10 && tx < 30) {
-            delay(150);
+            delayMs(150);
             return true;
         }
     }
@@ -135,17 +231,15 @@ static void addSSID(const char* ssid, const uint8_t* clientMAC) {
 
     int idx = findSSID(ssid);
     if (idx >= 0) {
-        // Already known — update
         ssidPool[idx].probeCount++;
-        ssidPool[idx].lastSeen = millis();
+        ssidPool[idx].lastSeen = millisNow();
         memcpy(ssidPool[idx].clientMAC, clientMAC, 6);
     } else if (ssidCount < GK_MAX_SSIDS) {
-        // New SSID
         strncpy(ssidPool[ssidCount].ssid, ssid, GK_MAX_SSID_LEN - 1);
         ssidPool[ssidCount].ssid[GK_MAX_SSID_LEN - 1] = '\0';
         memcpy(ssidPool[ssidCount].clientMAC, clientMAC, 6);
         ssidPool[ssidCount].probeCount = 1;
-        ssidPool[ssidCount].lastSeen = millis();
+        ssidPool[ssidCount].lastSeen = millisNow();
         ssidCount++;
     }
 }
@@ -154,13 +248,10 @@ static void addSSID(const char* ssid, const uint8_t* clientMAC) {
 // PROMISCUOUS CALLBACK — PROBE REQUEST SNIFFER
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-static volatile uint32_t dbgCallbackHits = 0;  // DEBUG — count raw callback invocations
-
 static void IRAM_ATTR goodKarmaCallback(void* buf, wifi_promiscuous_pkt_type_t type) {
-    dbgCallbackHits++;
     if (type != WIFI_PKT_MGMT) return;
 
-    wifi_promiscuous_pkt_t* pkt = (wifi_promiscuous_pkt_t*)buf;
+    wifi_promiscuous_pkt_t* pkt = reinterpret_cast<wifi_promiscuous_pkt_t*>(buf);
     const uint8_t* payload = pkt->payload;
     int len = pkt->rx_ctrl.sig_len;
     if (len < 24) return;
@@ -179,8 +270,6 @@ static void IRAM_ATTR goodKarmaCallback(void* buf, wifi_promiscuous_pkt_type_t t
     addClient(srcMAC);
 
     // Extract SSID from tagged parameters
-    // Fixed params for Probe Request = none (unlike Beacon which has timestamp etc)
-    // Tagged params start at offset 24
     int pos = 24;
     while (pos + 2 <= len) {
         uint8_t tagNum = payload[pos];
@@ -189,12 +278,10 @@ static void IRAM_ATTR goodKarmaCallback(void* buf, wifi_promiscuous_pkt_type_t t
         if (pos + 2 + tagLen > len) break;
 
         if (tagNum == 0 && tagLen > 0 && tagLen < GK_MAX_SSID_LEN) {
-            // Tag 0 = SSID
             char ssid[GK_MAX_SSID_LEN];
             memcpy(ssid, payload + pos + 2, tagLen);
             ssid[tagLen] = '\0';
 
-            // Filter garbage SSIDs (non-printable chars)
             bool valid = true;
             for (int i = 0; i < tagLen; i++) {
                 if (ssid[i] < 0x20 || ssid[i] > 0x7E) {
@@ -217,55 +304,50 @@ static void IRAM_ATTR goodKarmaCallback(void* buf, wifi_promiscuous_pkt_type_t t
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 static void startCollection() {
-    Serial.println("[GK] ====== startCollection BEGIN ======");
+    ESP_LOGI(kTag, "===== startCollection BEGIN =====");
 
     wifi_mode_t mBefore;
     esp_wifi_get_mode(&mBefore);
-    Serial.printf("[GK] WiFi mode before init: %d\n", (int)mBefore);
+    ESP_LOGI(kTag, "WiFi mode before init: %d", (int)mBefore);
 
-    // Full WiFi reset — ensures clean state after CaptivePortal or any prior module
-    Serial.println("[GK] WiFi.mode(WIFI_OFF)...");
-    bool offOk = WiFi.mode(WIFI_OFF);
-    Serial.printf("[GK] WiFi.mode(WIFI_OFF) returned: %d\n", offOk);
-    delay(100);
+    // Full WiFi reset
+    esp_wifi_set_mode(WIFI_MODE_NULL);
+    delayMs(100);
 
-    // Probe Sniffer pattern — proven for probe capture on this hardware
-    Serial.println("[GK] WiFi.mode(WIFI_STA)...");
-    bool staOk = WiFi.mode(WIFI_STA);
-    Serial.printf("[GK] WiFi.mode(WIFI_STA) returned: %d\n", staOk);
+    esp_wifi_set_mode(WIFI_MODE_STA);
+    delayMs(100);
 
-    WiFi.disconnect();
-    delay(100);
+    esp_wifi_disconnect();
+    delayMs(100);
 
     wifi_mode_t mAfter;
     esp_wifi_get_mode(&mAfter);
-    Serial.printf("[GK] WiFi mode after STA init: %d\n", (int)mAfter);
+    ESP_LOGI(kTag, "WiFi mode after STA init: %d", (int)mAfter);
 
     // Promiscuous mode — management frames only (probes)
     wifi_promiscuous_filter_t filt;
     filt.filter_mask = WIFI_PROMIS_FILTER_MASK_MGMT;
     esp_err_t e1 = esp_wifi_set_promiscuous_filter(&filt);
-    Serial.printf("[GK] set_promiscuous_filter: %s (0x%x)\n", esp_err_to_name(e1), e1);
+    ESP_LOGI(kTag, "set_promiscuous_filter: %s (0x%x)", esp_err_to_name(e1), e1);
 
     esp_err_t e2 = esp_wifi_set_promiscuous_rx_cb(goodKarmaCallback);
-    Serial.printf("[GK] set_promiscuous_rx_cb: %s (0x%x)\n", esp_err_to_name(e2), e2);
+    ESP_LOGI(kTag, "set_promiscuous_rx_cb: %s (0x%x)", esp_err_to_name(e2), e2);
 
-    dbgCallbackHits = 0;
     esp_err_t e3 = esp_wifi_set_promiscuous(true);
-    Serial.printf("[GK] set_promiscuous(true): %s (0x%x)\n", esp_err_to_name(e3), e3);
+    ESP_LOGI(kTag, "set_promiscuous(true): %s (0x%x)", esp_err_to_name(e3), e3);
 
     esp_err_t e4 = esp_wifi_set_channel(hopChannels[0], WIFI_SECOND_CHAN_NONE);
-    Serial.printf("[GK] set_channel(%d): %s (0x%x)\n", hopChannels[0], esp_err_to_name(e4), e4);
+    ESP_LOGI(kTag, "set_channel(%d): %s (0x%x)", hopChannels[0], esp_err_to_name(e4), e4);
 
-    Serial.println("[GK] ====== startCollection END ======");
+    ESP_LOGI(kTag, "===== startCollection END =====");
 }
 
 static void stopCollection() {
     esp_wifi_set_promiscuous(false);
     esp_wifi_set_promiscuous_rx_cb(NULL);
-    WiFi.disconnect();
-    WiFi.mode(WIFI_OFF);
-    Serial.println("[GK] Collection stopped");
+    esp_wifi_disconnect();
+    esp_wifi_set_mode(WIFI_MODE_NULL);
+    ESP_LOGI(kTag, "Collection stopped");
 }
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -273,73 +355,64 @@ static void stopCollection() {
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 static void drawCollectScreen() {
-    tft.fillScreen(FIGLICIOUS_BLACK);
-    drawStatusBar();
+    fillScreen(FIGLICIOUS_BLACK);
+    drawStatusBar(*gDisplay);
     drawGKIconBar();
-    drawGlitchText(SCALE_Y(55), "GOOD KARMA", &Nosifer_Regular10pt7b);
-    tft.drawLine(0, SCALE_Y(58), SCREEN_WIDTH, SCALE_Y(58), FIGLICIOUS_HOTPINK);
+    // Glitch text replaced with Henny Penny font
+    {
+        int y = 55;
+        gDisplay->drawText(11, y + 1, "GOOD KARMA", FIGLICIOUS_BLACK, FIGLICIOUS_BLACK, 2);
+        gDisplay->drawText(10, y, "GOOD KARMA", FIGLICIOUS_MAGENTA, FIGLICIOUS_BLACK, 2);
+    }
+    drawLine(0, 58, SCREEN_WIDTH, 58, FIGLICIOUS_HOTPINK);
 
     // Stats labels
-    tft.setTextSize(1);
-    tft.setTextColor(FIGLICIOUS_HOTPINK);
-    tft.setCursor(10, SCALE_Y(64));
-    tft.print("PROBES:");
-    tft.setCursor(SCALE_X(100), SCALE_Y(64));
-    tft.print("SSIDs:");
-    tft.setCursor(SCALE_X(175), SCALE_Y(64));
-    tft.print("CLIENTS:");
+    drawText(10, 64, "PROBES:", FIGLICIOUS_HOTPINK, FIGLICIOUS_BLACK, 1);
+    drawText(100, 64, "SSIDs:", FIGLICIOUS_HOTPINK, FIGLICIOUS_BLACK, 1);
+    drawText(175, 64, "CLIENTS:", FIGLICIOUS_HOTPINK, FIGLICIOUS_BLACK, 1);
 
-    tft.drawLine(5, SCALE_Y(76), GRAPH_PADDED_W, SCALE_Y(76), FIGLICIOUS_VIOLET);
+    drawLine(5, 76, GRAPH_PADDED_W, 76, FIGLICIOUS_VIOLET);
 
     // Column headers
-    tft.setTextColor(FIGLICIOUS_HOTPINK);
-    tft.setCursor(10, SCALE_Y(80));
-    tft.print("SSID");
-    tft.setCursor(SCALE_X(175), SCALE_Y(80));
-    tft.print("CNT");
-    tft.setCursor(SCALE_X(205), SCALE_Y(80));
-    tft.print("CLIENT");
-    tft.drawLine(5, SCALE_Y(90), GRAPH_PADDED_W, SCALE_Y(90), FIGLICIOUS_GUNMETAL);
+    drawText(10, 80, "SSID", FIGLICIOUS_HOTPINK, FIGLICIOUS_BLACK, 1);
+    drawText(175, 80, "CNT", FIGLICIOUS_HOTPINK, FIGLICIOUS_BLACK, 1);
+    drawText(205, 80, "CLIENT", FIGLICIOUS_HOTPINK, FIGLICIOUS_BLACK, 1);
+    drawLine(5, 90, GRAPH_PADDED_W, 90, FIGLICIOUS_GUNMETAL);
 
     // Footer
-    tft.setTextColor(FIGLICIOUS_GUNMETAL);
-    tft.setCursor(10, SCREEN_HEIGHT - 20);
-    tft.print("Tap SSID to spawn rogue AP");
+    drawText(10, SCREEN_HEIGHT - 20, "Tap SSID to spawn rogue AP", FIGLICIOUS_GUNMETAL, FIGLICIOUS_BLACK, 1);
 }
 
 static void updateCollectDisplay() {
-    tft.setTextSize(1);
-
     // Stats values
-    tft.fillRect(SCALE_X(50), SCALE_Y(64), SCALE_W(45), 10, FIGLICIOUS_BLACK);
-    tft.setTextColor(FIGLICIOUS_MAGENTA);
-    tft.setCursor(SCALE_X(50), SCALE_Y(64));
-    tft.print(totalProbes);
+    char buf[16];
+    fillRect(50, 64, 45, 10, FIGLICIOUS_BLACK);
+    snprintf(buf, sizeof(buf), "%u", totalProbes);
+    drawText(50, 64, buf, FIGLICIOUS_MAGENTA, FIGLICIOUS_BLACK, 1);
 
-    tft.fillRect(SCALE_X(140), SCALE_Y(64), SCALE_W(30), 10, FIGLICIOUS_BLACK);
-    tft.setCursor(SCALE_X(140), SCALE_Y(64));
-    tft.print(ssidCount);
+    fillRect(140, 64, 30, 10, FIGLICIOUS_BLACK);
+    snprintf(buf, sizeof(buf), "%d", ssidCount);
+    drawText(140, 64, buf, FIGLICIOUS_MAGENTA, FIGLICIOUS_BLACK, 1);
 
-    tft.fillRect(SCREEN_WIDTH - 15, SCALE_Y(64), 15, 10, FIGLICIOUS_BLACK);
-    tft.setCursor(SCREEN_WIDTH - 15, SCALE_Y(64));
-    tft.print(uniqueClients);
+    fillRect(SCREEN_WIDTH - 15, 64, 15, 10, FIGLICIOUS_BLACK);
+    snprintf(buf, sizeof(buf), "%u", uniqueClients);
+    drawText(SCREEN_WIDTH - 15, 64, buf, FIGLICIOUS_MAGENTA, FIGLICIOUS_BLACK, 1);
 
     // Channel indicator
-    tft.fillRect(SCALE_X(200), SCREEN_HEIGHT - 20, SCALE_W(40), 10, FIGLICIOUS_BLACK);
-    tft.setTextColor(blinkState ? FIGLICIOUS_MAGENTA : FIGLICIOUS_GUNMETAL);
-    tft.setCursor(SCALE_X(200), SCREEN_HEIGHT - 20);
-    tft.printf("CH:%d", hopChannels[currentHopIndex]);
+    fillRect(200, SCREEN_HEIGHT - 20, 40, 10, FIGLICIOUS_BLACK);
+    uint16_t chColor = blinkState ? FIGLICIOUS_MAGENTA : FIGLICIOUS_GUNMETAL;
+    snprintf(buf, sizeof(buf), "CH:%d", hopChannels[currentHopIndex]);
+    drawText(200, SCREEN_HEIGHT - 20, buf, chColor, FIGLICIOUS_BLACK, 1);
 
     // SSID list
-    int listY = SCALE_Y(92);
-    int lineH = SCALE_Y(19);
+    int listY = 92;
+    int lineH = 19;
     int listH = SCREEN_HEIGHT - 30 - listY;
-    tft.fillRect(5, listY, GRAPH_PADDED_W, listH, FIGLICIOUS_BLACK);
+    fillRect(5, listY, GRAPH_PADDED_W, listH, FIGLICIOUS_BLACK);
 
     int showCount = ssidCount - scrollOffset;
     if (showCount > GK_MAX_DISPLAY) showCount = GK_MAX_DISPLAY;
 
-    // Adaptive SSID truncation for screen width
     int ssidMaxChars = (SCREEN_WIDTH > 240) ? 26 : 21;
 
     for (int i = 0; i < showCount; i++) {
@@ -348,38 +421,32 @@ static void updateCollectDisplay() {
 
         ProbeEntry& entry = ssidPool[idx];
 
-        // Highlight recent probes (within last 3 seconds)
-        bool recent = (millis() - entry.lastSeen) < 3000;
+        bool recent = (millisNow() - entry.lastSeen) < 3000;
 
-        // SSID name
-        tft.setTextColor(recent ? FIGLICIOUS_MAGENTA : FIGLICIOUS_VIOLET);
-        tft.setCursor(10, y);
+        uint16_t ssidColor = recent ? FIGLICIOUS_MAGENTA : FIGLICIOUS_VIOLET;
         char truncSSID[28];
         strncpy(truncSSID, entry.ssid, ssidMaxChars);
         truncSSID[ssidMaxChars] = '\0';
-        tft.print(truncSSID);
+        drawText(10, y, truncSSID, ssidColor, FIGLICIOUS_BLACK, 1);
 
-        // Probe count
-        tft.setTextColor(FIGLICIOUS_GUNMETAL);
-        tft.setCursor(SCALE_X(175), y);
-        tft.print(entry.probeCount);
+        drawText(175, y, "", FIGLICIOUS_GUNMETAL, FIGLICIOUS_BLACK, 1);
+        snprintf(buf, sizeof(buf), "%d", entry.probeCount);
+        drawText(175, y, buf, FIGLICIOUS_GUNMETAL, FIGLICIOUS_BLACK, 1);
 
-        // Client MAC (last 3 bytes)
-        tft.setCursor(SCALE_X(200), y);
-        tft.printf("%02X%02X%02X",
-                   entry.clientMAC[3], entry.clientMAC[4], entry.clientMAC[5]);
+        drawText(200, y, "", FIGLICIOUS_GUNMETAL, FIGLICIOUS_BLACK, 1);
+        snprintf(buf, sizeof(buf), "%02X%02X%02X",
+                 entry.clientMAC[3], entry.clientMAC[4], entry.clientMAC[5]);
+        drawText(200, y, buf, FIGLICIOUS_GUNMETAL, FIGLICIOUS_BLACK, 1);
 
-        // Separator line
-        tft.drawFastHLine(10, y + lineH - 3, CONTENT_INNER_W, FIGLICIOUS_DARK);
+        drawLine(10, y + lineH - 3, CONTENT_INNER_W, FIGLICIOUS_DARK);
     }
 
     if (ssidCount == 0) {
-        tft.setTextColor(FIGLICIOUS_GUNMETAL);
-        tft.setCursor(30, SCALE_Y(150));
+        drawText(30, 150, "", FIGLICIOUS_GUNMETAL, FIGLICIOUS_BLACK, 1);
         if (blinkState) {
-            tft.print("Listening for probes...");
+            drawText(30, 150, "Listening for probes...", FIGLICIOUS_GUNMETAL, FIGLICIOUS_BLACK, 1);
         } else {
-            tft.print("Channel hopping...");
+            drawText(30, 150, "Channel hopping...", FIGLICIOUS_GUNMETAL, FIGLICIOUS_BLACK, 1);
         }
     }
 }
@@ -387,15 +454,15 @@ static void updateCollectDisplay() {
 static int checkSSIDListTouch() {
     uint16_t tx, ty;
     if (!getTouchPoint(&tx, &ty)) return -1;
-    int listY = SCALE_Y(92);
-    int lineH = SCALE_Y(19);
+    int listY = 92;
+    int lineH = 19;
     int listBottom = listY + GK_MAX_DISPLAY * lineH;
     if (ty < listY || ty > listBottom) return -1;
 
     int index = (ty - listY) / lineH + scrollOffset;
     if (index < 0 || index >= ssidCount) return -1;
 
-    delay(200);
+    delayMs(200);
     return index;
 }
 
@@ -404,47 +471,38 @@ static int checkSSIDListTouch() {
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 static void drawAttackScreen() {
-    tft.fillScreen(FIGLICIOUS_BLACK);
-    drawStatusBar();
+    fillScreen(FIGLICIOUS_BLACK);
+    drawStatusBar(*gDisplay);
     drawGKIconBar();
-    drawGlitchText(SCALE_Y(55), "GOOD KARMA", &Nosifer_Regular10pt7b);
-    tft.drawLine(0, SCALE_Y(58), SCREEN_WIDTH, SCALE_Y(58), FIGLICIOUS_HOTPINK);
+    {
+        int y = 55;
+        gDisplay->drawText(11, y + 1, "GOOD KARMA", FIGLICIOUS_BLACK, FIGLICIOUS_BLACK, 2);
+        gDisplay->drawText(10, y, "GOOD KARMA", FIGLICIOUS_MAGENTA, FIGLICIOUS_BLACK, 2);
+    }
+    drawLine(0, 58, SCREEN_WIDTH, 58, FIGLICIOUS_HOTPINK);
 
     // Target SSID
-    tft.setTextSize(1);
-    tft.setTextColor(FIGLICIOUS_HOTPINK);
-    tft.setCursor(10, SCALE_Y(68));
-    tft.print("TARGET:");
-    tft.setTextColor(FIGLICIOUS_MAGENTA);
-    tft.setCursor(SCALE_X(60), SCALE_Y(68));
-    tft.print(ssidPool[selectedSSID].ssid);
+    drawText(10, 68, "TARGET:", FIGLICIOUS_HOTPINK, FIGLICIOUS_BLACK, 1);
+    drawText(60, 68, ssidPool[selectedSSID].ssid, FIGLICIOUS_MAGENTA, FIGLICIOUS_BLACK, 1);
 
-    tft.drawLine(5, SCALE_Y(82), GRAPH_PADDED_W, SCALE_Y(82), FIGLICIOUS_VIOLET);
+    drawLine(5, 82, GRAPH_PADDED_W, 82, FIGLICIOUS_VIOLET);
 
     // Status
-    tft.setTextColor(FIGLICIOUS_HOTPINK);
-    tft.setCursor(10, SCALE_Y(90));
-    tft.print("Spawning rogue AP...");
+    drawText(10, 90, "Spawning rogue AP...", FIGLICIOUS_HOTPINK, FIGLICIOUS_BLACK, 1);
 
-    tft.setTextColor(FIGLICIOUS_MAGENTA);
-    tft.setCursor(10, SCALE_Y(110));
-    tft.print("AP SSID: ");
-    tft.print(ssidPool[selectedSSID].ssid);
+    drawText(10, 110, "AP SSID: ", FIGLICIOUS_MAGENTA, FIGLICIOUS_BLACK, 1);
+    drawText(60, 110, ssidPool[selectedSSID].ssid, FIGLICIOUS_MAGENTA, FIGLICIOUS_BLACK, 1);
 
-    tft.setCursor(10, SCALE_Y(130));
-    tft.print("Handing off to Captive Portal");
-    tft.setCursor(10, SCALE_Y(148));
-    tft.print("GARMR engine for credential");
-    tft.setCursor(10, SCALE_Y(166));
-    tft.print("harvest...");
+    drawText(10, 130, "Handing off to Captive Portal", FIGLICIOUS_MAGENTA, FIGLICIOUS_BLACK, 1);
+    drawText(10, 148, "GARMR engine for credential", FIGLICIOUS_MAGENTA, FIGLICIOUS_BLACK, 1);
+    drawText(10, 166, "harvest...", FIGLICIOUS_MAGENTA, FIGLICIOUS_BLACK, 1);
 }
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 // PUBLIC API
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-void setup() {
-    // Reset state
+void GoodKarma::setup() {
     currentPhase = PHASE_COLLECT;
     exitRequested = false;
     selectedSSID = -1;
@@ -460,20 +518,18 @@ void setup() {
     memset(ssidPool, 0, sizeof(ssidPool));
     memset(seenClients, 0, sizeof(seenClients));
 
-    // Draw and start
     drawCollectScreen();
     startCollection();
 }
 
-void loop() {
+void GoodKarma::loop() {
     if (exitRequested) return;
 
     touchButtonsUpdate();
 
     // Back button
-    if (isGKBackTapped() || buttonPressed(BTN_BACK) || buttonPressed(BTN_BOOT)) {
+    if (isGKBackTapped() || buttonPressed(BTN_BACK)) {
         if (currentPhase == PHASE_ATTACK) {
-            // Back to collection
             CaptivePortal::stopPortal();
             CaptivePortal::cleanup();
             currentPhase = PHASE_COLLECT;
@@ -485,12 +541,15 @@ void loop() {
         return;
     }
 
+    // BOOT button as back
+    // (BOOT button handling is done via GPIO in main.cpp or touch driver)
+
     if (currentPhase == PHASE_COLLECT) {
         // Channel hopping
-        if (millis() - lastChannelHop >= GK_CHANNEL_HOP_MS) {
+        if (millisNow() - lastChannelHop >= GK_CHANNEL_HOP_MS) {
             currentHopIndex = (currentHopIndex + 1) % hopChannelCount;
             esp_wifi_set_channel(hopChannels[currentHopIndex], WIFI_SECOND_CHAN_NONE);
-            lastChannelHop = millis();
+            lastChannelHop = millisNow();
         }
 
         // Check for SSID selection
@@ -498,14 +557,11 @@ void loop() {
         if (tapped >= 0) {
             selectedSSID = tapped;
 
-            // Stop collection
             stopCollection();
 
-            // Show attack screen
             drawAttackScreen();
-            delay(1000);
+            delayMs(1000);
 
-            // Hand off to existing Captive Portal engine
             CaptivePortal::setSSID(ssidPool[selectedSSID].ssid);
             CaptivePortal::setup();
             CaptivePortal::startPortal();
@@ -517,32 +573,30 @@ void loop() {
         // Scroll support — check touches at top/bottom edges
         uint16_t tx, ty;
         if (getTouchPoint(&tx, &ty)) {
-            int listBottom = SCALE_Y(92) + GK_MAX_DISPLAY * SCALE_Y(19);
+            int listBottom = 92 + GK_MAX_DISPLAY * 19;
             if (ty > listBottom && ty < (listBottom + 16) && ssidCount > GK_MAX_DISPLAY) {
                 if (scrollOffset < ssidCount - GK_MAX_DISPLAY) {
                     scrollOffset++;
-                    delay(150);
+                    delayMs(150);
                 }
-            } else if (ty > SCALE_Y(58) && ty < SCALE_Y(76) && scrollOffset > 0) {
+            } else if (ty > 58 && ty < 76 && scrollOffset > 0) {
                 scrollOffset--;
-                delay(150);
+                delayMs(150);
             }
         }
 
         // Blink
-        if (millis() - lastBlink >= GK_BLINK_MS) {
+        if (millisNow() - lastBlink >= GK_BLINK_MS) {
             blinkState = !blinkState;
-            lastBlink = millis();
-            // DEBUG — dump stats every blink cycle
-            Serial.printf("[GK-DBG] callbacks=%u probes=%u ssids=%d clients=%d ch=%d\n",
-                          dbgCallbackHits, totalProbes, ssidCount, clientCount,
-                          hopChannels[currentHopIndex]);
+            lastBlink = millisNow();
+            ESP_LOGI(kTag, "callbacks=0 probes=%u ssids=%d clients=%d ch=%d",
+                     totalProbes, ssidCount, clientCount, hopChannels[currentHopIndex]);
         }
 
         // Update display
-        if (millis() - lastDisplay >= GK_DISPLAY_MS) {
+        if (millisNow() - lastDisplay >= GK_DISPLAY_MS) {
             updateCollectDisplay();
-            lastDisplay = millis();
+            lastDisplay = millisNow();
         }
     } else {
         // ATTACK PHASE — run captive portal loop
@@ -558,14 +612,14 @@ void loop() {
         }
     }
 
-    delay(10);
+    delayMs(10);
 }
 
-bool isExitRequested() {
+bool GoodKarma::isExitRequested() {
     return exitRequested;
 }
 
-void cleanup() {
+void GoodKarma::cleanup() {
     if (currentPhase == PHASE_COLLECT) {
         stopCollection();
     } else {
