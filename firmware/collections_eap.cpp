@@ -20,6 +20,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <cinttypes>
+#include <sys/stat.h>
 
 #include "driver/sdspi_host.h"
 #include "driver/spi_common.h"
@@ -38,7 +40,6 @@
 #include "bsp/display.hpp"
 #include "bsp/touch.hpp"
 
-namespace figlicious::bsp {}
 namespace CollectionsEap {
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -65,11 +66,11 @@ static constexpr const char* kTag = "CE";
 // DRIVER REFERENCES (owned by main.cpp)
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-static bsp::Display* gDisplay = nullptr;
-static bsp::Touch*   gTouch   = nullptr;
+static figlicious::bsp::Display* gDisplay = nullptr;
+static figlicious::bsp::Touch*   gTouch   = nullptr;
 
-void CollectionsEap::setDisplay(bsp::Display& display) { gDisplay = &display; }
-void CollectionsEap::setTouch(bsp::Touch& touch)   { gTouch   = &touch; }
+void setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
+void setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 // STATE
@@ -161,6 +162,10 @@ static const uint16_t gradientColors[] = {
 
 // WiFi cleanup — ESP-IDF only.
 // NEVER call esp_wifi_deinit() while other modules (Karma, Deauther) may need WiFi.
+static void delayMs(unsigned long ms) {
+    vTaskDelay(pdMS_TO_TICKS(ms));
+}
+
 static void wifiFullDeinit() {
     ESP_LOGI(kTag, "wifiFullDeinit START");
     esp_wifi_set_promiscuous(false);
@@ -168,10 +173,6 @@ static void wifiFullDeinit() {
     esp_wifi_stop();
     delayMs(50);
     ESP_LOGI(kTag, "wifiFullDeinit END");
-}
-
-static void delayMs(unsigned long ms) {
-    vTaskDelay(pdMS_TO_TICKS(ms));
 }
 
 static unsigned long millisNow() {
@@ -258,7 +259,7 @@ static void printfAt(int x, int y, const char* fmt, ...) {
 // Touch helpers — ported from touch_buttons.h / getTouchPoint
 static bool getTouchPoint(uint16_t* tx, uint16_t* ty) {
     if (!gTouch || !gTouch->ready()) return false;
-    bsp::Touch::Sample s = gTouch->read();
+    figlicious::bsp::Touch::Sample s = gTouch->read();
     if (!s.pressed) return false;
     int x = 0, y = 0;
     if (gTouch->mapToScreen(s, gDisplay ? gDisplay->width() : 320,
@@ -274,7 +275,7 @@ static void waitForTouchRelease() {
     if (!gTouch) return;
     // Poll until touch releases.
     for (int i = 0; i < 100; ++i) {
-        bsp::Touch::Sample s = gTouch->read();
+        figlicious::bsp::Touch::Sample s = gTouch->read();
         if (!s.pressed) break;
         vTaskDelay(pdMS_TO_TICKS(10));
     }
@@ -687,7 +688,7 @@ static void initSD() {
     char dir[64];
     snprintf(dir, sizeof(dir), "%s", CE_PCAP_DIR);
     // Try to create; ignore if exists.
-    std::mkdir(dir, 0777);
+    ::mkdir(dir, 0777);
 }
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -773,7 +774,7 @@ static void runAPScan() {
         apList[apCount].authMode = static_cast<uint8_t>(apInfo[i].authmode);
         apCount++;
     }
-    esp_wifi_scan_clear_cache();
+    esp_wifi_clear_ap_list();
     esp_wifi_set_mode(WIFI_MODE_NULL);
     delayMs(50);
 }
@@ -981,9 +982,9 @@ static void updateCaptureDisplay() {
 
     fillRect(65, 153, 170, 40, C_BLACK);
     char pkBuf[16];
-    snprintf(pkBuf, sizeof(pkBuf), "%u", packetCount);
+    snprintf(pkBuf, sizeof(pkBuf), "%" PRIu32, packetCount);
     drawText(65, 156, pkBuf, C_MAGENTA, C_BLACK, 1);
-    snprintf(pkBuf, sizeof(pkBuf), "%u", eapolCount);
+    snprintf(pkBuf, sizeof(pkBuf), "%" PRIu32, eapolCount);
     drawText(65, 170, pkBuf, C_MAGENTA, C_BLACK, 1);
 
     unsigned long elapsed = (millisNow() - captureStartTime) / 1000;
@@ -1080,7 +1081,7 @@ static bool isECBackTapped() {
 // PUBLIC API
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-void CollectionsEap::setup() {
+void setup() {
     currentPhase = PHASE_SCAN;
     exitRequested = false;
     selectedAP = -1;
@@ -1109,7 +1110,7 @@ void CollectionsEap::setup() {
     drawAPList();
 }
 
-void CollectionsEap::loop() {
+void loop() {
     if (exitRequested) return;
 
     uint16_t tx, ty;
@@ -1269,11 +1270,11 @@ void CollectionsEap::loop() {
     delayMs(10);
 }
 
-bool CollectionsEap::isExitRequested() {
+bool isExitRequested() {
     return exitRequested;
 }
 
-void CollectionsEap::cleanup() {
+void cleanup() {
     if (currentPhase == PHASE_CAPTURE) {
         if ((hasPMKID || hasHandshake) && !savedPMKID && !savedHandshake) {
             saveCaptures();

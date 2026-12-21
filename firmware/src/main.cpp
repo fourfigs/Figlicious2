@@ -186,6 +186,54 @@ class Runtime final {
     return out;
   }
   static void entry(void* arg) { static_cast<Runtime*>(arg)->run(); }
+
+  // Process GNSS data from the polling task (public so app_main's GNSS polling
+  // lambda can invoke it via rt->processGnss(*g)).
+  void processGnss(const bsp::GnssCyd2Usb& gnss) {
+    const auto& fix = gnss.lastFix();
+    const auto& stats = gnss.stats();
+
+    gpsEnabled_ = true;
+    // Always feed character count for statistics
+    wardriver_.onGpsChars(stats.sentencesTotal);
+
+    if (gnss.state() == bsp::GnssCyd2Usb::State::Fix2D || gnss.state() == bsp::GnssCyd2Usb::State::Fix3D) {
+      gpsFix_.latitude = fix.latitude;
+      gpsFix_.longitude = fix.longitude;
+      gpsFix_.altitudeMeters = fix.altitudeMeters;
+      gpsFix_.accuracyMeters = fix.hdop * 5.0; // heuristic
+      gpsFix_.type = (fix.fixQuality >= 4) ? core::GpsFixType::ThreeD
+                : (fix.fixQuality > 0) ? core::GpsFixType::TwoD
+                : core::GpsFixType::None;
+      gpsFix_.quality.satellites = fix.satellites;
+      gpsFix_.quality.hdop = static_cast<float>(fix.hdop);
+      gpsFix_.quality.valid = fix.valid;
+      gpsFix_.utc = fix.utc;
+      gpsFix_.valid = true;
+      if (hasLastGps_) {
+        distanceMeters_ += haversineMeters(lastGpsLat_, lastGpsLon_,
+                                           gpsFix_.latitude, gpsFix_.longitude);
+      }
+      lastGpsLat_ = gpsFix_.latitude;
+      lastGpsLon_ = gpsFix_.longitude;
+      hasLastGps_ = true;
+      wardriver_.onGpsFix(gpsFix_);
+    } else if (gnss.state() == bsp::GnssCyd2Usb::State::ReceivingNoFix) {
+      gpsFix_.valid = false;
+      gpsFix_.type = core::GpsFixType::None;
+      wardriver_.onGpsNoFix(
+        core::GpsNoFixEvent{core::GpsNoFixReason::WaitingForSatellites,
+                            clock_.nowUtc(), "no valid fix"});
+    } else if (gnss.state() == bsp::GnssCyd2Usb::State::NoReceiver) {
+      gpsFix_.valid = false;
+      gpsFix_.type = core::GpsFixType::None;
+      gpsEnabled_ = false;
+      wardriver_.onGpsNoFix(
+        core::GpsNoFixEvent{core::GpsNoFixReason::NoReceiver,
+                            clock_.nowUtc(), "no NMEA data"});
+    }
+  }
+
  private:
   static core::DroneDetectorConfig droneConfig() {
     core::DroneDetectorConfig config;
@@ -650,52 +698,6 @@ class Runtime final {
     const bool writeOk = std::ferror(file) == 0;
     const bool closeOk = std::fclose(file) == 0;
     message(writeOk && closeOk ? "CSV saved to SD" : "CSV write failed");
-  }
-
-  // Process GNSS data from the polling task
-  void processGnss(const bsp::GnssCyd2Usb& gnss) {
-    const auto& fix = gnss.lastFix();
-    const auto& stats = gnss.stats();
-
-    gpsEnabled_ = true;
-    // Always feed character count for statistics
-    wardriver_.onGpsChars(stats.sentencesTotal);
-
-    if (gnss.state() == bsp::GnssCyd2Usb::State::Fix2D || gnss.state() == bsp::GnssCyd2Usb::State::Fix3D) {
-      gpsFix_.latitude = fix.latitude;
-      gpsFix_.longitude = fix.longitude;
-      gpsFix_.altitudeMeters = fix.altitudeMeters;
-      gpsFix_.accuracyMeters = fix.hdop * 5.0; // heuristic
-      gpsFix_.type = (fix.fixQuality >= 4) ? core::GpsFixType::ThreeD
-                : (fix.fixQuality > 0) ? core::GpsFixType::TwoD
-                : core::GpsFixType::None;
-      gpsFix_.quality.satellites = fix.satellites;
-      gpsFix_.quality.hdop = static_cast<float>(fix.hdop);
-      gpsFix_.quality.valid = fix.valid;
-      gpsFix_.utc = fix.utc;
-      gpsFix_.valid = true;
-      if (hasLastGps_) {
-        distanceMeters_ += haversineMeters(lastGpsLat_, lastGpsLon_,
-                                           gpsFix_.latitude, gpsFix_.longitude);
-      }
-      lastGpsLat_ = gpsFix_.latitude;
-      lastGpsLon_ = gpsFix_.longitude;
-      hasLastGps_ = true;
-      wardriver_.onGpsFix(gpsFix_);
-    } else if (gnss.state() == bsp::GnssCyd2Usb::State::ReceivingNoFix) {
-      gpsFix_.valid = false;
-      gpsFix_.type = core::GpsFixType::None;
-      wardriver_.onGpsNoFix(
-        core::GpsNoFixEvent{core::GpsNoFixReason::WaitingForSatellites,
-                            clock_.nowUtc(), "no valid fix"});
-    } else if (gnss.state() == bsp::GnssCyd2Usb::State::NoReceiver) {
-      gpsFix_.valid = false;
-      gpsFix_.type = core::GpsFixType::None;
-      gpsEnabled_ = false;
-      wardriver_.onGpsNoFix(
-        core::GpsNoFixEvent{core::GpsNoFixReason::NoReceiver,
-                            clock_.nowUtc(), "no NMEA data"});
-    }
   }
 
   void run() {

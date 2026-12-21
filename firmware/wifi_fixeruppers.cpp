@@ -5,7 +5,6 @@
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 #include "wifi_fixeruppers.h"
-#include "shared.h"
 #include "touch_buttons.h"
 #include "utils.h"
 #include "icon.h"
@@ -17,6 +16,7 @@
 #include <cmath>
 #include <ctime>
 #include <algorithm>
+#include <cinttypes>
 
 #include "driver/gpio.h"
 #include "driver/sdspi_host.h"
@@ -36,7 +36,6 @@
 #include "bsp/display.hpp"
 #include "bsp/touch.hpp"
 
-namespace figlicious::bsp {}
 namespace figlicious::app {}
 
 static constexpr const char* kTag = "WIFI_FU";
@@ -45,8 +44,8 @@ static constexpr const char* kTag = "WIFI_FU";
 // GLOBAL DRIVER REFERENCES (owned by main.cpp)
 // ===========================================================================
 
-static bsp::Display* gDisplay = nullptr;
-static bsp::Touch*   gTouch   = nullptr;
+static figlicious::bsp::Display* gDisplay = nullptr;
+static figlicious::bsp::Touch*   gTouch   = nullptr;
 
 // ===========================================================================
 // DISPLAY HELPERS (bsp::Display based)
@@ -366,7 +365,7 @@ static void drawFftFrame() {
     char buf[32];
     snprintf(buf, sizeof(buf), "Ch:%d", currentChannel);
     drawText(35, ICON_BAR_Y + 4, buf, C_MAGENTA, C_DARK, 1);
-    snprintf(buf, sizeof(buf), "Pkt:%u", pmDisplayPktCount);
+    snprintf(buf, sizeof(buf), "Pkt:%" PRIu32, pmDisplayPktCount);
     drawText(80, ICON_BAR_Y + 4, buf, C_MAGENTA, C_DARK, 1);
 
     epoch++;
@@ -391,8 +390,8 @@ static void drawHeader() {
     drawGlitchText(SCALE_Y(55), "PKT MONITOR");
 }
 
-void PacketMonitor::setDisplay(bsp::Display& display) { gDisplay = &display; }
-void PacketMonitor::setTouch(bsp::Touch& touch)   { gTouch   = &touch; }
+void setDisplay(figlicious::figlicious::bsp::Display& display) { gDisplay = &display; }
+void setTouch(figlicious::figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
 
 void PacketMonitor::setup() {
     ESP_LOGI(kTag, "[PKTMON] Initializing Packet Monitor...");
@@ -845,8 +844,8 @@ static bool spamming = false;
 static SpamMode spamMode = SPAM_MODE_NORMAL;
 static bool beaconExitRequested = false;
 
-void BeaconSpammer::setDisplay(bsp::Display& display) { gDisplay = &display; }
-void BeaconSpammer::setTouch(bsp::Touch& touch)   { gTouch   = &touch; }
+void setDisplay(figlicious::figlicious::bsp::Display& display) { gDisplay = &display; }
+void setTouch(figlicious::figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
 
 void BeaconSpammer::setup() {
     spamming = false;
@@ -1152,7 +1151,7 @@ bool Deauther::scanNetworks() {
     currentPage = 0;
     highlightedIndex = 0;
 
-    esp_wifi_scan_clear_cache();
+    esp_wifi_clear_ap_list();
     esp_wifi_set_mode(WIFI_MODE_NULL);
     delayMs(50);
 
@@ -1317,11 +1316,11 @@ static void drawAttackScreen() {
 
     drawText(10, 116, "Pkts:", C_HOTPINK, C_BLACK, 1);
     char pkBuf[16];
-    snprintf(pkBuf, sizeof(pkBuf), "%u", packetCount);
+    snprintf(pkBuf, sizeof(pkBuf), "%" PRIu32, packetCount);
     drawText(50, 116, pkBuf, C_MAGENTA, C_BLACK, 1);
 
     drawText(10, 132, "OK:", C_HOTPINK, C_BLACK, 1);
-    snprintf(pkBuf, sizeof(pkBuf), "%u", successCount);
+    snprintf(pkBuf, sizeof(pkBuf), "%" PRIu32, successCount);
     drawText(35, 132, pkBuf, C_GREEN, C_BLACK, 1);
 
     drawText(10, 148, "Burst:", C_HOTPINK, C_BLACK, 1);
@@ -1345,8 +1344,8 @@ static void drawAttackScreen() {
     drawText(SCALE_X(182), tabY + 2, "Back", C_MAGENTA, C_DARK, 1);
 }
 
-void Deauther::setDisplay(bsp::Display& display) { gDisplay = &display; }
-void Deauther::setTouch(bsp::Touch& touch)   { gTouch   = &touch; }
+void Deauther::setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
+void Deauther::setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
 
 void Deauther::setup() {
     ESP_LOGI(kTag, "[DEAUTH] Initializing Deauther...");
@@ -1690,8 +1689,8 @@ static void afTxTask(void* param) {
     vTaskDelete(NULL);
 }
 
-void AuthFlood::setDisplay(bsp::Display& display) { gDisplay = &display; }
-void AuthFlood::setTouch(bsp::Touch& touch)   { gTouch   = &touch; }
+void AuthFlood::setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
+void AuthFlood::setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
 
 void AuthFlood::setup() {
     initialized = false;
@@ -1800,8 +1799,8 @@ static void IRAM_ATTR detectCallback(void* buf,
     probeCount++;
 }
 
-void DeauthDetect::setDisplay(bsp::Display& display) { gDisplay = &display; }
-void DeauthDetect::setTouch(bsp::Touch& touch)   { gTouch   = &touch; }
+void DeauthDetect::setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
+void DeauthDetect::setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
 
 void DeauthDetect::setup() {
     initialized = false;
@@ -1903,8 +1902,8 @@ static const char* encToString(wifi_auth_mode_t mode) {
     }
 }
 
-void WifiScan::setDisplay(bsp::Display& display) { gDisplay = &display; }
-void WifiScan::setTouch(bsp::Touch& touch)   { gTouch   = &touch; }
+void WifiScan::setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
+void WifiScan::setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
 
 void WifiScan::setup() {
     initialized = false;
@@ -1960,7 +1959,7 @@ void WifiScan::startScan() {
 
     networkCount = number;
     filteredCount = number;
-    esp_wifi_scan_clear_cache();
+    esp_wifi_clear_ap_list();
     esp_wifi_set_mode(WIFI_MODE_NULL);
     delayMs(50);
 
@@ -2069,8 +2068,8 @@ static int stationCount = 0;
 static int selectedCount = 0;
 static bool deauthRequested = false;
 
-void StationScan::setDisplay(bsp::Display& display) { gDisplay = &display; }
-void StationScan::setTouch(bsp::Touch& touch)   { gTouch   = &touch; }
+void StationScan::setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }
+void StationScan::setTouch(figlicious::bsp::Touch& touch)   { gTouch   = &touch; }
 
 void StationScan::setup() {
     initialized = false;
@@ -2181,8 +2180,8 @@ static int credentialCount = 0;
 
 static CaptivePortal::Credential credentials[16];
 
-void CaptivePortal::setDisplay(bsp::Display& display) { (void)display; }
-void CaptivePortal::setTouch(bsp::Touch& touch)   { (void)touch; }
+void CaptivePortal::setDisplay(figlicious::bsp::Display& display) { (void)display; }
+void CaptivePortal::setTouch(figlicious::bsp::Touch& touch)   { (void)touch; }
 
 void CaptivePortal::setup() {
     portalActive = false;
