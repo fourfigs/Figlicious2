@@ -58,6 +58,7 @@ ButtonEvent touchButtonsGetEvent();
 bool buttonPressed(ButtonID btn);
 bool buttonHeld(ButtonID btn);
 bool buttonReleased(ButtonID btn);
+bool isBackButtonTapped();
 
 // Compatibility aliases
 inline void initButtons() { /* touchButtonsSetup called explicitly */ }

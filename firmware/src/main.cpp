@@ -14,6 +14,7 @@
 #include "bsp/backlight.hpp"
 #include "bsp/display.hpp"
 #include "bsp/gnss_cyd2usb.hpp"
+#include "bsp/gps_module.hpp"
 #include "bsp/sd_card.hpp"
 #include "bsp/touch.hpp"
 #include "ui/app_screen.hpp"
@@ -23,6 +24,7 @@
 #include "utils.h"
 #include "touch_buttons.h"
 #include "wifi_fixeruppers.h"
+#include "gps.h"
 #include "core/ble/ble_subsystem.hpp"
 #include "core/drone/drone_detect.hpp"
 #include "core/wardriver.hpp"
@@ -156,20 +158,22 @@ class Runtime final {
     if (xSemaphoreTake(mutex_, portMAX_DELAY) == pdTRUE) {
       out = view_;
       out.gpsEnabled = gpsEnabled_;
-      if (gpsFix_.valid) {
+      const auto& gstatus = gpsMonitor_.status();
+      if (gstatus.lastFix.has_value() && gstatus.lastFix->valid) {
+        const auto& fix = *gstatus.lastFix;
         out.gpsHasFix = true;
-        out.gpsLatitude = gpsFix_.latitude;
-        out.gpsLongitude = gpsFix_.longitude;
-        out.gpsAltitude = gpsFix_.altitudeMeters;
-        out.gpsSpeed = 0.0;  // not available from NmeaFix directly
-        out.gpsCourse = 0.0; // not available from NmeaFix directly
-        out.gpsSatellites = gpsFix_.quality.satellites;
-        out.gpsHdop = gpsFix_.quality.hdop;
-        out.gpsFixQuality = static_cast<int>(gpsFix_.type == core::GpsFixType::ThreeD ? 4 :
-                                               gpsFix_.type == core::GpsFixType::TwoD ? 1 : 0);
-        if (gpsFix_.type == core::GpsFixType::ThreeD)
+        out.gpsLatitude = fix.latitude;
+        out.gpsLongitude = fix.longitude;
+        out.gpsAltitude = fix.altitudeMeters;
+        out.gpsSpeed = 0.0;
+        out.gpsCourse = 0.0;
+        out.gpsSatellites = fix.quality.satellites;
+        out.gpsHdop = fix.quality.hdop;
+        out.gpsFixQuality = static_cast<int>(fix.type == core::GpsFixType::ThreeD ? 4 :
+                                               fix.type == core::GpsFixType::TwoD ? 1 : 0);
+        if (fix.type == core::GpsFixType::ThreeD)
           std::snprintf(out.gpsStatusText, sizeof(out.gpsStatusText), "3D");
-        else if (gpsFix_.type == core::GpsFixType::TwoD)
+        else if (fix.type == core::GpsFixType::TwoD)
           std::snprintf(out.gpsStatusText, sizeof(out.gpsStatusText), "2D");
         else
           std::snprintf(out.gpsStatusText, sizeof(out.gpsStatusText), "NO FIX");
@@ -187,52 +191,23 @@ class Runtime final {
   }
   static void entry(void* arg) { static_cast<Runtime*>(arg)->run(); }
 
-  // Process GNSS data from the polling task (public so app_main's GNSS polling
-  // lambda can invoke it via rt->processGnss(*g)).
-  void processGnss(const bsp::GnssCyd2Usb& gnss) {
-    const auto& fix = gnss.lastFix();
-    const auto& stats = gnss.stats();
-
-    gpsEnabled_ = true;
-    // Always feed character count for statistics
-    wardriver_.onGpsChars(stats.sentencesTotal);
-
-    if (gnss.state() == bsp::GnssCyd2Usb::State::Fix2D || gnss.state() == bsp::GnssCyd2Usb::State::Fix3D) {
-      gpsFix_.latitude = fix.latitude;
-      gpsFix_.longitude = fix.longitude;
-      gpsFix_.altitudeMeters = fix.altitudeMeters;
-      gpsFix_.accuracyMeters = fix.hdop * 5.0; // heuristic
-      gpsFix_.type = (fix.fixQuality >= 4) ? core::GpsFixType::ThreeD
-                : (fix.fixQuality > 0) ? core::GpsFixType::TwoD
-                : core::GpsFixType::None;
-      gpsFix_.quality.satellites = fix.satellites;
-      gpsFix_.quality.hdop = static_cast<float>(fix.hdop);
-      gpsFix_.quality.valid = fix.valid;
-      gpsFix_.utc = fix.utc;
-      gpsFix_.valid = true;
-      if (hasLastGps_) {
-        distanceMeters_ += haversineMeters(lastGpsLat_, lastGpsLon_,
-                                           gpsFix_.latitude, gpsFix_.longitude);
-      }
-      lastGpsLat_ = gpsFix_.latitude;
-      lastGpsLon_ = gpsFix_.longitude;
-      hasLastGps_ = true;
-      wardriver_.onGpsFix(gpsFix_);
-    } else if (gnss.state() == bsp::GnssCyd2Usb::State::ReceivingNoFix) {
-      gpsFix_.valid = false;
-      gpsFix_.type = core::GpsFixType::None;
-      wardriver_.onGpsNoFix(
-        core::GpsNoFixEvent{core::GpsNoFixReason::WaitingForSatellites,
-                            clock_.nowUtc(), "no valid fix"});
-    } else if (gnss.state() == bsp::GnssCyd2Usb::State::NoReceiver) {
-      gpsFix_.valid = false;
-      gpsFix_.type = core::GpsFixType::None;
-      gpsEnabled_ = false;
-      wardriver_.onGpsNoFix(
-        core::GpsNoFixEvent{core::GpsNoFixReason::NoReceiver,
-                            clock_.nowUtc(), "no NMEA data"});
+  // Poll GNSS once and push GPS state into the monitor + wardriver.
+  void onGpsUpdate() {
+    figlicious::processGnss(gpsMonitor_);
+    const auto& status = gpsMonitor_.status();
+    wardriver_.onGpsChars(status.stats.chars);
+    if (status.lastFix.has_value()) {
+      wardriver_.onGpsFix(*status.lastFix);
+    } else {
+      wardriver_.onGpsNoFix(core::GpsNoFixEvent{
+          core::GpsNoFixReason::WaitingForSatellites,
+          core::SystemTime{},
+          "no valid fix",
+      });
     }
   }
+
+  void setGpsEnabled(bool enabled) { gpsEnabled_ = enabled; }
 
  private:
   static core::DroneDetectorConfig droneConfig() {
@@ -355,9 +330,11 @@ class Runtime final {
         if (record.fix.fix && record.fix.fix->hasCoordinates()) {
           item.altitudeMeters =
               static_cast<float>(record.fix.fix->altitudeMeters);
-          if (gpsFix_.valid) {
+          const auto& gstatus = gpsMonitor_.status();
+          if (gstatus.lastFix.has_value() && gstatus.lastFix->valid) {
+            const auto& fix = *gstatus.lastFix;
             item.distanceMeters = static_cast<float>(haversineMeters(
-                gpsFix_.latitude, gpsFix_.longitude,
+                fix.latitude, fix.longitude,
                 record.fix.fix->latitude, record.fix.fix->longitude));
           }
         }
@@ -772,8 +749,8 @@ class Runtime final {
   core::BleSubsystem ble_;
   core::WardriverEngine wardriver_;
   core::DroneDetector drone_;
-  // GPS fix data for the UI snapshot
-  core::GpsFix gpsFix_{};
+  // GPS monitoring state for the UI snapshot
+  core::GpsMonitor gpsMonitor_{};
   bool gpsEnabled_{false};
 
   // Opening-dashboard toggle state
@@ -998,13 +975,11 @@ extern "C" void app_main(void) {
 
   // Initialize GNSS if board supports it
 #if defined(FIGLICIOUS_GNSS_ENABLED) && FIGLICIOUS_GNSS_ENABLED == 1
-  bsp::GnssCyd2Usb* gnss = nullptr;
+  bool gnssReady = false;
   if (board.gnssRxGpio >= 0 && board.gnssUsesConsoleUart) {
-    gnss = new bsp::GnssCyd2Usb(bsp::GnssCyd2Usb::Config{});
-    if (gnss->begin() != ESP_OK) {
+    gnssReady = bsp::gpsSetup();
+    if (!gnssReady) {
       ESP_LOGW("FIG2", "GNSS initialization failed");
-      delete gnss;
-      gnss = nullptr;
     }
   }
 #endif
@@ -1050,17 +1025,15 @@ extern "C" void app_main(void) {
 
   // GNSS polling task
 #if defined(FIGLICIOUS_GNSS_ENABLED) && FIGLICIOUS_GNSS_ENABLED == 1
-  if (gnss != nullptr) {
+  if (gnssReady) {
+    runtime.setGpsEnabled(true);
     xTaskCreate([](void* arg) {
-      auto* ctx = static_cast<std::pair<bsp::GnssCyd2Usb*, app::Runtime*>*>(arg);
-      auto* g = ctx->first;
-      auto* rt = ctx->second;
+      auto* rt = static_cast<app::Runtime*>(arg);
       for (;;) {
-        g->poll();
-        rt->processGnss(*g);
+        rt->onGpsUpdate();
         vTaskDelay(pdMS_TO_TICKS(100));
       }
-    }, "gnss_poll", 4096, new std::pair<bsp::GnssCyd2Usb*, app::Runtime*>(gnss, &runtime), 5, nullptr);
+    }, "gnss_poll", 4096, &runtime, 5, nullptr);
   }
 #endif
 

@@ -1,6 +1,7 @@
 idf_component_register(
   SRCS
     "main.cpp"
+    "gps.cpp"
     "diagnostics.cpp"
     "app/radios.cpp"
     "bsp/backlight.cpp"
@@ -49,6 +50,5 @@ target_sources(${COMPONENT_LIB} PRIVATE
   "../good_karma.cpp"
   "../utils.cpp"
   "../touch_buttons.cpp"
-  "../captive_portal.cpp"
   "../wifi_fixeruppers.cpp"
 )

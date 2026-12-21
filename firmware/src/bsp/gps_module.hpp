@@ -15,6 +15,8 @@
 #include "core/gps/nmea_parser.hpp"
 #include "bsp/gnss_cyd2usb.hpp"
 
+namespace figlicious::bsp {
+
 // GPS status enum (matches legacy API)
 enum GPSStatus {
     GPS_NO_MODULE,      // GPS not detected / not responding
@@ -77,5 +79,7 @@ uint8_t gpsGetSatellites();
 
 // Stop GPS (release UART)
 void gpsStop();
+
+}  // namespace figlicious::bsp
 
 #endif // GPS_MODULE_H

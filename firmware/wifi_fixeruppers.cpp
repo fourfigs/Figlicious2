@@ -117,21 +117,6 @@ static void delayMs(uint32_t ms) {
     vTaskDelay(pdMS_TO_TICKS(ms));
 }
 
-namespace {
-
-// Local touch helpers (internal linkage). These wrap the global getTouchPoint/
-// waitForTouchRelease declared in touch_buttons.h and defined in touch_buttons.cpp,
-// using this module's gDisplay/gTouch references.
-bool getTouchPoint(uint16_t* tx, uint16_t* ty) {
-    return ::getTouchPoint(tx, ty);
-}
-
-void waitForTouchRelease() {
-    ::waitForTouchRelease();
-}
-
-}  // namespace
-
 // Color palette (RGB565)
 static constexpr uint16_t C_MAGENTA = 0xF81F;
 static constexpr uint16_t C_HOTPINK = 0xF81F;
@@ -1009,12 +994,6 @@ static volatile bool dtHeapLow = false;
 
 static int skullFrame = 0;
 
-static const unsigned char* skullIcons[] = {
-    bitmap_icon_skull_wifi, bitmap_icon_skull_loading_1,
-    bitmap_icon_skull_loading_2, bitmap_icon_skull_loading_3,
-    bitmap_icon_skull_loading_4, bitmap_icon_skull_loading_5,
-    bitmap_icon_skull_loading_6, bitmap_icon_skull_loading_7
-};
 static const int numSkulls = 8;
 
 static void initAttackMode() {
@@ -1290,6 +1269,7 @@ static void drawScanScreen() {
             case 6: enc = "WPA3"; break;
             case 0: enc = "OPEN"; break;
             case 1: enc = "WEP"; break;
+            default: break;
         }
         drawText(295, y, enc, txtColor, bgColor, 1);
     }
@@ -1498,9 +1478,8 @@ void loop() {
                 }
             } else if (!scanning && ty >= (SCREEN_HEIGHT - 30) &&
                        ty <= SCREEN_HEIGHT) {
-                const int tabY = SCREEN_HEIGHT - 16;
                 const int tabBtnW = 57;
-                if (tx >= 0 && tx <= tabBtnW) {
+                if (tx <= tabBtnW) {
                     scanNetworks();
                     highlightedIndex = 0;
                     currentPage = 0;
@@ -1550,9 +1529,8 @@ void loop() {
                     delayMs(100);
                 }
             } else if (ty >= (SCREEN_HEIGHT - 30) && ty <= SCREEN_HEIGHT) {
-                const int tabY = SCREEN_HEIGHT - 16;
                 const int tabBtnW = 57;
-                if (tx >= 0 && tx <= tabBtnW) {
+                if (tx <= tabBtnW) {
                     if (!attackRunning) {
                         packetCount = 0;
                         successCount = 0;
@@ -1801,9 +1779,9 @@ static void IRAM_ATTR detectCallback(void* buf,
     wifi_promiscuous_pkt_t* pkt =
         reinterpret_cast<wifi_promiscuous_pkt_t*>(buf);
     if (pkt->payload[0] == 0xA0 || pkt->payload[0] == 0xC0) {
-        deauthCount++;
+        deauthCount = deauthCount + 1;
     }
-    probeCount++;
+    probeCount = probeCount + 1;
 }
 
 void setDisplay(figlicious::bsp::Display& display) { gDisplay = &display; }

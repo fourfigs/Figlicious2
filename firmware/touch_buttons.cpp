@@ -204,3 +204,7 @@ bool buttonReleased(ButtonID btn) {
     if (btn == BTN_NONE || btn >= BTN_COUNT) return false;
     return gButtonStates[btn] == BTN_STATE_RELEASED;
 }
+
+bool isBackButtonTapped() {
+    return buttonPressed(BTN_BACK);
+}
