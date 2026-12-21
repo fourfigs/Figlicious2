@@ -861,10 +861,23 @@ int drawSplashScreen(bsp::Display& display) {
   Canvas canvas(display);
   canvas.fill({0, 0, layout.width, layout.height}, kLight.bg);
   if (layout.width >= 240 && layout.height >= 240) {
-    canvas.bitmap((layout.width - brand::kLogoWidth * layout.unit) / 2,
-                  (layout.height - brand::kLogoHeight * layout.unit) / 2,
-                  brand::kLogoWidth, brand::kLogoHeight, brand::kLogo,
-                  layout.unit);
+    const int u = layout.unit;
+    const int logoX = (layout.width - brand::kLogoWidth * u) / 2;
+    const int logoY = (layout.height - brand::kLogoHeight * u) / 2;
+    canvas.bitmap(logoX, logoY, brand::kLogoWidth, brand::kLogoHeight,
+                  brand::kLogo, u);
+
+    // Slogan centered below the logo: deep plum, modest letter spacing,
+    // tiny 5x7 font for a vintage small-caps feel.
+    constexpr const char* kSlogan = "Your Friendly-ish Information Guzzler";
+    const int sloganScale = 1;
+    const int sloganSpacing = 8;
+    const int sloganTextW =
+        static_cast<int>(std::strlen(kSlogan)) * sloganSpacing * sloganScale;
+    const int sloganX = (layout.width - sloganTextW) / 2;
+    const int sloganY = logoY + brand::kLogoHeight * u + 6 * u;
+    canvas.tiny({sloganX, sloganY, sloganTextW, 8 * sloganScale}, kSlogan,
+                kLight.brand, kLight.bg, sloganScale, true, sloganSpacing);
   }
   return canvas.error();
 }
