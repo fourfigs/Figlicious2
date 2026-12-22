@@ -1455,11 +1455,11 @@ extern "C" void app_main(void) {
             if (row >= 0 && row < ui::kMaxDeviceRows) {
               const auto& item = displayedView.deviceItems[row];
               if (!item.ble && item.address[0]) {
-                // On the Wi-Fi Reconnect tab, selecting a row queues a
-                // station connect to that network.
+                // On the Wi-Fi EAPOL tab, selecting a row queues the target
+                // for deauth/handshake capture.
                 if (uiState.wifiTab == 2) {
-                  uiState.reconnectTargetIndex = row;
-                  uiState.confirmReconnect = true;
+                  uiState.eapolSelectedIndex = row;
+                  uiState.confirmDeauth = true;
                 } else {
                   const auto address = core::MacAddress::parse(item.address);
                   if (address) runtime.send(app::Command::Visibility, *address);

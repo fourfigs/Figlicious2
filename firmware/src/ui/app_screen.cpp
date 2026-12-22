@@ -8,6 +8,7 @@
 
 #include "bsp/display.hpp"
 #include "ui/brand_assets.hpp"
+#include "core/wifi/wifi_types.hpp"
 
 namespace figlicious::ui {
 namespace {
@@ -2338,15 +2339,122 @@ void drawWifiPage(Canvas& canvas, const ScreenLayout& layout,
   if (ui.wifiTab == 2) {
     const Rect card{body.x, y, body.w, 56 * u};
     panel(canvas, card, theme, theme.card, theme.cardBorder);
-    drawCardTitle(canvas, card, "EAPOL", theme, u);
-    canvas.tiny({card.x + 6 * u, card.y + 20 * u, card.w - 12 * u, 10 * u},
-                "EAPOL handshake capture",
+    drawCardTitle(canvas, card, "EAPOL Mode", theme, u);
+    const char* modeLabels[2] = {"Deauth Only", "Deauth + Handshake"};
+    const int btnW = card.w / 2 - 6 * u;
+    const int btnX0 = card.x + 4 * u;
+    const int btnX1 = card.x + card.w / 2 + 2 * u;
+    const int btnY = card.y + 18 * u;
+    const int btnH = 18 * u;
+    const bool deauthMode = ui.eapolDeauthMode;
+    canvas.fill({btnX0, btnY, btnW, btnH}, deauthMode ? theme.amber : theme.card);
+    canvas.border({btnX0, btnY, btnW, btnH}, deauthMode ? theme.amber : theme.outline);
+    canvas.tiny({btnX0, btnY, btnW, btnH}, modeLabels[0],
+                deauthMode ? theme.onAmber : theme.ink, deauthMode ? theme.amber : theme.card,
+                u, true);
+    canvas.fill({btnX1, btnY, btnW, btnH}, !deauthMode ? theme.amber : theme.card);
+    canvas.border({btnX1, btnY, btnW, btnH}, !deauthMode ? theme.amber : theme.outline);
+    canvas.tiny({btnX1, btnY, btnW, btnH}, modeLabels[1],
+                !deauthMode ? theme.onAmber : theme.ink, !deauthMode ? theme.amber : theme.card,
+                u, true);
+    canvas.tiny({card.x + 6 * u, card.y + 38 * u, card.w - 12 * u, 10 * u},
+                "Tap a network row to select deauth target",
                 theme.muted, theme.card, u, true, 5);
-    canvas.tiny({card.x + 6 * u, card.y + 34 * u, card.w - 12 * u, 10 * u},
-                "Tap a network to select deauth target",
+
+    // Network list with handshake status.
+    const int rowH = 16 * u;
+    const int headerH = 14 * u;
+    const int listTop = card.y + card.h + 3 * u;
+    const int listH = body.y + body.h - listTop;
+    const int visibleRows = listH / rowH;
+    const int firstRow = scroll / rowH;
+
+    const int ssidX = body.x + 4 * u;
+    const int ssidW = body.w * 38 / 100;
+    const int rssiX = body.x + body.w * 42 / 100;
+    const int rssiW = body.w * 20 / 100;
+    const int chX = body.x + body.w * 64 / 100;
+    const int chW = body.w * 10 / 100;
+    const int stateX = body.x + body.w * 76 / 100;
+    const int stateW = body.w - (stateX - body.x) - 3 * u;
+
+    canvas.tiny({ssidX, listTop, ssidW, 9 * u}, "SSID", theme.muted, theme.card, u, false, 5);
+    canvas.tiny({rssiX, listTop, rssiW, 9 * u}, "RSSI", theme.muted, theme.card, u, false, 5);
+    canvas.tiny({chX, listTop, chW, 9 * u}, "CH", theme.muted, theme.card, u, true, 5);
+    canvas.tiny({stateX, listTop, stateW, 9 * u}, "HANDSHAKE", theme.muted, theme.card, u, false, 5);
+
+    const Snapshot::DeviceItem* items[ui::kMaxDeviceRows];
+    int itemCount = 0;
+    for (int i = 0; i < ui::kMaxDeviceRows && itemCount < ui::kMaxDeviceRows; ++i) {
+      const auto& it = snapshot.deviceItems[i];
+      if (it.ble || it.name[0] == '\0') continue;
+      items[itemCount++] = &it;
+    }
+
+    int drawn = 0;
+    for (int i = 0; i < itemCount && drawn < visibleRows + 1; ++i) {
+      const int idx = firstRow + i;
+      if (idx >= itemCount) break;
+      const auto& item = *items[idx];
+      const int ry = listTop + headerH + i * rowH;
+      const bool selected = ui.eapolSelectedIndex == idx;
+      canvas.fill({body.x, ry, body.w, rowH}, selected ? theme.amber : theme.card);
+      if (selected) canvas.border({body.x, ry, body.w, rowH}, theme.amber);
+
+      drawWifiIcon(canvas, body.x + 4 * u, ry + 2 * u, u, theme.heading);
+      const int nameX = body.x + 17 * u;
+      const int nameW = ssidW - 14 * u;
+      if (strLen(item.name) * 8 * u <= nameW) {
+        canvas.text({nameX, ry, nameW, 14 * u}, item.name, theme.ink, theme.card, u);
+      } else {
+        canvas.tiny({nameX, ry, nameW, 14 * u}, item.name, theme.ink, theme.card, u, false, 5);
+      }
+      const int level = signalLength(item.rssi, 4);
+      drawSignalBars(canvas, rssiX, ry + 3 * u, level, u, theme);
+      char rssiBuf[16];
+      std::snprintf(rssiBuf, sizeof(rssiBuf), "%d dBm", item.rssi);
+      canvas.tiny({rssiX + 13 * u, ry, rssiW - 11 * u, 14 * u}, rssiBuf,
+                  theme.muted, theme.card, u, false, 5);
+      char chBuf[16];
+      if (item.channel > 0) std::snprintf(chBuf, sizeof(chBuf), "%u", item.channel);
+      else std::snprintf(chBuf, sizeof(chBuf), "--");
+      canvas.tiny({chX, ry, chW, 14 * u}, chBuf, theme.data, theme.card, u, true, 5);
+
+      const char* hsText = "—";
+      std::uint16_t hsColor = theme.muted;
+      for (int t = 0; t < snapshot.eapolTargetCount; ++t) {
+        if (snapshot.eapolTargets[t].channel == item.channel) {
+          const auto& et = snapshot.eapolTargets[t];
+          switch (static_cast<core::EapolHandshakeState>(et.state)) {
+            case core::EapolHandshakeState::Complete:
+              hsText = "Handshake!"; hsColor = theme.leaf; break;
+            case core::EapolHandshakeState::PmkidCaptured:
+              hsText = "PMKID"; hsColor = theme.amber; break;
+            case core::EapolHandshakeState::M3Seen:
+              hsText = "M1 M2 M3"; hsColor = theme.amber; break;
+            case core::EapolHandshakeState::M2Seen:
+              hsText = "M1 M2"; hsColor = theme.muted; break;
+            case core::EapolHandshakeState::M1Seen:
+              hsText = "M1"; hsColor = theme.muted; break;
+            default:
+              hsText = "—"; hsColor = theme.muted; break;
+          }
+        }
+      }
+      canvas.tiny({stateX, ry, stateW, 14 * u}, hsText, hsColor, theme.card, u, false, 5);
+      ++drawn;
+    }
+
+    const int statusY = listTop + headerH + visibleRows * rowH + 3 * u;
+    canvas.tiny({body.x + 6 * u, statusY, body.w - 12 * u, 11 * u},
+                snapshot.eapolCapturing ? "Capturing EAPOL..." :
+                (snapshot.eapolDeauthActive ? "Deauth active" :
+                (itemCount == 0 ? "No Wi-Fi networks discovered"
+                                : "Tap a network to select target")),
                 theme.muted, theme.card, u, true, 5);
-    fillBodyBelow(canvas, body, theme, card.y + card.h);
-    scrollbar(canvas, body, 90 * u, scroll, u, theme);
+
+    const int totalH = headerH + itemCount * rowH;
+    scrollbar(canvas, body, totalH, scroll, u, theme);
     canvas.clearClip();
     return;
   }
@@ -4885,14 +4993,14 @@ Action actionAt(const ScreenLayout& layout, const UiState& ui,
       for (int i = 0; i < 4; ++i) {
         if (layout.subTab(i, 4).contains(x, y)) return sub[i];
       }
-      // Reconnect tab: tap a network row to select it.
+      // EAPOL tab: tap a network row to select it as deauth target.
       if (ui.wifiTab == 2) {
         const int u = layout.unit;
         const Rect body = layout.pageBody();
         const int cardH = 56 * u;
         const int listTop = body.y + cardH + 3 * u;
-        const int headerH = 12 * u;
-        const int rowH = 15 * u;
+        const int headerH = 14 * u;
+        const int rowH = 16 * u;
         const int rowY = y - (listTop + headerH);
         if (rowY >= 0 && rowY < 6 * rowH && x >= body.x && x < body.x + body.w) {
           const int scroll = ui.scroll[static_cast<int>(Page::Wifi)];
