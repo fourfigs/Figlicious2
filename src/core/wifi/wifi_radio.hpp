@@ -100,6 +100,11 @@ struct WifiRadioStatus {
   std::optional<std::uint8_t> channel{};
   std::optional<std::uint32_t> freeHeap{};
   WifiStationState stationState{WifiStationState::Disconnected};
+  bool deauthActive{false};          // Deauth transmission active
+  bool eapolCapturing{false};        // EAPOL/handshake capture active
+  std::uint32_t deauthSent{0};       // Total deauth frames sent
+  std::uint32_t handshakesCaptured{0}; // Complete handshakes captured
+  std::uint32_t pmkidsCaptured{0};   // PMKIDs captured
 };
 
 class IWifiRadio {
@@ -123,6 +128,8 @@ class IWifiRadio {
   virtual Status stopBeaconSpam() = 0;
   virtual Status startDeauth(const WifiDeauthConfig& config) = 0;
   virtual Status stopDeauth() = 0;
+  virtual Status startEapolCapture(const EapolCaptureConfig& config) = 0;
+  virtual Status stopEapolCapture() = 0;
 
   // Optional headless hooks. A backend may push raw frames and TX accounting
   // events here; the core validates them before forwarding. Default no-ops so

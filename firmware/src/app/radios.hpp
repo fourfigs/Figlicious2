@@ -21,6 +21,7 @@ struct RadioEvent {
   enum class Kind : std::uint8_t {
     WifiAp,
     WifiProbe,
+    WifiEapol,
     BleAdvertisement
   } kind{};
   std::uint8_t address[6]{};
@@ -51,6 +52,8 @@ class WifiRadio final : public core::IWifiRadio {
   core::Status stopBeaconSpam() override;
   core::Status startDeauth(const core::WifiDeauthConfig&) override;
   core::Status stopDeauth() override;
+  core::Status startEapolCapture(const core::EapolCaptureConfig&) override;
+  core::Status stopEapolCapture() override;
   core::WifiRadioStatus status() const override;
   // Called only from the application worker. Scan results are copied to queue.
   core::Status poll();
@@ -65,6 +68,11 @@ class WifiRadio final : public core::IWifiRadio {
   core::Status stopRogueAp();
   bool probeCapturing() const { return capturing_; }
   bool rogueApActive() const { return apActive_; }
+
+  // Deauth frame construction helper (public for main.cpp use).
+  static void fillDeauthFrame(std::uint8_t* out,
+                              const std::uint8_t* bssid,
+                              const std::uint8_t* srcMac);
 
  private:
   static void promiscuousCallback(void* buf, wifi_promiscuous_pkt_type_t type);
@@ -85,6 +93,14 @@ class WifiRadio final : public core::IWifiRadio {
   bool stationConnected_{false};
   core::WifiStationState stationState_{core::WifiStationState::Disconnected};
   char stationSsid_[33]{};
+  bool deauthActive_{false};
+  bool eapolCapturing_{false};
+  std::uint32_t deauthSent_{0};
+  std::uint32_t handshakesCaptured_{0};
+  std::uint32_t pmkidsCaptured_{0};
+  core::EapolCaptureConfig eapolConfig_{};
+  std::uint8_t deauthChannel_{0};
+  TickType_t deauthNextTick_{0};
   std::atomic<std::uint32_t> drops_{0};
 };
 

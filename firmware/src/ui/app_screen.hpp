@@ -55,7 +55,7 @@ enum class Action : std::uint8_t {
   WardriveHistory,
   WifiDiscover,
   WifiChannels,
-  WifiReconnect,
+  WifiEapol,
   WifiTools,
   BleNearby,
   BleSignals,
@@ -117,7 +117,11 @@ enum class Action : std::uint8_t {
   ConfirmGoingPublic,
   CancelGoingPublic,
   ConfirmReconnect,
-  CancelReconnect
+  CancelReconnect,
+  ConfirmDeauth,
+  CancelDeauth,
+  ConfirmEapolCapture,
+  CancelEapolCapture
 };
 
 inline constexpr int kSettingsCategoryCount = 13;
@@ -211,6 +215,31 @@ struct Snapshot {
   double gpsHdop{0.0};             // Horizontal dilution of precision
   int gpsFixQuality{0};            // 0=none, 1=GPS, 2=DGPS, 4=RTK fixed, 5=RTK float
   char gpsStatusText[16]{};        // "NO FIX", "2D", "3D", "SEARCHING"
+
+  // EAPOL / handshake capture state
+  bool eapolCapturing{false};      // EAPOL capture active
+  bool eapolDeauthActive{false};   // Deauth transmission active
+  std::uint32_t handshakesCaptured{0};  // Complete WPA handshakes captured
+  std::uint32_t pmkidsCaptured{0};      // PMKIDs captured
+  std::uint32_t deauthSent{0};     // Total deauth frames sent
+
+  // EAPOL target list (up to 8 targets)
+  struct EapolTargetItem {
+    char bssid[18]{};              // "AA:BB:CC:DD:EE:FF"
+    std::uint8_t channel{0};
+    std::uint8_t state{0};         // EapolHandshakeState value
+    bool pmkid{false};
+    std::uint32_t m1{0}, m2{0}, m3{0}, m4{0};
+    std::uint32_t deauthSent{0};
+  };
+  EapolTargetItem eapolTargets[8]{};
+  std::uint8_t eapolTargetCount{0};
+
+  // Selected target / client for EAPOL operations
+  char eapolSelectedBssid[18]{};
+  bool eapolHasTarget{false};
+  char eapolSelectedClient[18]{};
+  bool eapolHasClient{false};
 };
 
 inline int signalLength(int rssi, int maxLength) {
@@ -245,11 +274,19 @@ struct UiState {
   bool headerMenuOpen{false};
   std::int8_t reconnectTargetIndex{-1};  // Index into deviceItems, -1 = none
   char reconnectStatus[32]{};            // "Connecting...", "Connected", "Failed"
+  // EAPOL tab UI state
+  bool eapolDeauthMode{false};           // false = deauth only, true = deauth+handshake
+  bool eapolDeauthAll{false};            // deauth all on channel if no target selected
+  std::int8_t eapolSelectedIndex{-1};    // Selected network index in EAPOL tab
+  bool eapolLongPress{false};            // Long press detected on a row
+  char eapolStatus[32]{};                // Status message for EAPOL tab
+  bool confirmDeauth{false};             // Deauth confirmation dialog open
+  bool confirmEapolCapture{false};       // EAPOL capture confirmation dialog open
   bool recentExpanded{true};
   std::uint8_t overviewTab{0};   // 0 Live, 1 All time, 2 Recent
   std::uint8_t recentFilter{0};  // 0 all, 1 Wi-Fi, 2 BLE
   std::uint8_t wardriveTab{0};   // 0 Live, 1 Map, 2 History
-  std::uint8_t wifiTab{0};       // 0 Discover, 1 Channels, 2 Reconnect, 3 Tools
+  std::uint8_t wifiTab{0};       // 0 Discover, 1 Channels, 2 EAPOL, 3 Tools
   std::uint8_t bleTab{0};        // 0 Nearby, 1 Signals, 2 History
   std::uint8_t droneTab{0};      // 0 Remote ID, 1 Alerts, 2 History
   std::uint8_t loraTab{0};       // 0 Status, 1 Traffic, 2 History

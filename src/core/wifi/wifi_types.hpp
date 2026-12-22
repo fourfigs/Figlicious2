@@ -167,6 +167,40 @@ struct WifiDeauthEvent {
   SystemTime at{};
 };
 
+// EAPOL 4-way handshake + PMKID tracking per target BSSID.
+enum class EapolHandshakeState : std::uint8_t {
+  None = 0,      // No handshake activity seen
+  M1Seen = 1,    // First EAPOL frame (AP -> client) captured
+  M2Seen = 2,    // Second EAPOL frame (client -> AP) captured
+  M3Seen = 3,    // Third EAPOL frame (AP -> client) captured
+  M4Seen = 4,    // Fourth EAPOL frame (client -> AP) captured
+  Complete = 5,  // Full handshake captured
+  PmkidCaptured = 6,  // PMKID (RSN IE) captured from a single frame
+};
+
+struct EapolTarget {
+  MacAddress bssid{};           // Target AP BSSID
+  std::uint8_t channel{0};      // Channel the target is on
+  EapolHandshakeState state{EapolHandshakeState::None};
+  bool pmkid{false};            // PMKID captured
+  std::uint32_t m1Count{0};
+  std::uint32_t m2Count{0};
+  std::uint32_t m3Count{0};
+  std::uint32_t m4Count{0};
+  std::uint32_t deauthSent{0};  // Number of deauth frames sent to this target
+  SystemTime lastSeen{};        // Last activity timestamp
+};
+
+// Configuration for EAPOL capture mode.
+struct EapolCaptureConfig {
+  MacAddress target{};          // If zero, capture on all BSSIDs on the active channel
+  std::uint8_t channel{0};      // Channel to monitor (0 = current)
+  bool deauthActive{false};     // Whether to also send deauth frames
+  bool deauthAll{false};        // If no target selected, deauth all on channel
+  std::uint32_t deauthBurst{5}; // Deauth frames per burst
+  Milliseconds deauthInterval{100}; // Milliseconds between bursts
+};
+
 // A zero or absent address is never a usable peer address. This is structural
 // validation, not a claim about firmware addressing.
 inline bool isUsableWifiAddress(const MacAddress& address) noexcept {
