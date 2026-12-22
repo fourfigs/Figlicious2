@@ -54,6 +54,14 @@ class WifiRadio final : public core::IWifiRadio {
   core::Status stopDeauth() override;
   core::Status startEapolCapture(const core::EapolCaptureConfig&) override;
   core::Status stopEapolCapture() override;
+  core::Status startPacketMonitor(const core::PacketMonitorConfig&) override;
+  core::Status stopPacketMonitor() override;
+  core::Status startAuthFlood(const core::AuthFloodConfig&) override;
+  core::Status stopAuthFlood() override;
+  core::Status startCaptivePortal(const core::CaptivePortalConfig&) override;
+  core::Status stopCaptivePortal() override;
+  core::Status startProbeSniffer(const core::ProbeSnifferConfig&) override;
+  core::Status stopProbeSniffer() override;
   core::WifiRadioStatus status() const override;
   // Called only from the application worker. Scan results are copied to queue.
   core::Status poll();
@@ -101,6 +109,26 @@ class WifiRadio final : public core::IWifiRadio {
   core::EapolCaptureConfig eapolConfig_{};
   std::uint8_t deauthChannel_{0};
   TickType_t deauthNextTick_{0};
+  // New Wi-Fi modules (station scan, packet monitor, beacon spam, auth flood,
+  // captive portal, probe sniffer).
+  bool stationScanning_{false};
+  bool packetMonitoring_{false};
+  bool beaconSpamming_{false};
+  bool beaconChannelHop_{false};
+  std::uint8_t beaconHopIndex_{0};
+  std::uint32_t beaconsSent_{0};
+  bool authFlooding_{false};
+  std::uint32_t authFloodSent_{0};
+  core::MacAddress authFloodTarget_{};
+  std::uint8_t authFloodChannel_{0};
+  std::uint32_t authFloodBurst_{10};
+  TickType_t authFloodNextTick_{0};
+  bool captivePortalActive_{false};
+  std::string captivePortalSsid_{};
+  std::uint8_t captivePortalChannel_{1};
+  std::uint8_t captivePortalMaxClients_{4};
+  bool probeSniffing_{false};
+  std::uint32_t probesCaptured_{0};
   std::atomic<std::uint32_t> drops_{0};
 };
 

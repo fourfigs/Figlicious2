@@ -87,6 +87,34 @@ struct WifiDeauthConfig {
   std::uint32_t maxInitAttempts{3};
 };
 
+// Packet Monitor: promiscuous frame capture and classification.
+struct PacketMonitorConfig {
+  std::vector<std::uint8_t> channels{};   // empty = all channels, hop
+  bool managementOnly{false};             // filter to mgmt frames only
+  bool dataOnly{false};                   // filter to data frames only
+};
+
+// Auth Flood: send authentication frames to flood target APs.
+struct AuthFloodConfig {
+  MacAddress target{};                    // Target AP BSSID (zero = broadcast)
+  std::uint8_t channel{0};               // Channel (0 = current)
+  std::uint32_t burst{10};               // Auth frames per burst
+  Milliseconds interval{100};            // Milliseconds between bursts
+};
+
+// Captive Portal: rogue SoftAP + DNS + HTTP credential capture.
+struct CaptivePortalConfig {
+  std::string ssid{};                    // Rogue AP SSID
+  std::uint8_t channel{1};              // AP channel
+  std::uint8_t maxClients{4};           // Max simultaneous clients
+};
+
+// Probe Sniffer: dedicated probe-request capture workflow.
+struct ProbeSnifferConfig {
+  std::vector<std::uint8_t> channels{}; // empty = all, hop
+  bool includeHidden{true};             // capture hidden/probe-request only
+};
+
 enum class WifiStationState : std::uint8_t {
   Disconnected = 0,
   Connecting = 1,
@@ -105,6 +133,16 @@ struct WifiRadioStatus {
   std::uint32_t deauthSent{0};       // Total deauth frames sent
   std::uint32_t handshakesCaptured{0}; // Complete handshakes captured
   std::uint32_t pmkidsCaptured{0};   // PMKIDs captured
+  bool packetMonitoring{false};      // Packet monitor active
+  std::uint32_t packetCount{0};      // Frames captured
+  bool beaconSpamming{false};        // Beacon spam active
+  std::uint32_t beaconsSent{0};      // Beacons sent
+  bool authFlooding{false};          // Auth flood active
+  std::uint32_t authFloodSent{0};    // Auth frames sent
+  bool captivePortalActive{false};   // Captive portal active
+  std::uint32_t captiveClients{0};   // Clients connected to portal
+  bool probeSniffing{false};         // Probe sniffer active
+  std::uint32_t probesCaptured{0};   // Probe requests captured
 };
 
 class IWifiRadio {
@@ -130,6 +168,14 @@ class IWifiRadio {
   virtual Status stopDeauth() = 0;
   virtual Status startEapolCapture(const EapolCaptureConfig& config) = 0;
   virtual Status stopEapolCapture() = 0;
+  virtual Status startPacketMonitor(const PacketMonitorConfig& config) = 0;
+  virtual Status stopPacketMonitor() = 0;
+  virtual Status startAuthFlood(const AuthFloodConfig& config) = 0;
+  virtual Status stopAuthFlood() = 0;
+  virtual Status startCaptivePortal(const CaptivePortalConfig& config) = 0;
+  virtual Status stopCaptivePortal() = 0;
+  virtual Status startProbeSniffer(const ProbeSnifferConfig& config) = 0;
+  virtual Status stopProbeSniffer() = 0;
 
   // Optional headless hooks. A backend may push raw frames and TX accounting
   // events here; the core validates them before forwarding. Default no-ops so

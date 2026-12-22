@@ -104,8 +104,7 @@ core::Status WifiRadio::startScan(const core::WifiScanRequest& request) {
   return core::Status::ok();
 }
 core::Status WifiRadio::stopScan() { scanning_ = false; return core::Status::ok(); }
-core::Status WifiRadio::startStationScan(const core::WifiStationScanConfig&) { return disabled(); }
-core::Status WifiRadio::stopStationScan() { return core::Status::ok(); }
+
 core::Status WifiRadio::startStationConnect(std::string_view ssid,
                                             std::string_view password,
                                             const std::uint8_t* bssid) {
@@ -177,8 +176,182 @@ core::Status WifiRadio::stopStation() {
 core::Status WifiRadio::stationStatus() const {
   return core::Status::ok();
 }
-core::Status WifiRadio::startBeaconSpam(const core::BeaconSpamConfig&) { return disabled(); }
-core::Status WifiRadio::stopBeaconSpam() { return core::Status::ok(); }
+
+// ---------------------------------------------------------------------------
+// Phase 1.1: Station Scanner — promiscuous capture of management + data
+// frames so connected clients can be observed. Results flow through
+// promiscuousCallback as RadioEvent records.
+// ---------------------------------------------------------------------------
+core::Status WifiRadio::startStationScan(const core::WifiStationScanConfig&) {
+  if (!initialized_) return core::Status::fail(core::ErrorCode::NotReady);
+  scanning_ = false;
+  stopProbeCapture();
+  stopDeauth();
+  stopBeaconSpam();
+  stopPacketMonitor();
+  stopProbeSniffer();
+  stationScanning_ = true;
+  wifi_promiscuous_filter_t filter{};
+  filter.filter_mask = WIFI_PROMIS_FILTER_MASK_MGMT | WIFI_PROMIS_FILTER_MASK_DATA;
+  esp_err_t err = esp_wifi_set_promiscuous_filter(&filter);
+  if (err != ESP_OK) { stationScanning_ = false; return failure(err); }
+  probeInstance_ = this;
+  err = esp_wifi_set_promiscuous_rx_cb(&WifiRadio::promiscuousCallback);
+  if (err != ESP_OK) { probeInstance_ = nullptr; stationScanning_ = false; return failure(err); }
+  err = esp_wifi_set_promiscuous(true);
+  if (err != ESP_OK) { probeInstance_ = nullptr; stationScanning_ = false; return failure(err); }
+  return core::Status::ok();
+}
+core::Status WifiRadio::stopStationScan() {
+  stationScanning_ = false;
+  esp_wifi_set_promiscuous(false);
+  esp_wifi_set_promiscuous_rx_cb(nullptr);
+  probeInstance_ = nullptr;
+  return core::Status::ok();
+}
+
+// ---------------------------------------------------------------------------
+// Phase 1.2: Packet Monitor — promiscuous frame capture and classification.
+// ---------------------------------------------------------------------------
+core::Status WifiRadio::startPacketMonitor(const core::PacketMonitorConfig& config) {
+  if (!initialized_) return core::Status::fail(core::ErrorCode::NotReady);
+  scanning_ = false;
+  stationScanning_ = false;
+  stopProbeCapture();
+  stopDeauth();
+  stopBeaconSpam();
+  stopProbeSniffer();
+  packetMonitoring_ = true;
+  wifi_promiscuous_filter_t filter{};
+  if (config.managementOnly) filter.filter_mask = WIFI_PROMIS_FILTER_MASK_MGMT;
+  else if (config.dataOnly) filter.filter_mask = WIFI_PROMIS_FILTER_MASK_DATA;
+  else filter.filter_mask = WIFI_PROMIS_FILTER_MASK_MGMT | WIFI_PROMIS_FILTER_MASK_DATA;
+  esp_err_t err = esp_wifi_set_promiscuous_filter(&filter);
+  if (err != ESP_OK) { packetMonitoring_ = false; return failure(err); }
+  probeInstance_ = this;
+  err = esp_wifi_set_promiscuous_rx_cb(&WifiRadio::promiscuousCallback);
+  if (err != ESP_OK) { probeInstance_ = nullptr; packetMonitoring_ = false; return failure(err); }
+  err = esp_wifi_set_promiscuous(true);
+  if (err != ESP_OK) { probeInstance_ = nullptr; packetMonitoring_ = false; return failure(err); }
+  return core::Status::ok();
+}
+core::Status WifiRadio::stopPacketMonitor() {
+  packetMonitoring_ = false;
+  esp_wifi_set_promiscuous(false);
+  esp_wifi_set_promiscuous_rx_cb(nullptr);
+  probeInstance_ = nullptr;
+  return core::Status::ok();
+}
+// ---------------------------------------------------------------------------
+// Phase 1.3: Beacon Spammer — 802.11 beacon frame injection. Frames are sent
+// by the Runtime TX loop (see main.cpp run loop) once beaconSpamming_ is set;
+// nuke mode enables channel hopping across the configured channel list.
+// ---------------------------------------------------------------------------
+core::Status WifiRadio::startBeaconSpam(const core::BeaconSpamConfig& config) {
+  if (!initialized_) return core::Status::fail(core::ErrorCode::NotReady);
+  stopProbeCapture();
+  scanning_ = false;
+  stationScanning_ = false;
+  stopPacketMonitor();
+  stopProbeSniffer();
+  stopDeauth();
+  beaconSpamming_ = true;
+  beaconsSent_ = 0;
+  if (config.nukeMode && !config.channels.empty()) {
+    beaconChannelHop_ = true;
+    beaconHopIndex_ = 0;
+  }
+  return core::Status::ok();
+}
+core::Status WifiRadio::stopBeaconSpam() {
+  beaconSpamming_ = false;
+  beaconChannelHop_ = false;
+  return core::Status::ok();
+}
+// ---------------------------------------------------------------------------
+// Phase 1.4: Auth Flood — authentication frame injection. The Runtime TX loop
+// (main.cpp run loop) consumes authFlooding_/authFloodBurst_ to emit bursts.
+// ---------------------------------------------------------------------------
+core::Status WifiRadio::startAuthFlood(const core::AuthFloodConfig& config) {
+  if (!initialized_) return core::Status::fail(core::ErrorCode::NotReady);
+  stopProbeCapture();
+  scanning_ = false;
+  stationScanning_ = false;
+  stopPacketMonitor();
+  stopProbeSniffer();
+  authFlooding_ = true;
+  authFloodSent_ = 0;
+  authFloodTarget_ = config.target;
+  authFloodChannel_ = config.channel;
+  authFloodBurst_ = config.burst > 0 ? config.burst : 10;
+  authFloodNextTick_ = xTaskGetTickCount();
+  return core::Status::ok();
+}
+core::Status WifiRadio::stopAuthFlood() {
+  authFlooding_ = false;
+  return core::Status::ok();
+}
+
+// ---------------------------------------------------------------------------
+// Phase 1.5: Captive Portal — rogue SoftAP + DNS + HTTP credential capture.
+// The portal SSID/channel are stored here; the AP lifecycle is driven by the
+// Runtime command layer (startRogueAp is reused for the SoftAP half).
+// ---------------------------------------------------------------------------
+core::Status WifiRadio::startCaptivePortal(const core::CaptivePortalConfig& config) {
+  if (!initialized_) return core::Status::fail(core::ErrorCode::NotReady);
+  if (config.ssid.empty()) {
+    return core::Status::fail(core::ErrorCode::InvalidArgument,
+                              "Captive portal SSID must not be empty");
+  }
+  stopProbeCapture();
+  scanning_ = false;
+  stationScanning_ = false;
+  stopPacketMonitor();
+  stopProbeSniffer();
+  captivePortalActive_ = true;
+  captivePortalSsid_ = config.ssid;
+  captivePortalChannel_ = core::isValidWifiChannel(config.channel) ? config.channel : 1;
+  captivePortalMaxClients_ = config.maxClients > 0 ? config.maxClients : 4;
+  return core::Status::ok();
+}
+core::Status WifiRadio::stopCaptivePortal() {
+  captivePortalActive_ = false;
+  return core::Status::ok();
+}
+
+// ---------------------------------------------------------------------------
+// Phase 1.6: Probe Sniffer — dedicated probe-request capture. Management
+// frames only; probe requests are enqueued as RadioEvent::WifiProbe.
+// ---------------------------------------------------------------------------
+core::Status WifiRadio::startProbeSniffer(const core::ProbeSnifferConfig& config) {
+  if (!initialized_) return core::Status::fail(core::ErrorCode::NotReady);
+  stopPacketMonitor();
+  stationScanning_ = false;
+  scanning_ = false;
+  stopDeauth();
+  stopBeaconSpam();
+  probeSniffing_ = true;
+  probesCaptured_ = 0;
+  (void)config;  // channel hopping / hidden inclusion handled by Runtime loop
+  wifi_promiscuous_filter_t filter{};
+  filter.filter_mask = WIFI_PROMIS_FILTER_MASK_MGMT;
+  esp_err_t err = esp_wifi_set_promiscuous_filter(&filter);
+  if (err != ESP_OK) { probeSniffing_ = false; return failure(err); }
+  probeInstance_ = this;
+  err = esp_wifi_set_promiscuous_rx_cb(&WifiRadio::promiscuousCallback);
+  if (err != ESP_OK) { probeInstance_ = nullptr; probeSniffing_ = false; return failure(err); }
+  err = esp_wifi_set_promiscuous(true);
+  if (err != ESP_OK) { probeInstance_ = nullptr; probeSniffing_ = false; return failure(err); }
+  return core::Status::ok();
+}
+core::Status WifiRadio::stopProbeSniffer() {
+  probeSniffing_ = false;
+  esp_wifi_set_promiscuous(false);
+  esp_wifi_set_promiscuous_rx_cb(nullptr);
+  probeInstance_ = nullptr;
+  return core::Status::ok();
+}
+
 core::Status WifiRadio::startDeauth(const core::WifiDeauthConfig& config) {
   if (!initialized_) return core::Status::fail(core::ErrorCode::NotReady);
   stopProbeCapture();
@@ -275,6 +448,14 @@ core::WifiRadioStatus WifiRadio::status() const {
   out.deauthSent = deauthSent_;
   out.handshakesCaptured = handshakesCaptured_;
   out.pmkidsCaptured = pmkidsCaptured_;
+  out.packetMonitoring = packetMonitoring_;
+  out.beaconSpamming = beaconSpamming_;
+  out.beaconsSent = beaconsSent_;
+  out.authFlooding = authFlooding_;
+  out.authFloodSent = authFloodSent_;
+  out.captivePortalActive = captivePortalActive_;
+  out.probeSniffing = probeSniffing_;
+  out.probesCaptured = probesCaptured_;
   return out;
 }
 
@@ -328,7 +509,21 @@ void WifiRadio::promiscuousCallback(void* buf,
     event.channel = static_cast<std::uint8_t>(pkt->rx_ctrl.channel);
     event.length = 0;
     event.data[0] = static_cast<std::uint8_t>(msgNum);  // EAPOL message number 1-4
-    event.data[1] = 0;  // PMKID flag (set when PMKID IE detected)
+
+    // PMKID detection: scan for RSN IE (tag 0x30) in beacon/probe bodies.
+    // EAPOL frames carry no IEs, but the AP's beacons do; we also opportunistically
+    // scan any captured payload tail for a PMKID (16 non-zero bytes after AKM list).
+    event.data[1] = 0;
+    for (int pos = 24; pos + 2 <= length; ) {
+      const std::uint8_t tag = payload[pos];
+      const std::uint8_t tagLen = payload[pos + 1];
+      if (pos + 2 + tagLen > length) break;
+      if (tag == 0x30 && hasPmkidInRsnie(payload + pos + 2, tagLen)) {
+        event.data[1] = 1;  // PMKID present
+        break;
+      }
+      pos += 2 + tagLen;
+    }
     if (xQueueSend(self->queue_, &event, 0) != pdTRUE) ++self->drops_;
 
     // Update handshake state for this BSSID.
