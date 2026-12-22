@@ -4571,6 +4571,50 @@ void drawReconnectConfirm(Canvas& canvas, const ScreenLayout& layout,
   buttonTiny(canvas, confirm, "CONNECT", theme, true, true, u);
 }
 
+void drawDeauthConfirm(Canvas& canvas, const ScreenLayout& layout,
+                       const UiState& ui, const Theme& theme) {
+  const int u = layout.unit;
+  canvas.clearClip();
+  canvas.fill({0, 0, layout.width, layout.height}, theme.bg);
+  const Rect box = layout.confirmDialog();
+  panel(canvas, box, theme, theme.card, theme.amber);
+  canvas.fill({box.x, box.y, box.w, 3 * u}, theme.amber);
+  canvas.text({box.x + 8 * u, box.y + 8 * u, box.w - 16 * u, 16 * u},
+              "DEAUTHENTICATE?", theme.ink, theme.card, u, true);
+  canvas.tiny({box.x + 8 * u, box.y + 30 * u, box.w - 16 * u, 12 * u},
+              "Send deauth frames to the selected BSSID.", theme.muted,
+              theme.card, u, true);
+  canvas.tiny({box.x + 8 * u, box.y + 44 * u, box.w - 16 * u, 12 * u},
+              ui.eapolDeauthMode ? "Mode: Deauth + Handshake" : "Mode: Deauth only",
+              theme.muted, theme.card, u, true);
+  const Rect cancel = layout.confirmButton(false);
+  const Rect confirm = layout.confirmButton(true);
+  buttonTiny(canvas, cancel, "CANCEL", theme, false, true, u);
+  buttonTiny(canvas, confirm, "DEAUTH", theme, true, true, u);
+}
+
+void drawEapolCaptureConfirm(Canvas& canvas, const ScreenLayout& layout,
+                             const UiState& ui, const Theme& theme) {
+  const int u = layout.unit;
+  canvas.clearClip();
+  canvas.fill({0, 0, layout.width, layout.height}, theme.bg);
+  const Rect box = layout.confirmDialog();
+  panel(canvas, box, theme, theme.card, theme.amber);
+  canvas.fill({box.x, box.y, box.w, 3 * u}, theme.amber);
+  canvas.text({box.x + 8 * u, box.y + 8 * u, box.w - 16 * u, 16 * u},
+              "EAPOL CAPTURE?", theme.ink, theme.card, u, true);
+  canvas.tiny({box.x + 8 * u, box.y + 30 * u, box.w - 16 * u, 12 * u},
+              "Capture WPA handshakes and PMKIDs.", theme.muted,
+              theme.card, u, true);
+  canvas.tiny({box.x + 8 * u, box.y + 44 * u, box.w - 16 * u, 12 * u},
+              ui.eapolDeauthMode ? "With deauth: ON" : "With deauth: OFF",
+              theme.muted, theme.card, u, true);
+  const Rect cancel = layout.confirmButton(false);
+  const Rect confirm = layout.confirmButton(true);
+  buttonTiny(canvas, cancel, "CANCEL", theme, false, true, u);
+  buttonTiny(canvas, confirm, "CAPTURE", theme, true, true, u);
+}
+
 }  // namespace
 
 Rect settingsApplyButton(const ScreenLayout& layout, const UiState& ui,
@@ -4676,6 +4720,14 @@ int drawAppScreen(bsp::Display& display, const Snapshot& snapshot,
     drawReconnectConfirm(canvas, layout, ui, theme);
     return canvas.error();
   }
+  if (ui.confirmDeauth) {
+    drawDeauthConfirm(canvas, layout, ui, theme);
+    return canvas.error();
+  }
+  if (ui.confirmEapolCapture) {
+    drawEapolCaptureConfirm(canvas, layout, ui, theme);
+    return canvas.error();
+  }
   if (fullRedraw) {
     canvas.fill({0, 0, layout.width, layout.height}, theme.bg);
     drawFooter(canvas, layout, ui.page, theme);
@@ -4716,6 +4768,14 @@ int drawAppScreenContent(bsp::Display& display, const Snapshot& snapshot,
     drawReconnectConfirm(canvas, layout, ui, theme);
     return canvas.error();
   }
+  if (ui.confirmDeauth) {
+    drawDeauthConfirm(canvas, layout, ui, theme);
+    return canvas.error();
+  }
+  if (ui.confirmEapolCapture) {
+    drawEapolCaptureConfirm(canvas, layout, ui, theme);
+    return canvas.error();
+  }
   if (redrawFooter) drawFooter(canvas, layout, ui.page, theme);
   // Each page paints its own opaque cards/background strips, so avoid a
   // full-content background clear that would flash on navigation.
@@ -4746,6 +4806,14 @@ int drawAppScreenLive(bsp::Display& display, const Snapshot& snapshot,
   }
   if (ui.confirmReconnect) {
     drawReconnectConfirm(canvas, layout, ui, theme);
+    return canvas.error();
+  }
+  if (ui.confirmDeauth) {
+    drawDeauthConfirm(canvas, layout, ui, theme);
+    return canvas.error();
+  }
+  if (ui.confirmEapolCapture) {
+    drawEapolCaptureConfirm(canvas, layout, ui, theme);
     return canvas.error();
   }
   if (snapshot.darkTheme != previous.darkTheme)
@@ -4804,6 +4872,14 @@ int drawAppScreenOverviewUpdate(bsp::Display& display, const Snapshot& snapshot,
   }
   if (ui.confirmReconnect) {
     drawReconnectConfirm(canvas, layout, ui, theme);
+    return canvas.error();
+  }
+  if (ui.confirmDeauth) {
+    drawDeauthConfirm(canvas, layout, ui, theme);
+    return canvas.error();
+  }
+  if (ui.confirmEapolCapture) {
+    drawEapolCaptureConfirm(canvas, layout, ui, theme);
     return canvas.error();
   }
   if (ui.page != Page::Overview)
@@ -4886,6 +4962,14 @@ int drawAppScreenUpdate(bsp::Display& display, const Snapshot& snapshot,
     drawReconnectConfirm(canvas, layout, ui, theme);
     return canvas.error();
   }
+  if (ui.confirmDeauth) {
+    drawDeauthConfirm(canvas, layout, ui, theme);
+    return canvas.error();
+  }
+  if (ui.confirmEapolCapture) {
+    drawEapolCaptureConfirm(canvas, layout, ui, theme);
+    return canvas.error();
+  }
   if (mask & kUiDirtyFooter)
     drawFooterUpdate(canvas, layout, previousPage, ui.page, theme);
   if (mask & kUiDirtyPage) {
@@ -4907,7 +4991,7 @@ int drawAppScreenUpdate(bsp::Display& display, const Snapshot& snapshot,
 
 int drawSplash(bsp::Display& display) { return drawSplashScreen(display); }
 
-Action actionAt(const ScreenLayout& layout, const UiState& ui,
+Action actionAt(const ScreenLayout& layout, UiState& ui,
                 const Snapshot& snapshot, int x, int y) {
   if (layout.width < 240 || layout.height < 240) return Action::None;
   if (ui.confirmRestart) {
@@ -4923,6 +5007,16 @@ Action actionAt(const ScreenLayout& layout, const UiState& ui,
   if (ui.confirmReconnect) {
     if (layout.confirmButton(true).contains(x, y)) return Action::ConfirmReconnect;
     if (layout.confirmButton(false).contains(x, y)) return Action::CancelReconnect;
+    return Action::None;
+  }
+  if (ui.confirmDeauth) {
+    if (layout.confirmButton(true).contains(x, y)) return Action::ConfirmDeauth;
+    if (layout.confirmButton(false).contains(x, y)) return Action::CancelDeauth;
+    return Action::None;
+  }
+  if (ui.confirmEapolCapture) {
+    if (layout.confirmButton(true).contains(x, y)) return Action::ConfirmEapolCapture;
+    if (layout.confirmButton(false).contains(x, y)) return Action::CancelEapolCapture;
     return Action::None;
   }
   constexpr Action tabs[6] = {Action::TabOverview, Action::TabWardrive,
@@ -5001,6 +5095,32 @@ Action actionAt(const ScreenLayout& layout, const UiState& ui,
         const int listTop = body.y + cardH + 3 * u;
         const int headerH = 14 * u;
         const int rowH = 16 * u;
+
+        // Mode toggle buttons (top of card).
+        const int btnY = body.y + 18 * u;
+        const int btnW = body.w / 2 - 6 * u;
+        const int btnX0 = body.x + 4 * u;
+        const int btnX1 = body.x + body.w / 2 + 2 * u;
+        if (y >= btnY && y < btnY + 18 * u) {
+          if (x >= btnX0 && x < btnX0 + btnW) {
+            ui.eapolDeauthMode = false;
+            return Action::None;
+          }
+          if (x >= btnX1 && x < btnX1 + btnW) {
+            ui.eapolDeauthMode = true;
+            return Action::None;
+          }
+        }
+
+        // Deauth all toggle switch.
+        const int toggleY = body.y + cardH - 16 * u;
+        const Rect toggleRect{body.x + body.w - 30 * u, toggleY, 26 * u, 10 * u};
+        if (toggleRect.contains(x, y)) {
+          ui.eapolDeauthAll = !ui.eapolDeauthAll;
+          return Action::None;
+        }
+
+        // Network row tap.
         const int rowY = y - (listTop + headerH);
         if (rowY >= 0 && rowY < 6 * rowH && x >= body.x && x < body.x + body.w) {
           const int scroll = ui.scroll[static_cast<int>(Page::Wifi)];
@@ -5009,7 +5129,11 @@ Action actionAt(const ScreenLayout& layout, const UiState& ui,
           for (int i = 0; i < ui::kMaxDeviceRows; ++i) {
             const auto& it = snapshot.deviceItems[i];
             if (it.ble || it.name[0] == '\0') continue;
-            if (count == rowIndex) return Action::DeviceRow;
+            if (count == rowIndex) {
+              ui.eapolSelectedIndex = rowIndex;
+              ui.confirmDeauth = true;
+              return Action::None;
+            }
             ++count;
           }
         }

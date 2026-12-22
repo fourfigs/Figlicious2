@@ -280,6 +280,7 @@ class Runtime final {
                       eapolSelectedClient_[3], eapolSelectedClient_[4], eapolSelectedClient_[5]);
       }
       out.eapolHasClient = eapolHasClient_;
+      out.eapolChannel = eapolChannel_;
       xSemaphoreGive(mutex_);
     }
     return out;
@@ -1032,6 +1033,7 @@ class Runtime final {
   std::uint8_t eapolTargetCount_{0};
   std::uint8_t eapolClientCount_{0};
   core::MacAddress eapolClients_[8];
+  std::uint8_t eapolChannel_{0};
   std::uint8_t batteryPercent_{255};
 };
 
@@ -1170,7 +1172,14 @@ inline bool snapshotChanged(const figlicious::ui::Snapshot& a,
       a.loraActive != b.loraActive ||
       a.uploadActive != b.uploadActive ||
       a.batteryPercent != b.batteryPercent ||
-      a.labOnlyTestsEnabled != b.labOnlyTestsEnabled) {
+      a.labOnlyTestsEnabled != b.labOnlyTestsEnabled ||
+      a.eapolCapturing != b.eapolCapturing ||
+      a.eapolDeauthActive != b.eapolDeauthActive ||
+      a.handshakesCaptured != b.handshakesCaptured ||
+      a.pmkidsCaptured != b.pmkidsCaptured ||
+      a.deauthSent != b.deauthSent ||
+      a.eapolTargetCount != b.eapolTargetCount ||
+      a.eapolChannel != b.eapolChannel) {
     return true;
   }
   for (int i = 0; i < figlicious::ui::kMaxDeviceRows; ++i) {
@@ -1201,7 +1210,12 @@ inline bool uiStateEqualExceptHeader(const figlicious::ui::UiState& a,
       a.overviewTab != b.overviewTab || a.recentFilter != b.recentFilter ||
       a.wardriveTab != b.wardriveTab || a.wifiTab != b.wifiTab ||
       a.bleTab != b.bleTab || a.droneTab != b.droneTab ||
-      a.loraTab != b.loraTab) {
+      a.loraTab != b.loraTab || a.eapolDeauthMode != b.eapolDeauthMode ||
+      a.eapolDeauthAll != b.eapolDeauthAll ||
+      a.eapolSelectedIndex != b.eapolSelectedIndex ||
+      a.eapolChannel != b.eapolChannel ||
+      a.confirmDeauth != b.confirmDeauth ||
+      a.confirmEapolCapture != b.confirmEapolCapture) {
     return false;
   }
   return true;
@@ -1318,7 +1332,7 @@ extern "C" void app_main(void) {
   bool wasPressed = false;
   bool pressActive = false;
   bool dragging = false;
-  int pressX = 0, pressY = 0, lastY = 0;
+  int pressX = 0, pressY = 0, lastX = 0, lastY = 0;
   bool loggedFirstDraw = false;
   bool needsFullDraw = true;
   std::uint8_t overviewDirty = 0;
@@ -1340,30 +1354,40 @@ extern "C" void app_main(void) {
         if (mapped) {
           pressX = x;
           pressY = y;
+          lastX = x;
           lastY = y;
           dragging = false;
         }
       } else if (pressActive && mapped) {
+        const int dx = x - lastX;
         const int dy = y - lastY;
         if (!dragging && (std::abs(x - pressX) > 8 || std::abs(y - pressY) > 8))
           dragging = true;
-        if (dragging && dy != 0) {
+        if (dragging && (dx != 0 || dy != 0)) {
           const int index = static_cast<int>(uiState.page);
           const std::int16_t previousScroll = uiState.scroll[index];
-          int next = static_cast<int>(previousScroll) - dy;
-          if (next < -32768) next = -32768;
-          if (next > 32767) next = 32767;
-          uiState.scroll[index] = static_cast<std::int16_t>(next);
+          if (dy != 0) {
+            int next = static_cast<int>(previousScroll) - dy;
+            if (next < -32768) next = -32768;
+            if (next > 32767) next = 32767;
+            uiState.scroll[index] = static_cast<std::int16_t>(next);
+          }
+          // Horizontal scroll on EAPOL tab changes the monitored channel.
+          if (dx != 0 && uiState.page == ui::Page::Wifi && uiState.wifiTab == 2) {
+            int nextCh = static_cast<int>(uiState.eapolChannel);
+            if (dx > 0) nextCh = (nextCh % 14) + 1;
+            else nextCh = (nextCh + 12) % 14 + 1;
+            uiState.eapolChannel = static_cast<std::uint8_t>(nextCh);
+          }
           ui::clampScroll(layout, uiState, displayedView);
-          // Skip redrawing when the drag is already clamped at an edge, and
-          // otherwise repaint only the scrolled body/rows.
-          if (uiState.scroll[index] != previousScroll) {
+          if (uiState.scroll[index] != previousScroll || dx != 0) {
             uiUpdateDirty |= ui::kUiDirtyBody;
             if (uiState.headerMenuOpen)
               uiUpdateDirty |= ui::kUiDirtyPopover;
             lastDraw = 0;
           }
         }
+        lastX = x;
         lastY = y;
       }
     } else {
@@ -1455,15 +1479,8 @@ extern "C" void app_main(void) {
             if (row >= 0 && row < ui::kMaxDeviceRows) {
               const auto& item = displayedView.deviceItems[row];
               if (!item.ble && item.address[0]) {
-                // On the Wi-Fi EAPOL tab, selecting a row queues the target
-                // for deauth/handshake capture.
-                if (uiState.wifiTab == 2) {
-                  uiState.eapolSelectedIndex = row;
-                  uiState.confirmDeauth = true;
-                } else {
-                  const auto address = core::MacAddress::parse(item.address);
-                  if (address) runtime.send(app::Command::Visibility, *address);
-                }
+                const auto address = core::MacAddress::parse(item.address);
+                if (address) runtime.send(app::Command::Visibility, *address);
               }
             }
             break;

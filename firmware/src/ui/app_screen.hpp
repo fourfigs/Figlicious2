@@ -234,6 +234,7 @@ struct Snapshot {
   };
   EapolTargetItem eapolTargets[8]{};
   std::uint8_t eapolTargetCount{0};
+  std::uint8_t eapolChannel{0};    // Currently selected EAPOL channel
 
   // Selected target / client for EAPOL operations
   char eapolSelectedBssid[18]{};
@@ -282,6 +283,7 @@ struct UiState {
   char eapolStatus[32]{};                // Status message for EAPOL tab
   bool confirmDeauth{false};             // Deauth confirmation dialog open
   bool confirmEapolCapture{false};       // EAPOL capture confirmation dialog open
+  std::uint8_t eapolChannel{0};          // Selected channel for EAPOL capture (0 = all)
   bool recentExpanded{true};
   std::uint8_t overviewTab{0};   // 0 Live, 1 All time, 2 Recent
   std::uint8_t recentFilter{0};  // 0 all, 1 Wi-Fi, 2 BLE
@@ -490,7 +492,7 @@ int drawAppScreenUpdate(bsp::Display& display, const Snapshot& snapshot,
                         Page previousPage);
 int drawSplash(bsp::Display& display);
 
-Action actionAt(const ScreenLayout& layout, const UiState& ui,
+Action actionAt(const ScreenLayout& layout, UiState& ui,
                 const Snapshot& snapshot, int x, int y);
 int settingsCategoryAt(const ScreenLayout& layout, const UiState& ui,
                        const Snapshot& snapshot, int y);
