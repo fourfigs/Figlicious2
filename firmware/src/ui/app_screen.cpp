@@ -2337,51 +2337,53 @@ void drawWifiPage(Canvas& canvas, const ScreenLayout& layout,
   }
 
   if (ui.wifiTab == 2) {
-    const Rect card{body.x, y, body.w, 56 * u};
-    panel(canvas, card, theme, theme.card, theme.cardBorder);
-    drawCardTitle(canvas, card, "EAPOL Mode", theme, u);
-    const char* modeLabels[2] = {"Deauth Only", "Deauth + Handshake"};
-    const int btnW = card.w / 2 - 6 * u;
-    const int btnX0 = card.x + 4 * u;
-    const int btnX1 = card.x + card.w / 2 + 2 * u;
-    const int btnY = card.y + 18 * u;
-    const int btnH = 18 * u;
-    const bool deauthMode = ui.eapolDeauthMode;
-    canvas.fill({btnX0, btnY, btnW, btnH}, deauthMode ? theme.amber : theme.card);
-    canvas.border({btnX0, btnY, btnW, btnH}, deauthMode ? theme.amber : theme.outline);
-    canvas.tiny({btnX0, btnY, btnW, btnH}, modeLabels[0],
-                deauthMode ? theme.onAmber : theme.ink, deauthMode ? theme.amber : theme.card,
-                u, true);
-    canvas.fill({btnX1, btnY, btnW, btnH}, !deauthMode ? theme.amber : theme.card);
-    canvas.border({btnX1, btnY, btnW, btnH}, !deauthMode ? theme.amber : theme.outline);
-    canvas.tiny({btnX1, btnY, btnW, btnH}, modeLabels[1],
-                !deauthMode ? theme.onAmber : theme.ink, !deauthMode ? theme.amber : theme.card,
-                u, true);
-    canvas.tiny({card.x + 6 * u, card.y + 38 * u, card.w - 12 * u, 10 * u},
-                "Tap a network row to select deauth target",
-                theme.muted, theme.card, u, true, 5);
-
-    // Network list with handshake status.
+    // EAPOL tab: full-page list of discovered networks with handshake status.
+    // Small header strip at top shows capture mode and current channel.
     const int rowH = 16 * u;
-    const int headerH = 14 * u;
-    const int listTop = card.y + card.h + 3 * u;
+    const int headerStripH = 20 * u;
+    const int listTop = body.y + headerStripH;
     const int listH = body.y + body.h - listTop;
     const int visibleRows = listH / rowH;
     const int firstRow = scroll / rowH;
 
+    // Header strip: mode + channel.
+    const Rect headerStrip{body.x, body.y, body.w, headerStripH};
+    panel(canvas, headerStrip, theme, theme.card, theme.cardBorder);
+    canvas.tiny({body.x + 6 * u, body.y + 4 * u, 120 * u, 10 * u},
+                "EAPOL Capture", theme.ink, theme.card, u, false, 5);
+    const char* modeLabels[2] = {"Deauth Only", "Deauth + Handshake"};
+    const bool deauthMode = ui.eapolDeauthMode;
+    canvas.fill({body.x + body.w - 110 * u, body.y + 4 * u, 100 * u, 10 * u},
+                deauthMode ? theme.amber : theme.card);
+    canvas.tiny({body.x + body.w - 106 * u, body.y + 4 * u, 92 * u, 10 * u},
+                modeLabels[deauthMode ? 1 : 0],
+                deauthMode ? theme.onAmber : theme.ink,
+                deauthMode ? theme.amber : theme.card, u, false, 5);
+
+    const int chY = body.y + 14 * u;
+    canvas.tiny({body.x + 6 * u, chY, 60 * u, 10 * u}, "Channel",
+                theme.muted, theme.card, u, false, 5);
+    char chBuf[8];
+    std::snprintf(chBuf, sizeof(chBuf), "%u",
+                  ui.eapolChannel > 0 ? ui.eapolChannel : 1);
+    canvas.fill({body.x + 60 * u, chY, 30 * u, 10 * u},
+                theme.card);
+    canvas.tiny({body.x + 62 * u, chY, 26 * u, 10 * u}, chBuf,
+                theme.data, theme.card, u, false, 5);
+
     const int ssidX = body.x + 4 * u;
-    const int ssidW = body.w * 38 / 100;
-    const int rssiX = body.x + body.w * 42 / 100;
-    const int rssiW = body.w * 20 / 100;
-    const int chX = body.x + body.w * 64 / 100;
-    const int chW = body.w * 10 / 100;
-    const int stateX = body.x + body.w * 76 / 100;
+    const int ssidW = body.w * 36 / 100;
+    const int rssiX = body.x + body.w * 40 / 100;
+    const int rssiW = body.w * 18 / 100;
+    const int chX = body.x + body.w * 60 / 100;
+    const int chW = body.w * 12 / 100;
+    const int stateX = body.x + body.w * 74 / 100;
     const int stateW = body.w - (stateX - body.x) - 3 * u;
 
-    canvas.tiny({ssidX, listTop, ssidW, 9 * u}, "SSID", theme.muted, theme.card, u, false, 5);
-    canvas.tiny({rssiX, listTop, rssiW, 9 * u}, "RSSI", theme.muted, theme.card, u, false, 5);
-    canvas.tiny({chX, listTop, chW, 9 * u}, "CH", theme.muted, theme.card, u, true, 5);
-    canvas.tiny({stateX, listTop, stateW, 9 * u}, "HANDSHAKE", theme.muted, theme.card, u, false, 5);
+    canvas.tiny({ssidX, listTop + 2 * u, ssidW, 9 * u}, "SSID", theme.muted, theme.card, u, false, 5);
+    canvas.tiny({rssiX, listTop + 2 * u, rssiW, 9 * u}, "RSSI", theme.muted, theme.card, u, false, 5);
+    canvas.tiny({chX, listTop + 2 * u, chW, 9 * u}, "CH", theme.muted, theme.card, u, true, 5);
+    canvas.tiny({stateX, listTop + 2 * u, stateW, 9 * u}, "HANDSHAKE", theme.muted, theme.card, u, false, 5);
 
     const Snapshot::DeviceItem* items[ui::kMaxDeviceRows];
     int itemCount = 0;
@@ -2396,7 +2398,7 @@ void drawWifiPage(Canvas& canvas, const ScreenLayout& layout,
       const int idx = firstRow + i;
       if (idx >= itemCount) break;
       const auto& item = *items[idx];
-      const int ry = listTop + headerH + i * rowH;
+      const int ry = listTop + 12 * u + i * rowH;
       const bool selected = ui.eapolSelectedIndex == idx;
       canvas.fill({body.x, ry, body.w, rowH}, selected ? theme.amber : theme.card);
       if (selected) canvas.border({body.x, ry, body.w, rowH}, theme.amber);
@@ -2445,7 +2447,7 @@ void drawWifiPage(Canvas& canvas, const ScreenLayout& layout,
       ++drawn;
     }
 
-    const int statusY = listTop + headerH + visibleRows * rowH + 3 * u;
+    const int statusY = listTop + 12 * u + visibleRows * rowH + 3 * u;
     canvas.tiny({body.x + 6 * u, statusY, body.w - 12 * u, 11 * u},
                 snapshot.eapolCapturing ? "Capturing EAPOL..." :
                 (snapshot.eapolDeauthActive ? "Deauth active" :
@@ -2453,7 +2455,7 @@ void drawWifiPage(Canvas& canvas, const ScreenLayout& layout,
                                 : "Tap a network to select target")),
                 theme.muted, theme.card, u, true, 5);
 
-    const int totalH = headerH + itemCount * rowH;
+    const int totalH = 12 * u + itemCount * rowH;
     scrollbar(canvas, body, totalH, scroll, u, theme);
     canvas.clearClip();
     return;

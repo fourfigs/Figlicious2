@@ -955,6 +955,15 @@ class Runtime final {
           esp_wifi_80211_tx(WIFI_IF_STA, frame, sizeof(frame), false);
         }
       }
+      // --- Auto channel hopping during EAPOL capture -------------------------
+      if (eapolCapturing_ && xTaskGetTickCount() - eapolChannelHopTick_ >=
+          pdMS_TO_TICKS(3000)) {
+        int nextCh = static_cast<int>(eapolChannel_) % 14 + 1;
+        eapolChannel_ = static_cast<std::uint8_t>(nextCh);
+        wifiRadio_.setChannel(static_cast<std::uint8_t>(nextCh));
+        eapolChannelHopTick_ = xTaskGetTickCount();
+        ESP_LOGI(kTag, "EAPOL channel hop to %d", nextCh);
+      }
       if (wifi_.status().started && xTaskGetTickCount() - lastScan >= pdMS_TO_TICKS(15000)) {
         const auto status = wifiRadio_.poll();
         if (!status.isOk()) message(status.error.detail.c_str());
@@ -1034,6 +1043,7 @@ class Runtime final {
   std::uint8_t eapolClientCount_{0};
   core::MacAddress eapolClients_[8];
   std::uint8_t eapolChannel_{0};
+  TickType_t eapolChannelHopTick_{0};
   std::uint8_t batteryPercent_{255};
 };
 
@@ -1372,12 +1382,15 @@ extern "C" void app_main(void) {
             if (next > 32767) next = 32767;
             uiState.scroll[index] = static_cast<std::int16_t>(next);
           }
-          // Horizontal scroll on EAPOL tab changes the monitored channel.
-          if (dx != 0 && uiState.page == ui::Page::Wifi && uiState.wifiTab == 2) {
-            int nextCh = static_cast<int>(uiState.eapolChannel);
-            if (dx > 0) nextCh = (nextCh % 14) + 1;
-            else nextCh = (nextCh + 12) % 14 + 1;
-            uiState.eapolChannel = static_cast<std::uint8_t>(nextCh);
+          // Horizontal swipe cycles Wi-Fi sub-tabs: Discover → Channels → EAPOL → Tools.
+          if (dx != 0 && uiState.page == ui::Page::Wifi) {
+            if (dx > 30) {
+              uiState.wifiTab = (uiState.wifiTab + 1) % 4;
+              uiState.scroll[static_cast<int>(ui::Page::Wifi)] = 0;
+            } else if (dx < -30) {
+              uiState.wifiTab = (uiState.wifiTab + 3) % 4;
+              uiState.scroll[static_cast<int>(ui::Page::Wifi)] = 0;
+            }
           }
           ui::clampScroll(layout, uiState, displayedView);
           if (uiState.scroll[index] != previousScroll || dx != 0) {
