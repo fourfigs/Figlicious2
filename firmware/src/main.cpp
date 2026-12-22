@@ -1351,6 +1351,7 @@ extern "C" void app_main(void) {
   bool wasPressed = false;
   bool pressActive = false;
   bool dragging = false;
+  bool wifiSwipeLatched = false;  // one sub-tab switch per horizontal gesture
   int pressX = 0, pressY = 0, lastX = 0, lastY = 0;
   bool loggedFirstDraw = false;
   bool needsFullDraw = true;
@@ -1376,6 +1377,7 @@ extern "C" void app_main(void) {
           lastX = x;
           lastY = y;
           dragging = false;
+          wifiSwipeLatched = false;
         }
       } else if (pressActive && mapped) {
         const int dx = x - lastX;
@@ -1392,13 +1394,23 @@ extern "C" void app_main(void) {
             uiState.scroll[index] = static_cast<std::int16_t>(next);
           }
           // Horizontal swipe cycles Wi-Fi sub-tabs: Discover → Channels → EAPOL → Tools.
-          if (dx != 0 && uiState.page == ui::Page::Wifi) {
-            if (dx > 30) {
+          // Swipe left (finger moves left) advances to the next tab; swipe right
+          // goes back. Latched on total displacement so one gesture switches
+          // exactly one tab.
+          if (uiState.page == ui::Page::Wifi && !wifiSwipeLatched) {
+            const int totalDx = x - pressX;
+            if (totalDx < -60) {
               uiState.wifiTab = (uiState.wifiTab + 1) % 4;
               uiState.scroll[static_cast<int>(ui::Page::Wifi)] = 0;
-            } else if (dx < -30) {
+              wifiSwipeLatched = true;
+              uiUpdateDirty |= ui::kUiDirtyTabs | ui::kUiDirtyBody;
+              lastDraw = 0;
+            } else if (totalDx > 60) {
               uiState.wifiTab = (uiState.wifiTab + 3) % 4;
               uiState.scroll[static_cast<int>(ui::Page::Wifi)] = 0;
+              wifiSwipeLatched = true;
+              uiUpdateDirty |= ui::kUiDirtyTabs | ui::kUiDirtyBody;
+              lastDraw = 0;
             }
           }
           ui::clampScroll(layout, uiState, displayedView);
