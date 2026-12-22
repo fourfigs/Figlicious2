@@ -83,3 +83,8 @@ firmware/dependencies.lock
 firmware/managed_components/
 firmware/sdkconfig.arduino
 firmware/sdkconfig.arduino.old
+
+# Session logs
+.live/
+# Assets
+assets/
