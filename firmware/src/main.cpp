@@ -1056,8 +1056,12 @@ class Runtime final {
   std::uint8_t batteryPercent_{255};
 };
 
+// Bumped to 0x46494736 ("FIG6"): invalidates calibration blobs saved before
+// the CYD2USB invertX profile fix so the device re-measures its touch axes
+// once instead of inheriting a stale/mirrored mapping.
+inline constexpr std::uint32_t kCalibrationMagic = 0x46494736;
 struct SavedCalibration {
-  std::uint32_t magic{0x46494735};
+  std::uint32_t magic{kCalibrationMagic};
   std::uint16_t minX{}, maxX{}, minY{}, maxY{};
   std::uint8_t invertX{}, invertY{};
   std::uint8_t rotation{0xFF};
@@ -1068,7 +1072,7 @@ bool loadCalibration(bsp::Touch& touch, std::uint8_t rotation) {
   SavedCalibration saved;
   std::size_t size = sizeof(saved);
   const bool ok = nvs_get_blob(nvs, "touch", &saved, &size) == ESP_OK &&
-                  size == sizeof(saved) && saved.magic == 0x46494735 &&
+                  size == sizeof(saved) && saved.magic == kCalibrationMagic &&
                   saved.rotation == rotation &&
                   saved.invertX <= 1 && saved.invertY <= 1 &&
                   saved.maxX > saved.minX + 200 && saved.maxY > saved.minY + 200;

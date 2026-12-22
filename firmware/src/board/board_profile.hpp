@@ -182,9 +182,10 @@ inline constexpr BoardProfile kEsp32_2432S028DualUsb{
         TouchController::Xpt2046,
         200,
         3900,
-        false,
-        false,
-        false,
+        false, // swapXY
+        true,  // invertX — this panel's glass X axis runs right-to-left at
+               // rotation 0; without it touches mirror horizontally
+        false, // invertY
     },
     SdPins{SpiPins{18, 23, 19}, 5},
     RgbLedPins{4, 16, 17, true},
