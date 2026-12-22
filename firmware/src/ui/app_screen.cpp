@@ -2346,16 +2346,23 @@ void drawWifiPage(Canvas& canvas, const ScreenLayout& layout,
     const int visibleRows = listH / rowH;
     const int firstRow = scroll / rowH;
 
-    // Header strip: mode + channel.
+    // Header strip: mode + channel + GO button.
     const Rect headerStrip{body.x, body.y, body.w, headerStripH};
     panel(canvas, headerStrip, theme, theme.card, theme.cardBorder);
     canvas.tiny({body.x + 6 * u, body.y + 4 * u, 120 * u, 10 * u},
                 "EAPOL Capture", theme.ink, theme.card, u, false, 5);
     const char* modeLabels[2] = {"Deauth Only", "Deauth + Handshake"};
     const bool deauthMode = ui.eapolDeauthMode;
-    canvas.fill({body.x + body.w - 110 * u, body.y + 4 * u, 100 * u, 10 * u},
+    // Mode toggle: right side of header strip.
+    const int modeBtnX = body.x + body.w - 110 * u;
+    const int modeBtnY = body.y + 4 * u;
+    const int modeBtnW = 100 * u;
+    const int modeBtnH = 10 * u;
+    canvas.fill({modeBtnX, modeBtnY, modeBtnW, modeBtnH},
                 deauthMode ? theme.amber : theme.card);
-    canvas.tiny({body.x + body.w - 106 * u, body.y + 4 * u, 92 * u, 10 * u},
+    canvas.border({modeBtnX, modeBtnY, modeBtnW, modeBtnH},
+                  deauthMode ? theme.amber : theme.outline);
+    canvas.tiny({modeBtnX + 2 * u, modeBtnY, modeBtnW - 4 * u, modeBtnH},
                 modeLabels[deauthMode ? 1 : 0],
                 deauthMode ? theme.onAmber : theme.ink,
                 deauthMode ? theme.amber : theme.card, u, false, 5);
@@ -2370,6 +2377,21 @@ void drawWifiPage(Canvas& canvas, const ScreenLayout& layout,
                 theme.card);
     canvas.tiny({body.x + 62 * u, chY, 26 * u, 10 * u}, chBuf,
                 theme.data, theme.card, u, false, 5);
+
+    // GO button: left-center of header strip.
+    const int goBtnW = 60 * u;
+    const int goBtnH = 16 * u;
+    const int goBtnX = body.x + body.w / 2 - goBtnW / 2;
+    const int goBtnY = body.y + 2 * u;
+    const bool capturing = snapshot.eapolCapturing || snapshot.eapolDeauthActive;
+    canvas.fill({goBtnX, goBtnY, goBtnW, goBtnH},
+                capturing ? theme.amber : theme.brand);
+    canvas.border({goBtnX, goBtnY, goBtnW, goBtnH},
+                  capturing ? theme.amber : theme.brand);
+    canvas.tiny({goBtnX, goBtnY, goBtnW, goBtnH},
+                capturing ? "STOP" : "GO",
+                capturing ? theme.onAmber : theme.onBrand,
+                capturing ? theme.amber : theme.brand, u, true);
 
     const int ssidX = body.x + 4 * u;
     const int ssidW = body.w * 36 / 100;
@@ -5089,13 +5111,30 @@ Action actionAt(const ScreenLayout& layout, UiState& ui,
       for (int i = 0; i < 4; ++i) {
         if (layout.subTab(i, 4).contains(x, y)) return sub[i];
       }
-      // EAPOL tab: tap mode toggle, channel, or network row.
+      // EAPOL tab: tap mode toggle, GO button, or network row.
       if (ui.wifiTab == 2) {
         const int u = layout.unit;
         const Rect body = layout.pageBody();
         const int headerStripH = 20 * u;
         const int rowH = 16 * u;
         const int listTop = body.y + headerStripH;
+
+        // GO button: center of header strip.
+        const int goBtnW = 60 * u;
+        const int goBtnH = 16 * u;
+        const int goBtnX = body.x + body.w / 2 - goBtnW / 2;
+        const int goBtnY = body.y + 2 * u;
+        const Rect goBtn{goBtnX, goBtnY, goBtnW, goBtnH};
+        if (goBtn.contains(x, y)) {
+          const bool capturing = snapshot.eapolCapturing || snapshot.eapolDeauthActive;
+          if (capturing) {
+            return Action::WifiStop;
+          }
+          if (ui.eapolDeauthMode) {
+            return Action::ConfirmEapolCapture;
+          }
+          return Action::ConfirmDeauth;
+        }
 
         // Mode toggle: right side of header strip.
         const int modeBtnX = body.x + body.w - 110 * u;

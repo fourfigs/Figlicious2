@@ -156,7 +156,7 @@ enum class Command : std::uint8_t {
   DeviceNext, Theme, SetTheme, KarmaEnter, KarmaLeave, KarmaPrevious,
   KarmaNext, KarmaAttack, KarmaFirst, KarmaSecond,
   Wardrive, LoRa, Upload, WifiConnect, WifiDeauth, WifiEapolCapture,
-  WifiSelectTarget, WifiSelectClient
+  WifiSelectTarget, WifiSelectClient, WifiStopDeauth, WifiStopEapolCapture
 };
 struct QueuedCommand {
   Command command{};
@@ -707,6 +707,15 @@ class Runtime final {
           eapolCapturing_ = true;
         }
       }
+      return;
+    }
+    if (cmd == Command::WifiStopDeauth) {
+      wifiRadio_.stopDeauth();
+      return;
+    }
+    if (cmd == Command::WifiStopEapolCapture) {
+      wifiRadio_.stopEapolCapture();
+      eapolCapturing_ = false;
       return;
     }
     if (cmd == Command::WifiSelectTarget) {
@@ -1657,6 +1666,15 @@ extern "C" void app_main(void) {
           }
           case ui::Action::CancelEapolCapture: {
             uiState.confirmEapolCapture = false;
+            break;
+          }
+          case ui::Action::WifiStop: {
+            if (displayedView.eapolCapturing) {
+              runtime.send(app::Command::WifiStopEapolCapture);
+            }
+            if (displayedView.eapolDeauthActive) {
+              runtime.send(app::Command::WifiStopDeauth);
+            }
             break;
           }
           case ui::Action::GoingPublic: uiState.confirmGoingPublic = true; break;

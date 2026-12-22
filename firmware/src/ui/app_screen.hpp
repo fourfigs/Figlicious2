@@ -121,7 +121,8 @@ enum class Action : std::uint8_t {
   ConfirmDeauth,
   CancelDeauth,
   ConfirmEapolCapture,
-  CancelEapolCapture
+  CancelEapolCapture,
+  WifiStop
 };
 
 inline constexpr int kSettingsCategoryCount = 13;
@@ -276,13 +277,13 @@ struct UiState {
   std::int8_t reconnectTargetIndex{-1};  // Index into deviceItems, -1 = none
   char reconnectStatus[32]{};            // "Connecting...", "Connected", "Failed"
   // EAPOL tab UI state
-  bool eapolDeauthMode{false};           // false = deauth only, true = deauth+handshake
-  bool eapolDeauthAll{false};            // deauth all on channel if no target selected
-  std::int8_t eapolSelectedIndex{-1};    // Selected network index in EAPOL tab
-  bool eapolLongPress{false};            // Long press detected on a row
-  char eapolStatus[32]{};                // Status message for EAPOL tab
-  bool confirmDeauth{false};             // Deauth confirmation dialog open
-  bool confirmEapolCapture{false};       // EAPOL capture confirmation dialog open
+  bool eapolDeauthMode{true};           // true = deauth+handshake, false = deauth only
+  bool eapolDeauthAll{false};           // deauth all on channel if no target selected
+  std::int8_t eapolSelectedIndex{-1};   // Selected network index in EAPOL tab
+  bool eapolLongPress{false};           // Long press detected on a row
+  char eapolStatus[32]{};               // Status message for EAPOL tab
+  bool confirmDeauth{false};            // Deauth confirmation dialog open
+  bool confirmEapolCapture{false};      // EAPOL capture confirmation dialog open
   std::uint8_t eapolChannel{0};          // Selected channel for EAPOL capture (0 = all)
   bool recentExpanded{true};
   std::uint8_t overviewTab{0};   // 0 Live, 1 All time, 2 Recent
