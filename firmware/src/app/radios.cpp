@@ -48,6 +48,14 @@ core::Status WifiRadio::init(const core::RadioInitPolicy&) {
     netif_ = nullptr;
     return failure(err);
   }
+  err = esp_event_handler_instance_register(
+      WIFI_EVENT, ESP_EVENT_ANY_ID, &WifiRadio::stationEventHandler, this,
+      nullptr);
+  if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) return failure(err);
+  err = esp_event_handler_instance_register(
+      IP_EVENT, IP_EVENT_STA_GOT_IP, &WifiRadio::stationEventHandler, this,
+      nullptr);
+  if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) return failure(err);
   initialized_ = true;
   return core::Status::ok();
 }
@@ -98,10 +106,88 @@ core::Status WifiRadio::startScan(const core::WifiScanRequest& request) {
 core::Status WifiRadio::stopScan() { scanning_ = false; return core::Status::ok(); }
 core::Status WifiRadio::startStationScan(const core::WifiStationScanConfig&) { return disabled(); }
 core::Status WifiRadio::stopStationScan() { return core::Status::ok(); }
+core::Status WifiRadio::startStationConnect(std::string_view ssid,
+                                            std::string_view password,
+                                            const std::uint8_t* bssid) {
+  if (!initialized_) return core::Status::fail(core::ErrorCode::NotReady);
+  if (ssid.empty() || ssid.size() > core::kWifiMaxSsidBytes) {
+    return core::Status::fail(core::ErrorCode::InvalidArgument,
+                              "SSID must contain 1-32 bytes");
+  }
+  stopProbeCapture();
+  scanning_ = false;
+  stationConnecting_ = true;
+  stationConnected_ = false;
+  stationState_ = core::WifiStationState::Connecting;
+  std::memset(stationSsid_, 0, sizeof(stationSsid_));
+  std::memcpy(stationSsid_, ssid.data(), ssid.size());
+
+  if (started_) esp_wifi_stop();
+
+  esp_err_t err = esp_wifi_set_mode(WIFI_MODE_STA);
+  if (err != ESP_OK) {
+    stationState_ = core::WifiStationState::Failed;
+    stationConnecting_ = false;
+    return failure(err);
+  }
+  wifi_config_t staConfig{};
+  std::memset(staConfig.sta.ssid, 0, sizeof(staConfig.sta.ssid));
+  std::memcpy(staConfig.sta.ssid, ssid.data(), ssid.size());
+  std::size_t pwdLen = std::min(password.size(), std::size_t(63));
+  std::memset(staConfig.sta.password, 0, sizeof(staConfig.sta.password));
+  std::memcpy(staConfig.sta.password, password.data(), pwdLen);
+  if (bssid != nullptr) std::memcpy(staConfig.sta.bssid, bssid, 6);
+  staConfig.sta.threshold.authmode = WIFI_AUTH_OPEN;
+  staConfig.sta.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
+
+  err = esp_wifi_set_config(WIFI_IF_STA, &staConfig);
+  if (err != ESP_OK) {
+    stationState_ = core::WifiStationState::Failed;
+    stationConnecting_ = false;
+    return failure(err);
+  }
+  err = esp_wifi_start();
+  if (err != ESP_OK) {
+    stationState_ = core::WifiStationState::Failed;
+    stationConnecting_ = false;
+    return failure(err);
+  }
+  started_ = true;
+  err = esp_wifi_connect();
+  if (err != ESP_OK) {
+    stationState_ = core::WifiStationState::Failed;
+    stationConnecting_ = false;
+    return failure(err);
+  }
+  return core::Status::ok();
+}
+core::Status WifiRadio::stopStation() {
+  stationConnecting_ = false;
+  stationConnected_ = false;
+  stationState_ = core::WifiStationState::Disconnected;
+  if (started_) {
+    esp_err_t err = esp_wifi_disconnect();
+    if (err != ESP_OK && err != ESP_ERR_WIFI_NOT_CONNECT) return failure(err);
+    err = esp_wifi_stop();
+    if (err != ESP_OK) return failure(err);
+    started_ = false;
+  }
+  return core::Status::ok();
+}
+core::Status WifiRadio::stationStatus() const {
+  return core::Status::ok();
+}
 core::Status WifiRadio::startBeaconSpam(const core::BeaconSpamConfig&) { return disabled(); }
 core::Status WifiRadio::stopBeaconSpam() { return core::Status::ok(); }
 core::Status WifiRadio::startDeauth(const core::WifiDeauthConfig&) { return disabled(); }
 core::Status WifiRadio::stopDeauth() { return core::Status::ok(); }
+core::WifiRadioStatus WifiRadio::status() const {
+  core::WifiRadioStatus out;
+  out.initialized = initialized_;
+  out.freeHeap = esp_get_free_heap_size();
+  out.stationState = stationState_;
+  return out;
+}
 
 WifiRadio* WifiRadio::probeInstance_ = nullptr;
 
@@ -142,6 +228,33 @@ void WifiRadio::promiscuousCallback(void* buf,
       return;
     }
     position += 2 + tagLength;
+  }
+}
+
+void WifiRadio::stationEventHandler(void* arg, esp_event_base_t event_base,
+                                    int32_t event_id, void* event_data) {
+  WifiRadio* self = static_cast<WifiRadio*>(arg);
+  if (self == nullptr) return;
+
+  if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_START) {
+    ESP_LOGI("FIG2-WIFI", "Station interface started");
+  } else if (event_base == WIFI_EVENT &&
+             event_id == WIFI_EVENT_STA_CONNECTED) {
+    self->stationConnecting_ = false;
+    self->stationConnected_ = true;
+    self->stationState_ = core::WifiStationState::Connected;
+    ESP_LOGI("FIG2-WIFI", "Station connected to AP");
+  } else if (event_base == WIFI_EVENT &&
+             event_id == WIFI_EVENT_STA_DISCONNECTED) {
+    auto* reason = static_cast<wifi_event_sta_disconnected_t*>(event_data);
+    self->stationConnecting_ = false;
+    self->stationConnected_ = false;
+    self->stationState_ = core::WifiStationState::Disconnected;
+    ESP_LOGW("FIG2-WIFI", "Station disconnected (reason=%d)",
+             reason ? static_cast<int>(reason->reason) : -1);
+  } else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
+    self->stationState_ = core::WifiStationState::Connected;
+    ESP_LOGI("FIG2-WIFI", "Station got IP address");
   }
 }
 
@@ -250,12 +363,6 @@ core::Status WifiRadio::stopRogueAp() {
   return core::Status::ok();
 }
 
-core::WifiRadioStatus WifiRadio::status() const {
-  core::WifiRadioStatus out;
-  out.initialized = initialized_;
-  out.freeHeap = esp_get_free_heap_size();
-  return out;
-}
 core::Status WifiRadio::poll() {
   if (!started_ || !scanning_) return core::Status::ok();
   wifi_scan_config_t config{};

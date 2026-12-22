@@ -87,11 +87,19 @@ struct WifiDeauthConfig {
   std::uint32_t maxInitAttempts{3};
 };
 
+enum class WifiStationState : std::uint8_t {
+  Disconnected = 0,
+  Connecting = 1,
+  Connected = 2,
+  Failed = 3,
+};
+
 struct WifiRadioStatus {
   bool initialized{false};
   bool monitorMode{false};
   std::optional<std::uint8_t> channel{};
   std::optional<std::uint32_t> freeHeap{};
+  WifiStationState stationState{WifiStationState::Disconnected};
 };
 
 class IWifiRadio {
@@ -107,6 +115,10 @@ class IWifiRadio {
   virtual Status stopScan() = 0;
   virtual Status startStationScan(const WifiStationScanConfig& config) = 0;
   virtual Status stopStationScan() = 0;
+  virtual Status startStationConnect(std::string_view ssid, std::string_view password,
+                                     const std::uint8_t* bssid) = 0;
+  virtual Status stopStation() = 0;
+  virtual Status stationStatus() const = 0;
   virtual Status startBeaconSpam(const BeaconSpamConfig& config) = 0;
   virtual Status stopBeaconSpam() = 0;
   virtual Status startDeauth(const WifiDeauthConfig& config) = 0;

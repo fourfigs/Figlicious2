@@ -43,6 +43,10 @@ class WifiRadio final : public core::IWifiRadio {
   core::Status stopScan() override;
   core::Status startStationScan(const core::WifiStationScanConfig&) override;
   core::Status stopStationScan() override;
+  core::Status startStationConnect(std::string_view ssid, std::string_view password,
+                                   const std::uint8_t* bssid) override;
+  core::Status stopStation() override;
+  core::Status stationStatus() const override;
   core::Status startBeaconSpam(const core::BeaconSpamConfig&) override;
   core::Status stopBeaconSpam() override;
   core::Status startDeauth(const core::WifiDeauthConfig&) override;
@@ -64,6 +68,8 @@ class WifiRadio final : public core::IWifiRadio {
 
  private:
   static void promiscuousCallback(void* buf, wifi_promiscuous_pkt_type_t type);
+  static void stationEventHandler(void* arg, esp_event_base_t event_base,
+                                  int32_t event_id, void* event_data);
   static WifiRadio* probeInstance_;
 
   QueueHandle_t queue_{};
@@ -75,6 +81,10 @@ class WifiRadio final : public core::IWifiRadio {
   bool activeScan_{false};
   bool capturing_{false};
   bool apActive_{false};
+  bool stationConnecting_{false};
+  bool stationConnected_{false};
+  core::WifiStationState stationState_{core::WifiStationState::Disconnected};
+  char stationSsid_[33]{};
   std::atomic<std::uint32_t> drops_{0};
 };
 

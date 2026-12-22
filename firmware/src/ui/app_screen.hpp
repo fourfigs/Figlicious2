@@ -115,7 +115,9 @@ enum class Action : std::uint8_t {
   CancelRestart,
   GoingPublic,
   ConfirmGoingPublic,
-  CancelGoingPublic
+  CancelGoingPublic,
+  ConfirmReconnect,
+  CancelReconnect
 };
 
 inline constexpr int kSettingsCategoryCount = 13;
@@ -239,7 +241,10 @@ struct UiState {
   std::uint8_t mapZoom{1};
   bool confirmRestart{false};
   bool confirmGoingPublic{false};
+  bool confirmReconnect{false};
   bool headerMenuOpen{false};
+  std::int8_t reconnectTargetIndex{-1};  // Index into deviceItems, -1 = none
+  char reconnectStatus[32]{};            // "Connecting...", "Connected", "Failed"
   bool recentExpanded{true};
   std::uint8_t overviewTab{0};   // 0 Live, 1 All time, 2 Recent
   std::uint8_t recentFilter{0};  // 0 all, 1 Wi-Fi, 2 BLE

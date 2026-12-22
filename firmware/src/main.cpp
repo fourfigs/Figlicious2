@@ -46,6 +46,58 @@ void runDiagnostics(void);
 namespace figlicious::app {
 namespace {
 constexpr const char* kTag = "FIG2";
+
+// --- Wi-Fi credential storage (NVS) ---------------------------------------
+// Credentials are stored keyed by a hash of the SSID so reconnect can look
+// them up without a password entry screen.
+inline std::uint32_t ssidHash(std::string_view ssid) {
+  std::uint32_t h = 2166136261u;
+  for (unsigned char c : ssid) {
+    h ^= c;
+    h *= 16777619u;
+  }
+  return h;
+}
+
+inline bool nvsGetWifiPassword(std::string_view ssid, char* out,
+                               std::size_t outSize) {
+  char key[16];
+  std::snprintf(key, sizeof(key), "wifi%08lX",
+                static_cast<unsigned long>(ssidHash(ssid)));
+  nvs_handle_t nvs;
+  if (nvs_open("figlicious", NVS_READONLY, &nvs) != ESP_OK) return false;
+  size_t len = 0;
+  esp_err_t err = nvs_get_str(nvs, key, nullptr, &len);
+  nvs_close(nvs);
+  if (err != ESP_OK || len == 0 || len > outSize) return false;
+  if (nvs_open("figlicious", NVS_READONLY, &nvs) != ESP_OK) return false;
+  err = nvs_get_str(nvs, key, out, &len);
+  nvs_close(nvs);
+  return err == ESP_OK;
+}
+
+inline void nvsSetWifiPassword(std::string_view ssid,
+                               std::string_view password) {
+  char key[16];
+  std::snprintf(key, sizeof(key), "wifi%08lX",
+                static_cast<unsigned long>(ssidHash(ssid)));
+  nvs_handle_t nvs;
+  if (nvs_open("figlicious", NVS_READWRITE, &nvs) != ESP_OK) return;
+  nvs_set_str(nvs, key, password.data());
+  nvs_commit(nvs);
+  nvs_close(nvs);
+}
+
+inline void nvsClearWifiPassword(std::string_view ssid) {
+  char key[16];
+  std::snprintf(key, sizeof(key), "wifi%08lX",
+                static_cast<unsigned long>(ssidHash(ssid)));
+  nvs_handle_t nvs;
+  if (nvs_open("figlicious", NVS_READWRITE, &nvs) != ESP_OK) return;
+  nvs_erase_key(nvs, key);
+  nvs_commit(nvs);
+  nvs_close(nvs);
+}
 #ifndef FIGLICIOUS_EVENT_QUEUE_CAPACITY
 #define FIGLICIOUS_EVENT_QUEUE_CAPACITY 64
 #endif
@@ -103,7 +155,7 @@ enum class Command : std::uint8_t {
   Wifi, Ble, Active, Visibility, Export, DeviceFilter, DevicePrevious,
   DeviceNext, Theme, SetTheme, KarmaEnter, KarmaLeave, KarmaPrevious,
   KarmaNext, KarmaAttack, KarmaFirst, KarmaSecond,
-  Wardrive, LoRa, Upload
+  Wardrive, LoRa, Upload, WifiConnect
 };
 struct QueuedCommand {
   Command command{};
@@ -147,6 +199,9 @@ class Runtime final {
     });
   }
   bool ready() const { return queue_ && commands_ && mutex_; }
+  core::WifiStationState stationState() const {
+    return wifiRadio_.status().stationState;
+  }
   void setSd(bool value) { sdReady_ = value; view_.sdUp = value; log_.setSd(value); }
   void setScreen(int width, int height) { screenW_ = width; screenH_ = height; }
   void send(Command value, core::MacAddress address = {}, int arg = 0) {
@@ -567,6 +622,13 @@ class Runtime final {
       ESP_LOGI(kTag, "Upload %s", uploadActive_ ? "enabled" : "disabled");
       return;
     }
+    if (cmd == Command::WifiConnect) {
+      // The UI layer passes the target index in queued.value; the SSID is
+      // resolved from the snapshot device list at draw time. Store the
+      // pending reconnect target so the main loop can attempt connection.
+      pendingReconnectIndex_ = queued.value;
+      return;
+    }
     auto state = snapshot();
     if (cmd == Command::Wifi) {
       state.wifiEnabled = !state.wifiEnabled;
@@ -707,6 +769,50 @@ class Runtime final {
         }
         lastRetry = xTaskGetTickCount();
       }
+      // --- Wi-Fi station reconnect ---------------------------------------
+      if (pendingReconnectIndex_ >= 0) {
+        const auto snap = snapshot();
+        const figlicious::ui::Snapshot::DeviceItem* target = nullptr;
+        int count = 0;
+        for (int i = 0; i < ui::kMaxDeviceRows; ++i) {
+          const auto& item = snap.deviceItems[i];
+          if (item.ble || item.name[0] == '\0') continue;
+          if (count == pendingReconnectIndex_) {
+            target = &snap.deviceItems[i];
+            break;
+          }
+          ++count;
+        }
+        if (target != nullptr) {
+          const auto st = wifiRadio_.status();
+          const bool retryTime = xTaskGetTickCount() - reconnectRetryTick_ >=
+              pdMS_TO_TICKS(5000);
+          if (st.stationState == core::WifiStationState::Disconnected &&
+              retryTime) {
+            char password[64]{};
+            (void)nvsGetWifiPassword(target->name, password, sizeof(password));
+            auto bssidOpt = core::MacAddress::parse(target->address);
+            const std::uint8_t* bssidPtr = nullptr;
+            if (bssidOpt.has_value()) bssidPtr = bssidOpt->bytes.data();
+            auto status = wifiRadio_.startStationConnect(
+                target->name, password, bssidPtr);
+            if (!status.isOk()) {
+              message(status.error.detail.c_str());
+            }
+            reconnectRetryTick_ = xTaskGetTickCount();
+          } else if (st.stationState == core::WifiStationState::Connected) {
+            pendingReconnectIndex_ = -1;
+            reconnectRetryTick_ = 0;
+            ESP_LOGI(kTag, "Station connected to %s", target->name);
+          } else if (st.stationState == core::WifiStationState::Failed) {
+            pendingReconnectIndex_ = -1;
+            reconnectRetryTick_ = 0;
+            ESP_LOGW(kTag, "Station connect failed for %s", target->name);
+          }
+        } else {
+          pendingReconnectIndex_ = -1;
+        }
+      }
       if (wifi_.status().started && xTaskGetTickCount() - lastScan >= pdMS_TO_TICKS(15000)) {
         const auto status = wifiRadio_.poll();
         if (!status.isOk()) message(status.error.detail.c_str());
@@ -759,6 +865,8 @@ class Runtime final {
   bool wardriveActive_{false};
   bool loraActive_{false};
   bool uploadActive_{false};
+  std::int8_t pendingReconnectIndex_{-1};
+  TickType_t reconnectRetryTick_{0};
   std::uint8_t batteryPercent_{255};
 };
 
@@ -1182,8 +1290,15 @@ extern "C" void app_main(void) {
             if (row >= 0 && row < ui::kMaxDeviceRows) {
               const auto& item = displayedView.deviceItems[row];
               if (!item.ble && item.address[0]) {
-                const auto address = core::MacAddress::parse(item.address);
-                if (address) runtime.send(app::Command::Visibility, *address);
+                // On the Wi-Fi Reconnect tab, selecting a row queues a
+                // station connect to that network.
+                if (uiState.wifiTab == 2) {
+                  uiState.reconnectTargetIndex = row;
+                  uiState.confirmReconnect = true;
+                } else {
+                  const auto address = core::MacAddress::parse(item.address);
+                  if (address) runtime.send(app::Command::Visibility, *address);
+                }
               }
             }
             break;
@@ -1316,6 +1431,21 @@ extern "C" void app_main(void) {
           case ui::Action::RestartPrompt: uiState.confirmRestart = true; break;
           case ui::Action::ConfirmRestart: esp_restart(); break;
           case ui::Action::CancelRestart: uiState.confirmRestart = false; break;
+          case ui::Action::ConfirmReconnect: {
+            if (uiState.reconnectTargetIndex >= 0) {
+              runtime.send(app::Command::WifiConnect, {}, uiState.reconnectTargetIndex);
+              std::snprintf(uiState.reconnectStatus, sizeof(uiState.reconnectStatus),
+                            "Connecting...");
+              uiState.confirmReconnect = false;
+            }
+            break;
+          }
+          case ui::Action::CancelReconnect: {
+            uiState.confirmReconnect = false;
+            uiState.reconnectTargetIndex = -1;
+            uiState.reconnectStatus[0] = '\0';
+            break;
+          }
           case ui::Action::GoingPublic: uiState.confirmGoingPublic = true; break;
           case ui::Action::ConfirmGoingPublic: {
             uiState.confirmGoingPublic = false;
@@ -1444,6 +1574,30 @@ extern "C" void app_main(void) {
       continue;
     }
     const auto nextView = runtime.snapshot();
+    // Sync Wi-Fi station connection state into the UI reconnect status.
+    const auto st = runtime.stationState();
+    switch (st) {
+      case core::WifiStationState::Connecting:
+        std::snprintf(uiState.reconnectStatus, sizeof(uiState.reconnectStatus),
+                      "Connecting...");
+        break;
+      case core::WifiStationState::Connected:
+        std::snprintf(uiState.reconnectStatus, sizeof(uiState.reconnectStatus),
+                      "Connected");
+        break;
+      case core::WifiStationState::Failed:
+        std::snprintf(uiState.reconnectStatus, sizeof(uiState.reconnectStatus),
+                      "Failed");
+        break;
+      case core::WifiStationState::Disconnected:
+        if (uiState.reconnectStatus[0] == '\0' ||
+            std::strcmp(uiState.reconnectStatus, "Connecting...") == 0 ||
+            std::strcmp(uiState.reconnectStatus, "Connected") == 0 ||
+            std::strcmp(uiState.reconnectStatus, "Failed") == 0) {
+          uiState.reconnectStatus[0] = '\0';
+        }
+        break;
+    }
     bool shouldDraw = false;
     bool isFull = false;
     bool liveUpdate = false;

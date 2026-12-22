@@ -2316,13 +2316,90 @@ void drawWifiPage(Canvas& canvas, const ScreenLayout& layout,
     panel(canvas, card, theme, theme.card, theme.cardBorder);
     const bool reconnect = ui.wifiTab == 2;
     drawCardTitle(canvas, card, reconnect ? "Reconnect" : "Scan Tools", theme, u);
+    if (reconnect) {
+      // Reconnect tab: list discovered Wi-Fi networks, allow selecting one.
+      const int rowH = 15 * u;
+      const int headerH = 12 * u;
+      const int listTop = card.y + card.h + 3 * u;
+      const int listH = body.y + body.h - listTop;
+      const int visibleRows = listH / rowH;
+      const int scroll = ui.scroll[static_cast<int>(Page::Wifi)];
+      const int firstRow = scroll / rowH;
+
+      // Column x-positions (mirror discover tab layout).
+      const int ssidX = card.x + 4 * u;
+      const int ssidW = card.w * 40 / 100;
+      const int rssiX = card.x + card.w * 42 / 100;
+      const int rssiW = card.w * 24 / 100;
+      const int chX = card.x + card.w * 67 / 100;
+      const int chW = card.w * 10 / 100;
+      const int secX = card.x + card.w * 78 / 100;
+      const int secW = card.w - (secX - card.x) - 3 * u;
+
+      // Column headers.
+      canvas.tiny({ssidX, listTop, ssidW, 9 * u}, "SSID", theme.muted, theme.card, u, false, 5);
+      canvas.tiny({rssiX, listTop, rssiW, 9 * u}, "RSSI", theme.muted, theme.card, u, false, 5);
+      canvas.tiny({chX, listTop, chW, 9 * u}, "CH", theme.muted, theme.card, u, true, 5);
+      canvas.tiny({secX, listTop, secW, 9 * u}, "SEC", theme.muted, theme.card, u, false, 5);
+
+      // Collect Wi-Fi items.
+      const Snapshot::DeviceItem* items[ui::kMaxDeviceRows];
+      int itemCount = 0;
+      for (int i = 0; i < ui::kMaxDeviceRows && itemCount < ui::kMaxDeviceRows; ++i) {
+        const auto& it = snapshot.deviceItems[i];
+        if (it.ble || it.name[0] == '\0') continue;
+        items[itemCount++] = &it;
+      }
+
+      // Draw visible rows.
+      int drawn = 0;
+      for (int i = firstRow; i < itemCount && drawn < visibleRows + 1; ++i, ++drawn) {
+        const auto& item = *items[i];
+        const int ry = listTop + headerH + drawn * rowH;
+        const bool selected = ui.reconnectTargetIndex == i;
+        canvas.fill({card.x, ry, card.w, rowH}, selected ? theme.amber : theme.card);
+        if (selected) canvas.border({card.x, ry, card.w, rowH}, theme.amber);
+
+        drawWifiIcon(canvas, card.x + 4 * u, ry + 2 * u, u, theme.heading);
+        const int nameX = card.x + 17 * u;
+        const int nameW = ssidW - 14 * u;
+        if (strLen(item.name) * 8 * u <= nameW) {
+          canvas.text({nameX, ry, nameW, 14 * u}, item.name, theme.ink, theme.card, u);
+        } else {
+          canvas.tiny({nameX, ry, nameW, 14 * u}, item.name, theme.ink, theme.card, u, false, 5);
+        }
+        const int level = signalLength(item.rssi, 4);
+        drawSignalBars(canvas, rssiX, ry + 3 * u, level, u, theme);
+        char rssiBuf[16];
+        std::snprintf(rssiBuf, sizeof(rssiBuf), "%d dBm", item.rssi);
+        canvas.tiny({rssiX + 13 * u, ry, rssiW - 11 * u, 14 * u}, rssiBuf, theme.muted, theme.card, u, false, 5);
+        char chBuf[16];
+        if (item.channel > 0) std::snprintf(chBuf, sizeof(chBuf), "%u", item.channel);
+        else std::snprintf(chBuf, sizeof(chBuf), "--");
+        canvas.tiny({chX, ry, chW, 14 * u}, chBuf, theme.data, theme.card, u, true, 5);
+        canvas.tiny({secX, ry, secW, 14 * u}, item.open ? "Open" : "Secured",
+                    item.open ? theme.leaf : theme.data, theme.card, u, false, 5);
+      }
+
+      // Status line.
+      const int statusY = listTop + headerH + visibleRows * rowH + 3 * u;
+      canvas.tiny({card.x + 6 * u, statusY, card.w - 12 * u, 11 * u},
+                  ui.reconnectStatus[0] ? ui.reconnectStatus :
+                  (itemCount == 0 ? "No Wi-Fi networks discovered"
+                                  : "Tap a network to reconnect"),
+                  theme.muted, theme.card, u, true, 5);
+
+      const int totalH = headerH + itemCount * rowH;
+      scrollbar(canvas, body, totalH, scroll, u, theme);
+      canvas.clearClip();
+      return;
+    }
     canvas.tiny({card.x + 6 * u, card.y + 20 * u, card.w - 12 * u, 10 * u},
-                reconnect ? "No saved station network" : "Passive Wi-Fi scan",
+                "Passive Wi-Fi scan",
                 theme.muted, theme.card, u, true, 5);
     canvas.tiny({card.x + 6 * u, card.y + 34 * u, card.w - 12 * u, 10 * u},
-                reconnect ? "Station reconnect not configured"
-                          : (snapshot.activeScan ? "Active discovery: On"
-                                                 : "Active discovery: Off"),
+                (snapshot.activeScan ? "Active discovery: On"
+                                     : "Active discovery: Off"),
                 theme.muted, theme.card, u, true, 5);
     fillBodyBelow(canvas, body, theme, card.y + card.h);
     scrollbar(canvas, body, 90 * u, scroll, u, theme);
@@ -4417,6 +4494,31 @@ void drawGoingPublic(Canvas& canvas, const ScreenLayout& layout,
   buttonTiny(canvas, confirm, "GO PUBLIC", theme, true, true, u);
 }
 
+void drawReconnectConfirm(Canvas& canvas, const ScreenLayout& layout,
+                          const UiState& ui, const Theme& theme) {
+  const int u = layout.unit;
+  canvas.clearClip();
+  canvas.fill({0, 0, layout.width, layout.height}, theme.bg);
+  const Rect box = layout.confirmDialog();
+  panel(canvas, box, theme, theme.card, theme.amber);
+  canvas.fill({box.x, box.y, box.w, 3 * u}, theme.amber);
+  char title[48];
+  std::snprintf(title, sizeof(title), "CONNECT TO %s?",
+                ui.reconnectTargetIndex >= 0 ? "NETWORK" : "NETWORK");
+  canvas.text({box.x + 8 * u, box.y + 8 * u, box.w - 16 * u, 16 * u},
+              "CONNECT TO NETWORK?", theme.ink, theme.card, u, true);
+  canvas.tiny({box.x + 8 * u, box.y + 30 * u, box.w - 16 * u, 12 * u},
+              "Reconnect will attempt to join the selected network.", theme.muted,
+              theme.card, u, true);
+  canvas.tiny({box.x + 8 * u, box.y + 44 * u, box.w - 16 * u, 12 * u},
+              "Connection retries automatically on failure.", theme.muted,
+              theme.card, u, true);
+  const Rect cancel = layout.confirmButton(false);
+  const Rect confirm = layout.confirmButton(true);
+  buttonTiny(canvas, cancel, "CANCEL", theme, false, true, u);
+  buttonTiny(canvas, confirm, "CONNECT", theme, true, true, u);
+}
+
 }  // namespace
 
 Rect settingsApplyButton(const ScreenLayout& layout, const UiState& ui,
@@ -4518,6 +4620,10 @@ int drawAppScreen(bsp::Display& display, const Snapshot& snapshot,
     drawGoingPublic(canvas, layout, theme);
     return canvas.error();
   }
+  if (ui.confirmReconnect) {
+    drawReconnectConfirm(canvas, layout, ui, theme);
+    return canvas.error();
+  }
   if (fullRedraw) {
     canvas.fill({0, 0, layout.width, layout.height}, theme.bg);
     drawFooter(canvas, layout, ui.page, theme);
@@ -4550,6 +4656,10 @@ int drawAppScreenContent(bsp::Display& display, const Snapshot& snapshot,
     drawGoingPublic(canvas, layout, theme);
     return canvas.error();
   }
+  if (ui.confirmReconnect) {
+    drawReconnectConfirm(canvas, layout, ui, theme);
+    return canvas.error();
+  }
   if (redrawFooter) drawFooter(canvas, layout, ui.page, theme);
   // Each page paints its own opaque cards/background strips, so avoid a
   // full-content background clear that would flash on navigation.
@@ -4576,6 +4686,10 @@ int drawAppScreenLive(bsp::Display& display, const Snapshot& snapshot,
   }
   if (ui.confirmGoingPublic) {
     drawGoingPublic(canvas, layout, theme);
+    return canvas.error();
+  }
+  if (ui.confirmReconnect) {
+    drawReconnectConfirm(canvas, layout, ui, theme);
     return canvas.error();
   }
   if (snapshot.darkTheme != previous.darkTheme)
@@ -4630,6 +4744,10 @@ int drawAppScreenOverviewUpdate(bsp::Display& display, const Snapshot& snapshot,
   }
   if (ui.confirmGoingPublic) {
     drawGoingPublic(canvas, layout, theme);
+    return canvas.error();
+  }
+  if (ui.confirmReconnect) {
+    drawReconnectConfirm(canvas, layout, ui, theme);
     return canvas.error();
   }
   if (ui.page != Page::Overview)
@@ -4703,6 +4821,10 @@ int drawAppScreenUpdate(bsp::Display& display, const Snapshot& snapshot,
     drawGoingPublic(canvas, layout, theme);
     return canvas.error();
   }
+  if (ui.confirmReconnect) {
+    drawReconnectConfirm(canvas, layout, ui, theme);
+    return canvas.error();
+  }
   if (mask & kUiDirtyFooter)
     drawFooterUpdate(canvas, layout, previousPage, ui.page, theme);
   if (mask & kUiDirtyPage) {
@@ -4735,6 +4857,11 @@ Action actionAt(const ScreenLayout& layout, const UiState& ui,
   if (ui.confirmGoingPublic) {
     if (layout.confirmButton(true).contains(x, y)) return Action::ConfirmGoingPublic;
     if (layout.confirmButton(false).contains(x, y)) return Action::CancelGoingPublic;
+    return Action::None;
+  }
+  if (ui.confirmReconnect) {
+    if (layout.confirmButton(true).contains(x, y)) return Action::ConfirmReconnect;
+    if (layout.confirmButton(false).contains(x, y)) return Action::CancelReconnect;
     return Action::None;
   }
   constexpr Action tabs[6] = {Action::TabOverview, Action::TabWardrive,
@@ -4779,6 +4906,27 @@ Action actionAt(const ScreenLayout& layout, const UiState& ui,
                                  Action::WifiReconnect, Action::WifiTools};
       for (int i = 0; i < 4; ++i) {
         if (layout.subTab(i, 4).contains(x, y)) return sub[i];
+      }
+      // Reconnect tab: tap a network row to select it.
+      if (ui.wifiTab == 2) {
+        const int u = layout.unit;
+        const Rect body = layout.pageBody();
+        const int cardH = 56 * u;
+        const int listTop = body.y + cardH + 3 * u;
+        const int headerH = 12 * u;
+        const int rowH = 15 * u;
+        const int rowY = y - (listTop + headerH);
+        if (rowY >= 0 && rowY < 6 * rowH && x >= body.x && x < body.x + body.w) {
+          const int scroll = ui.scroll[static_cast<int>(Page::Wifi)];
+          const int rowIndex = scroll / rowH + rowY / rowH;
+          int count = 0;
+          for (int i = 0; i < ui::kMaxDeviceRows; ++i) {
+            const auto& it = snapshot.deviceItems[i];
+            if (it.ble || it.name[0] == '\0') continue;
+            if (count == rowIndex) return Action::DeviceRow;
+            ++count;
+          }
+        }
       }
       break;
     }
@@ -4931,7 +5079,7 @@ int maxScroll(const ScreenLayout& layout, const UiState& ui,
       contentHeight = (ui.wardriveTab == 1 ? 136 : (ui.wardriveTab == 2 ? 80 : 108)) * u;
       break;
     case Page::Wifi:
-      contentHeight = (ui.wifiTab == 0 ? 187 : (ui.wifiTab == 1 ? 110 : 90)) * u;
+      contentHeight = (ui.wifiTab == 0 ? 187 : (ui.wifiTab == 1 ? 110 : 200)) * u;
       break;
     case Page::Bluetooth:
       contentHeight = (ui.bleTab == 0 ? 187 : 100) * u;

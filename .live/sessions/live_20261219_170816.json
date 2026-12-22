@@ -1,0 +1,20 @@
+{
+  "id": "live_20261219_170816",
+  "started_at": "2026-12-20T01:08:16+00:00",
+  "ended_at": null,
+  "csv_name": "session_live_20261219_170816.csv",
+  "csv_bytes": 4988113,
+  "wifi_count": 88,
+  "ble_count": 6,
+  "observations": 63233,
+  "host": {
+    "hostname": "Kenneths-MacBook-Air.local",
+    "os": "Darwin 25.6.0",
+    "arch": "arm64",
+    "cpu_count": 10,
+    "memory_total_bytes": 25769803776,
+    "boot_time": 1797477739,
+    "python": "3.15.3"
+  },
+  "source": "figlicious2-live-bridge"
+}
