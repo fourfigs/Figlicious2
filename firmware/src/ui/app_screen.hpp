@@ -333,10 +333,11 @@ struct ScreenLayout {
   Rect headerPopoverRow(int index) const {
     const Rect pop = headerPopover();
     const int pad = 3 * unit;
-    const int rowH = (pop.h - pad * 2) / 3;
+    const int rowH = (pop.h - pad * 2) / 4;
     return {pop.x + pad, pop.y + pad + index * rowH, pop.w - pad * 2, rowH};
   }
   Rect headerSwitch(int index) const {
+    if (index == 3) return {};  // Settings row has no switch
     const Rect row = headerPopoverRow(index);
     const int w = 22 * unit;
     const int h = 10 * unit;

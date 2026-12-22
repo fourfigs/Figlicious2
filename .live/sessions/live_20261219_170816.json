@@ -3,10 +3,10 @@
   "started_at": "2026-12-20T01:08:16+00:00",
   "ended_at": null,
   "csv_name": "session_live_20261219_170816.csv",
-  "csv_bytes": 4988113,
+  "csv_bytes": 4995403,
   "wifi_count": 88,
   "ble_count": 6,
-  "observations": 63233,
+  "observations": 63326,
   "host": {
     "hostname": "Kenneths-MacBook-Air.local",
     "os": "Darwin 25.6.0",

@@ -762,11 +762,17 @@ void drawHeaderPopover(Canvas& canvas, const ScreenLayout& layout,
   canvas.border(pop, theme.popoverOutline);
   // Subtle inner highlight to suggest the rounded mockup popover.
   canvas.fill({pop.x + u, pop.y + u, pop.w - 2 * u, u}, theme.elevated);
-  constexpr const char* labels[3] = {"Wi-Fi", "BLE", "LoRa"};
-  const bool states[3] = {snapshot.wifiEnabled, snapshot.bleEnabled,
-                          snapshot.loraActive};
-  for (int i = 0; i < 3; ++i) {
+  constexpr const char* labels[4] = {"Wi-Fi", "BLE", "LoRa", "Settings"};
+  const bool states[4] = {snapshot.wifiEnabled, snapshot.bleEnabled,
+                          snapshot.loraActive, false};
+  for (int i = 0; i < 4; ++i) {
     const Rect row = layout.headerPopoverRow(i);
+    if (i == 3) {
+      // Settings row: text only, no switch.
+      canvas.tiny({row.x, row.y, row.w, row.h}, labels[i], theme.ink,
+                  theme.popoverBg, u, false, 5);
+      continue;
+    }
     canvas.tiny({row.x, row.y, row.w - 24 * u, row.h}, labels[i], theme.ink,
                 theme.popoverBg, u, false, 5);
     const Rect sw = layout.headerSwitch(i);
@@ -781,7 +787,7 @@ void drawHeaderPopover(Canvas& canvas, const ScreenLayout& layout,
 void drawHeaderPopoverSwitch(Canvas& canvas, const ScreenLayout& layout,
                              const Snapshot& snapshot, const Theme& theme,
                              int index) {
-  if (index < 0 || index >= 3) return;
+  if (index < 0 || index >= 3) return;  // Settings row (index 3) has no switch
   const int u = layout.unit;
   const bool states[3] = {snapshot.wifiEnabled, snapshot.bleEnabled,
                           snapshot.loraActive};
@@ -4869,6 +4875,31 @@ Action actionAt(const ScreenLayout& layout, const UiState& ui,
                               Action::TabDrone, Action::TabLora};
   for (int i = 0; i < 6; ++i) {
     if (layout.tab(i).contains(x, y)) return tabs[i];
+  }
+  // Header popover (opened by the chevron): Wi-Fi / BLE / LoRa toggles and
+  // a Settings entry point.
+  const int u = layout.unit;
+  const int headerBottom = 34 * u;
+  if (y >= 0 && y < headerBottom && ui.headerMenuOpen) {
+    const Rect pop = layout.headerPopover();
+    if (pop.contains(x, y)) {
+      for (int i = 0; i < 4; ++i) {
+        const Rect row = layout.headerPopoverRow(i);
+        if (row.contains(x, y)) {
+          if (i == 3) return Action::TabSettings;
+          constexpr Action toggles[3] = {Action::HeaderWifi,
+                                         Action::HeaderBle,
+                                         Action::HeaderLora};
+          return toggles[i];
+        }
+      }
+    }
+    // Chevron area toggles the popover closed.
+    return Action::HeaderClose;
+  }
+  if (y >= 0 && y < headerBottom && x > layout.width - 30 * u &&
+      x < layout.width) {
+    return Action::HeaderMenu;
   }
   switch (ui.page) {
     case Page::Overview: {
