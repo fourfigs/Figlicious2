@@ -4633,6 +4633,10 @@ int drawAppScreen(bsp::Display& display, const Snapshot& snapshot,
   if (fullRedraw) {
     canvas.fill({0, 0, layout.width, layout.height}, theme.bg);
     drawFooter(canvas, layout, ui.page, theme);
+    // The header (brand banner + status strip) appears only on the Overview
+    // page; all other tabs run full-bleed without it.
+    if (ui.page == Page::Overview)
+      drawHeader(canvas, layout, snapshot, theme, true, ui.headerMenuOpen);
   } else {
     // Partial refresh: update the status strip, content and popover only.
     drawFooter(canvas, layout, ui.page, theme);
@@ -4803,7 +4807,12 @@ int drawAppScreenHeaderUpdate(bsp::Display& display,
     drawGoingPublic(canvas, layout, theme);
     return canvas.error();
   }
-  // Header removed from tabs — nothing to update here.
+  // Header-only updates apply only to the Overview page (battery/GPS/SD
+  // status strip). All other tabs run full-bleed without a header.
+  if (ui.page == Page::Overview) {
+    drawHeader(canvas, layout, snapshot, theme, false, ui.headerMenuOpen);
+    return canvas.error();
+  }
   return canvas.error();
 }
 
