@@ -5089,41 +5089,27 @@ Action actionAt(const ScreenLayout& layout, UiState& ui,
       for (int i = 0; i < 4; ++i) {
         if (layout.subTab(i, 4).contains(x, y)) return sub[i];
       }
-      // EAPOL tab: tap a network row to select it as deauth target.
+      // EAPOL tab: tap mode toggle, channel, or network row.
       if (ui.wifiTab == 2) {
         const int u = layout.unit;
         const Rect body = layout.pageBody();
-        const int cardH = 56 * u;
-        const int listTop = body.y + cardH + 3 * u;
-        const int headerH = 14 * u;
+        const int headerStripH = 20 * u;
         const int rowH = 16 * u;
+        const int listTop = body.y + headerStripH;
 
-        // Mode toggle buttons (top of card).
-        const int btnY = body.y + 18 * u;
-        const int btnW = body.w / 2 - 6 * u;
-        const int btnX0 = body.x + 4 * u;
-        const int btnX1 = body.x + body.w / 2 + 2 * u;
-        if (y >= btnY && y < btnY + 18 * u) {
-          if (x >= btnX0 && x < btnX0 + btnW) {
-            ui.eapolDeauthMode = false;
-            return Action::None;
-          }
-          if (x >= btnX1 && x < btnX1 + btnW) {
-            ui.eapolDeauthMode = true;
-            return Action::None;
-          }
-        }
-
-        // Deauth all toggle switch.
-        const int toggleY = body.y + cardH - 16 * u;
-        const Rect toggleRect{body.x + body.w - 30 * u, toggleY, 26 * u, 10 * u};
-        if (toggleRect.contains(x, y)) {
-          ui.eapolDeauthAll = !ui.eapolDeauthAll;
+        // Mode toggle: right side of header strip.
+        const int modeBtnX = body.x + body.w - 110 * u;
+        const int modeBtnY = body.y + 4 * u;
+        const int modeBtnW = 100 * u;
+        const int modeBtnH = 10 * u;
+        if (x >= modeBtnX && x < modeBtnX + modeBtnW &&
+            y >= modeBtnY && y < modeBtnY + modeBtnH) {
+          ui.eapolDeauthMode = !ui.eapolDeauthMode;
           return Action::None;
         }
 
-        // Network row tap.
-        const int rowY = y - (listTop + headerH);
+        // Network row tap (skip header strip and column header row).
+        const int rowY = y - (listTop + 12 * u);
         if (rowY >= 0 && rowY < 6 * rowH && x >= body.x && x < body.x + body.w) {
           const int scroll = ui.scroll[static_cast<int>(Page::Wifi)];
           const int rowIndex = scroll / rowH + rowY / rowH;
